@@ -1,11 +1,13 @@
-"""全章の Markdown をまとめた index.html（プロジェクト直下）を生成する。
+"""Build index.html (at the project root) that bundles the Markdown of every chapter.
 
-使い方: python build_index.py
-- 00_index.md を持つフォルダを「章」とみなし、00_index.md の「出典」行の開始ページ順に並べる
-- 00_index.md（章の目次）自体はサイトに載せない。全体目次に 章 → ファイル → ## → ### まで通し番号付きで並べる
-- Markdown は HTML 内に埋め込む。index.html と各章の images/ フォルダがあれば表示できる
-  （marked / mermaid は CDN から読み込むため、初回表示にはネット接続が必要）
-- 章を追加・修正したら、このスクリプトを再実行する
+Usage: python build_index.py
+- A folder containing 00_index.md is a "chapter". Chapters are ordered by the start page in the
+  "出典" (source) line of 00_index.md.
+- 00_index.md itself is not shown on the site. A single global TOC lists chapter -> file -> ## -> ###
+  with sequential numbering.
+- Markdown is embedded in the HTML, so index.html plus each chapter's images/ folder is all you need
+  (marked / mermaid are loaded from a CDN, so an internet connection is required).
+- Re-run this script after adding or editing a chapter.
 """
 import json
 import re
@@ -30,7 +32,7 @@ HEAD_RE = re.compile(r"^(#{2,3}) +(.+?)\s*#*\s*$")
 
 
 def headings(md: str):
-    """## と ### の見出しを出現順に返す（コードブロック内は除く）。表示側の h2,h3 の順番と一致させる。"""
+    """Return ## and ### headings in order (skipping code blocks); must match the order of rendered h2/h3."""
     out, fence = [], False
     for line in md.splitlines():
         if re.match(r"^\s*(```|~~~)", line):
@@ -49,12 +51,12 @@ def collect():
         idx = (d / "00_index.md").read_text(encoding="utf-8")
         m = re.search(r"出典：.*?(p\.[\d–\-]+)", idx)
         docs = []
-        # 00_index.md（章の目次）はサイトに載せない。目次は全体目次 1 つにまとめる
+        # 00_index.md (chapter TOC) is not published; there is only one global TOC
         for f in sorted(d.glob("[0-9][0-9]_*.md")):
             if f.name.startswith("00_"):
                 continue
             md = f.read_text(encoding="utf-8")
-            # 画像パスを index.html（プロジェクト直下）基準に書き換える
+            # Rewrite image paths relative to index.html (project root)
             md = md.replace("](images/", f"]({d.name}/images/")
             docs.append({"id": f"{d.name}/{f.name}", "title": title_of(md, f.stem), "md": md})
         chapters.append({"dir": d.name, "name": title_of(idx, d.name).split("：")[0],
@@ -64,8 +66,8 @@ def collect():
 
 
 def top_page(chapters):
-    """全体目次のデータ：章 → ファイル → ## / ### 見出し。表示（番号付け・折りたたみ・絞り込み）は JS 側で行う。
-    見出しのリンク先は「ファイルid:見出し番号」（見出し番号 = そのファイル内の h2/h3 を 0 から数えた順番）。"""
+    """Global TOC data: chapter -> file -> ## / ### headings. Numbering, folding and filtering are done in JS.
+    Heading links are "<file id>:<index>" (index = 0-based position of the h2/h3 within that file)."""
     toc = [{"name": c["name"], "pages": c["pages"],
             "docs": [{"id": d["id"], "title": d["title"], "heads": headings(d["md"])} for d in c["docs"]]}
            for c in chapters]
@@ -93,7 +95,7 @@ TEMPLATE = r"""<!DOCTYPE html>
 }
 *{box-sizing:border-box}
 html,body{margin:0}
-body{min-height:100vh}  /* height:100% だと body が画面 1 枚分で止まり、sticky の目次が一緒に流れてしまう */
+body{min-height:100vh}  /* with height:100% the body is only one screen tall and the sticky sidebars scroll away */
 body{font-family:"Hiragino Sans","Noto Sans JP","Yu Gothic UI","Meiryo",system-ui,sans-serif;
   background:var(--bg);color:var(--ink);font-size:15px;line-height:1.75;display:flex}
 aside{width:340px;flex:none;height:100vh;position:sticky;top:0;overflow-y:auto;
@@ -189,7 +191,7 @@ li{margin:2px 0}
 .pager a:hover{border-color:var(--accent)}
 .pager a small{display:block;color:var(--muted)}
 .pager .next{text-align:right}
-/* ---- このページの目次（PC：右サイドに固定 / SP・タブレット：下から出るシート） ---- */
+/* ---- On-page TOC (desktop: fixed right column / phone & tablet: bottom sheet) ---- */
 #prog{position:fixed;top:0;left:0;right:0;height:3px;z-index:30;pointer-events:none}
 #prog i{display:block;height:100%;width:0;background:var(--accent);transition:width .1s linear}
 .otl{width:272px;flex:none;height:100vh;position:sticky;top:0;overflow-y:auto;padding:44px 20px 40px 4px;
@@ -217,7 +219,7 @@ li{margin:2px 0}
 #totop:hover{color:var(--accent);border-color:var(--accent)}
 #scrim{position:fixed;inset:0;z-index:40;background:rgba(0,0,0,.4);opacity:0;pointer-events:none;transition:opacity .2s}
 #scrim.show{opacity:1;pointer-events:auto}
-/* 1200px 未満：右サイドの目次をやめ、上部バー＋ボトムシートにする */
+/* Below 1200px: replace the right column with a top bar + bottom sheet */
 @media (max-width:1199px){
   main{padding-top:0}
   #topbar{display:flex;align-items:center;gap:8px;position:sticky;top:0;z-index:25;height:52px;
@@ -288,12 +290,12 @@ li{margin:2px 0}
 <script id="data" type="application/json">__DATA__</script>
 <script>
 const DATA = JSON.parse(document.getElementById('data').textContent);
-// 全ページを 1 列に並べる（全体目次 → 各章のファイル）
+// Flatten all pages into one list (global TOC, then each chapter's files)
 const PAGES = [Object.assign({ch:-1}, DATA.top)];
 DATA.chapters.forEach((c,ci)=>c.docs.forEach((d,k)=>PAGES.push(Object.assign({ch:ci, no:(ci+1)+'.'+(k+1)}, d))));
 const byId = Object.fromEntries(PAGES.map((p,i)=>[p.id,i]));
 mermaid.initialize({startOnLoad:false, theme:'default', securityLevel:'loose'});
-// 日本語の約物（）」など）に隣接する **太字** を CommonMark が閉じられない問題への対策
+// Workaround: CommonMark fails to close **bold** next to Japanese punctuation such as ）」
 marked.use({extensions:[{name:'cjkStrong',level:'inline',
   start(src){ const i=src.indexOf('**'); return i<0?undefined:i; },
   tokenizer(src){
@@ -350,7 +352,7 @@ function markActive(){
 }
 let mid=0;
 function numberHeadings(art,p){
-  // 全ページの h2/h3 に id（s0, s1, ...）を振る。章のページでは「章.ファイル.h2.h3」の番号も付ける
+  // Give every h2/h3 an id (s0, s1, ...); on chapter pages also prefix "chapter.file.h2.h3" numbers
   let h2=0, h3=0;
   const h1=art.querySelector('h1');
   if(p.ch>=0 && h1) h1.insertAdjacentHTML('afterbegin','<span class="hn">'+p.no+'</span>');
@@ -372,7 +374,7 @@ let lastDoc=null;
 function tocOpenSet(){ try{ return new Set(JSON.parse(localStorage.getItem('tocOpen')||'[]')); }catch(e){ return new Set(); } }
 function tocSave(art){ try{ localStorage.setItem('tocOpen', JSON.stringify([...art.querySelectorAll('.toc-doc[open]')].map(d=>d.dataset.id))); }catch(e){} }
 function renderToc(art){
-  // 全体目次：章カード → 絞り込みバー → 章ごとのファイル（折りたたみ）→ ## 見出し（行）と ### 見出し（チップ）
+  // Global TOC: chapter cards -> filter bar -> files per chapter (collapsible) -> ## rows and ### chips
   const T=DATA.top.toc, open=tocOpenSet();
   let h='<h1>'+esc(document.querySelector('aside h1 a').textContent)+'：全体目次</h1><div class="toc-cards">';
   T.forEach((c,ci)=>{ h+='<a href="#:'+ci+'"><b>'+(ci+1)+'</b><span>'+esc(c.name)+'</span><small>'+esc(c.pages)+' · '+c.docs.length+' ファイル</small></a>'; });
@@ -432,7 +434,7 @@ function tocFilter(art,f,hit){
   hit.textContent = f ? cnt+' 件' : '';
 }
 function mark(a,f){
-  // テキストノード内の一致部分を <mark> で囲む
+  // Wrap matches inside text nodes with <mark>
   const w=document.createTreeWalker(a,NodeFilter.SHOW_TEXT); const ns=[]; while(w.nextNode()) ns.push(w.currentNode);
   ns.forEach(n=>{ const i=n.data.toLowerCase().indexOf(f); if(i<0) return;
     const r=n.splitText(i); r.splitText(f.length); const m=document.createElement('mark'); r.replaceWith(m); m.append(r); });
@@ -473,10 +475,10 @@ async function show(i,sec){
   const nodes=art.querySelectorAll('.mermaid');
   nodes.forEach(n=>{ n.textContent = n.textContent; n.id='m'+(mid++); });
   try{ await mermaid.run({nodes}); }catch(e){ console.warn(e); }
-  if(sec!=null) scrollToSec(sec);  // 図の描画で位置がずれるため描画後にもう一度合わせる
+  if(sec!=null) scrollToSec(sec);  // diagrams shift the layout, so scroll again after rendering
 }
-// ---- このページの目次：スクロール位置に合わせてハイライト、クリックでスムーズスクロール ----
-// PC（1200px 以上）は右サイドに固定、それより狭い画面では上部バーの「目次 ▾」から下からシートで開く
+// ---- On-page TOC: highlight the current section while scrolling, smooth-scroll on click ----
+// Desktop (>= 1200px): fixed right column. Narrower screens: opened as a bottom sheet from the top bar.
 const otl=document.getElementById('otl'), here=document.getElementById('here'), scrim=document.getElementById('scrim');
 const totop=document.getElementById('totop'), prog=document.querySelector('#prog i');
 const sheetMode=()=>matchMedia('(max-width:1199px)').matches;
@@ -512,7 +514,7 @@ function buildOutline(art,p){
 }
 function setHere(k){
   const t=here.querySelector('.t'); t.textContent='';
-  // 上部バーには「今読んでいる ## 見出し」を表示（まだ最初の見出しより上なら記事タイトル）
+  // The top bar shows the ## heading being read (or the page title above the first heading)
   let j=k; while(j>0 && heads[j].tagName!=='H2') j--;
   const label = j>=0 && links[j] ? links[j].dataset.label : pageTitle;
   const m=label.match(/^([\d.]+)\s+(.*)$/);
@@ -535,11 +537,11 @@ function spy(){
   const doc=document.documentElement, max=doc.scrollHeight-innerHeight;
   prog.style.width=(max>0?Math.min(100,scrollY/max*100):0)+'%';
   totop.classList.toggle('show', scrollY>600);
-  if(otl.hidden || otlLock) return;  // クリックでスクロール中は、クリックした項目のハイライトを保つ
+  if(otl.hidden || otlLock) return;  // keep the clicked item highlighted while smooth-scrolling
   const line=(sheetMode()?52:0)+120;
   let k=-1;
   for(let i=0;i<heads.length;i++){ if(heads[i].getBoundingClientRect().top<=line) k=i; else break; }
-  if(max>0 && scrollY>=max-2) k=heads.length-1;  // ページ末尾まで来たら最後の見出し
+  if(max>0 && scrollY>=max-2) k=heads.length-1;  // at the bottom of the page, highlight the last heading
   setOn(k);
 }
 function openSheet(){ if(otl.hidden) return; otl.classList.add('open'); scrim.classList.add('show'); requestAnimationFrame(keepVisible); }
@@ -554,7 +556,7 @@ otl.addEventListener('click',e=>{
   const a=e.target.closest('a'); if(!a) return;
   e.preventDefault();
   const k=+a.dataset.k;
-  try{ history.replaceState(null,'',location.href.split('#')[0]+a.getAttribute('href')); }catch(_){}  // 再描画せずに URL だけ更新
+  try{ history.replaceState(null,'',location.href.split('#')[0]+a.getAttribute('href')); }catch(_){}  // update the URL without re-rendering
   setOn(k); closeSheet();
   clearTimeout(otlLock); otlLock=setTimeout(()=>{ otlLock=null; },300);
   heads[k].scrollIntoView({behavior:'smooth', block:'start'});

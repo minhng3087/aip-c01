@@ -1,5 +1,5 @@
 # On every push to main: build index.html and publish only index.html + each chapter's images/
-# (converted to WebP) to GitHub Pages. Markdown sources are not part of the published site.
+# (lossless WebP at full size, identical to the originals) to GitHub Pages. Markdown sources are not part of the published site.
 # One-time setup: Settings -> Pages -> Build and deployment -> Source = "GitHub Actions".
 name: Deploy study notes to GitHub Pages
 
@@ -25,12 +25,10 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
-          cache: pip
-          cache-dependency-path: .github/workflows/pages.yml
-      - name: Install image tools
-        run: pip install pillow numpy scikit-image
-      - name: Build index.html and package (same as /study-notes-zip)
-        run: python scripts/package_zip.py --smart --out _dist --name site.zip
+      - name: Install Pillow
+        run: pip install pillow
+      - name: Build index.html and package (lossless WebP, same quality as the originals)
+        run: python scripts/package_zip.py --lossless --out _dist --name site.zip
       - name: Unzip into site folder
         run: |
           mkdir _site

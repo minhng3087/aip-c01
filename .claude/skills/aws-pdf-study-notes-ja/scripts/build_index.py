@@ -1,0 +1,599 @@
+"""全章の Markdown をまとめた index.html（プロジェクト直下）を生成する。
+
+使い方: python build_index.py
+- 00_index.md を持つフォルダを「章」とみなし、00_index.md の「出典」行の開始ページ順に並べる
+- 00_index.md（章の目次）自体はサイトに載せない。全体目次に 章 → ファイル → ## → ### まで通し番号付きで並べる
+- Markdown は HTML 内に埋め込む。index.html と各章の images/ フォルダがあれば表示できる
+  （marked / mermaid は CDN から読み込むため、初回表示にはネット接続が必要）
+- 章を追加・修正したら、このスクリプトを再実行する
+"""
+import json
+import re
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent
+OUT = ROOT / "index.html"
+SITE_TITLE = "AWS Certified Generative AI Developer（AIP-C01）まとめ"
+
+
+def chapter_start(index_md: str) -> int:
+    m = re.search(r"p\.(\d+)", index_md)
+    return int(m.group(1)) if m else 10**9
+
+
+def title_of(md: str, fallback: str) -> str:
+    m = re.search(r"^# (.+)$", md, re.M)
+    return m.group(1).strip() if m else fallback
+
+
+HEAD_RE = re.compile(r"^(#{2,3}) +(.+?)\s*#*\s*$")
+
+
+def headings(md: str):
+    """## と ### の見出しを出現順に返す（コードブロック内は除く）。表示側の h2,h3 の順番と一致させる。"""
+    out, fence = [], False
+    for line in md.splitlines():
+        if re.match(r"^\s*(```|~~~)", line):
+            fence = not fence
+            continue
+        m = None if fence else HEAD_RE.match(line)
+        if m:
+            out.append((len(m.group(1)), m.group(2)))
+    return out
+
+
+
+def collect():
+    chapters = []
+    for d in (p for p in ROOT.iterdir() if p.is_dir() and (p / "00_index.md").exists()):
+        idx = (d / "00_index.md").read_text(encoding="utf-8")
+        m = re.search(r"出典：.*?(p\.[\d–\-]+)", idx)
+        docs = []
+        # 00_index.md（章の目次）はサイトに載せない。目次は全体目次 1 つにまとめる
+        for f in sorted(d.glob("[0-9][0-9]_*.md")):
+            if f.name.startswith("00_"):
+                continue
+            md = f.read_text(encoding="utf-8")
+            # 画像パスを index.html（プロジェクト直下）基準に書き換える
+            md = md.replace("](images/", f"]({d.name}/images/")
+            docs.append({"id": f"{d.name}/{f.name}", "title": title_of(md, f.stem), "md": md})
+        chapters.append({"dir": d.name, "name": title_of(idx, d.name).split("：")[0],
+                         "start": chapter_start(idx), "pages": m.group(1) if m else "", "docs": docs})
+    chapters.sort(key=lambda c: c["start"])
+    return chapters
+
+
+def top_page(chapters):
+    """全体目次のデータ：章 → ファイル → ## / ### 見出し。表示（番号付け・折りたたみ・絞り込み）は JS 側で行う。
+    見出しのリンク先は「ファイルid:見出し番号」（見出し番号 = そのファイル内の h2/h3 を 0 から数えた順番）。"""
+    toc = [{"name": c["name"], "pages": c["pages"],
+            "docs": [{"id": d["id"], "title": d["title"], "heads": headings(d["md"])} for d in c["docs"]]}
+           for c in chapters]
+    return {"id": "", "title": "全体目次", "md": "", "toc": toc}
+
+
+TEMPLATE = r"""<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>__TITLE__</title>
+<script src="https://cdn.jsdelivr.net/npm/marked@12/marked.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js"></script>
+<style>
+:root{
+  --bg:#f7f7f5; --panel:#ffffff; --ink:#1f2328; --muted:#646a73; --line:#e3e3df;
+  --accent:#c2550a; --accent-soft:#fdf0e6; --code:#f2f2ef; --side:#fbfbfa; --strong:#d1242f;
+  --h2:#1d4ed8; --h2-bg:#eaf1fe; --h3:#0f766e; --h4:#7c3aed;
+}
+@media (prefers-color-scheme: dark){
+  :root{ --bg:#16181c; --panel:#1d2025; --ink:#e6e6e3; --muted:#9aa0a8; --line:#2e3238;
+    --accent:#ff9a4d; --accent-soft:#2c2219; --code:#25282e; --side:#1a1c20; --strong:#ff7b72;
+    --h2:#8ab4ff; --h2-bg:#1b2638; --h3:#5eead4; --h4:#c4b5fd; }
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{min-height:100vh}  /* height:100% だと body が画面 1 枚分で止まり、sticky の目次が一緒に流れてしまう */
+body{font-family:"Hiragino Sans","Noto Sans JP","Yu Gothic UI","Meiryo",system-ui,sans-serif;
+  background:var(--bg);color:var(--ink);font-size:15px;line-height:1.75;display:flex}
+aside{width:340px;flex:none;height:100vh;position:sticky;top:0;overflow-y:auto;
+  background:var(--side);border-right:1px solid var(--line);padding:20px 14px 40px}
+aside h1{font-size:15px;margin:0 6px 14px;line-height:1.4}
+aside h1 a{color:inherit;text-decoration:none}
+#q{width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:6px;
+  background:var(--panel);color:var(--ink);font:inherit;font-size:13px;margin-bottom:10px}
+details{margin:2px 0}
+summary{cursor:pointer;padding:7px 8px;border-radius:6px;font-size:13px;font-weight:600;line-height:1.45;list-style:none;display:flex;gap:8px}
+summary::-webkit-details-marker{display:none}
+summary::before{content:"▸";color:var(--muted);flex:none;transition:transform .15s}
+details[open]>summary::before{transform:rotate(90deg)}
+summary:hover{background:var(--accent-soft)}
+summary .cnt{margin-left:auto;color:var(--muted);font-weight:400;font-size:12px}
+details.cur>summary{color:var(--accent)}
+nav a{display:flex;gap:10px;padding:5px 8px 5px 26px;border-radius:6px;color:var(--ink);
+  text-decoration:none;font-size:13px;line-height:1.45}
+nav a.home{padding-left:8px;font-weight:600}
+nav a:hover{background:var(--accent-soft)}
+nav a.active{background:var(--accent-soft);color:var(--accent);font-weight:600}
+nav .num{flex:none;width:30px;color:var(--muted);font-variant-numeric:tabular-nums}
+nav a.active .num{color:var(--accent)}
+main{flex:1;min-width:0;padding:40px 48px 80px}
+.crumb{max-width:880px;margin:0 auto 10px;font-size:12px;color:var(--muted)}
+.crumb a{color:var(--muted)}
+article{max-width:880px;margin:0 auto;background:var(--panel);border:1px solid var(--line);
+  border-radius:10px;padding:40px 48px}
+article h1{font-size:26px;line-height:1.35;margin:0 0 16px;padding-bottom:12px;border-bottom:2px solid var(--accent)}
+article h2{font-size:20px;margin:40px 0 12px;padding:6px 12px;color:var(--h2);background:var(--h2-bg);
+  border-left:5px solid var(--h2);border-radius:0 6px 6px 0}
+article h3{font-size:17px;margin:28px 0 8px;color:var(--h3);padding-bottom:3px;border-bottom:1px dashed var(--h3)}
+article h4{font-size:15px;margin:22px 0 6px;color:var(--h4)}
+article h2,article h3{scroll-margin-top:16px}
+article .hn{margin-right:.5em;font-variant-numeric:tabular-nums}
+article.toc a{text-decoration:none}
+article.toc strong{color:inherit}
+.toc-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin:8px 0 20px}
+.toc-cards a{display:flex;flex-direction:column;gap:2px;padding:12px 14px;border:1px solid var(--line);border-radius:10px;
+  color:var(--ink);background:var(--panel);transition:border-color .15s,transform .15s}
+.toc-cards a:hover{border-color:var(--h2);transform:translateY(-1px)}
+.toc-cards b{font-size:22px;line-height:1;color:var(--h2)}
+.toc-cards span{font-size:13px;font-weight:600;line-height:1.4}
+.toc-cards small{font-size:11px;color:var(--muted)}
+.toc-bar{position:sticky;top:0;z-index:2;display:flex;gap:8px;align-items:center;flex-wrap:wrap;
+  padding:10px 0;margin-bottom:4px;background:var(--panel);border-bottom:1px solid var(--line)}
+.toc-bar input{flex:1;min-width:180px;padding:7px 10px;border:1px solid var(--line);border-radius:6px;
+  background:var(--bg);color:var(--ink);font:inherit;font-size:13px}
+.toc-bar button{padding:6px 12px;border:1px solid var(--line);border-radius:6px;background:var(--panel);
+  color:var(--ink);font:inherit;font-size:12px;cursor:pointer}
+.toc-bar button:hover{border-color:var(--h2);color:var(--h2)}
+.toc-bar .hit{font-size:12px;color:var(--muted)}
+.toc-ch{scroll-margin-top:64px}
+.toc-ch>h2{margin-top:28px}
+.toc-ch>h2 small{font-size:12px;font-weight:400;color:var(--muted);margin-left:8px}
+.toc-doc{border:1px solid var(--line);border-radius:8px;margin:6px 0;background:var(--panel)}
+.toc-doc[open]{border-color:var(--h2)}
+.toc-doc.last{box-shadow:inset 3px 0 0 var(--accent)}
+.toc-doc>summary{font-size:14px;padding:9px 12px;align-items:baseline}
+.toc-doc>summary:hover{background:var(--h2-bg)}
+.toc-doc>summary a{color:var(--ink);font-weight:600}
+.toc-doc>summary a:hover{color:var(--h2);text-decoration:underline}
+.toc-doc>summary .cnt{font-size:11px;white-space:nowrap}
+.toc-h2{list-style:none;margin:0;padding:2px 14px 10px 34px}
+.toc-h2>li{padding:5px 0;border-top:1px dashed var(--line)}
+.toc-h2>li:first-child{border-top:none}
+.toc-h2>li>a{color:var(--h2);font-size:14px;font-weight:600}
+.toc-h3{display:flex;flex-wrap:wrap;gap:4px 6px;margin-top:4px}
+.toc-h3 a{font-size:12px;line-height:1.5;padding:1px 8px;border:1px solid var(--line);border-radius:999px;color:var(--h3)}
+.toc-h3 a:hover,.toc-h2>li>a:hover{background:var(--h2-bg)}
+.toc-h3 .hn{margin-right:.35em;color:var(--muted)}
+mark{background:#fde68a;color:inherit;border-radius:2px}
+@media (prefers-color-scheme: dark){ mark{background:#6b5310} }
+article a{color:var(--accent)}
+article strong{color:var(--strong)}
+article img{display:block;max-width:100%;height:auto;margin:12px 0;border:1px solid var(--line);border-radius:8px;background:#fff}
+blockquote{margin:12px 0;padding:6px 14px;border-left:3px solid var(--line);color:var(--muted);font-size:13px}
+blockquote p{margin:4px 0}
+table{border-collapse:collapse;width:100%;margin:14px 0;font-size:14px;display:block;overflow-x:auto}
+th,td{border:1px solid var(--line);padding:7px 11px;text-align:left;vertical-align:top}
+th{background:var(--code);white-space:nowrap}
+code{background:var(--code);padding:1px 5px;border-radius:4px;font-size:.9em;
+  font-family:ui-monospace,"Cascadia Code",Consolas,monospace}
+pre{background:var(--code);padding:14px;border-radius:8px;overflow-x:auto}
+pre code{background:none;padding:0}
+.mermaid{background:#fff;border:1px solid var(--line);border-radius:8px;padding:16px;
+  margin:16px 0;text-align:center;overflow-x:auto}
+ul,ol{padding-left:1.5em}
+li{margin:2px 0}
+.pager{display:flex;justify-content:space-between;gap:12px;max-width:880px;margin:20px auto 0}
+.pager a{flex:1;padding:12px 16px;border:1px solid var(--line);border-radius:8px;background:var(--panel);
+  color:var(--ink);text-decoration:none;font-size:13px}
+.pager a:hover{border-color:var(--accent)}
+.pager a small{display:block;color:var(--muted)}
+.pager .next{text-align:right}
+/* ---- このページの目次（PC：右サイドに固定 / SP・タブレット：下から出るシート） ---- */
+#prog{position:fixed;top:0;left:0;right:0;height:3px;z-index:30;pointer-events:none}
+#prog i{display:block;height:100%;width:0;background:var(--accent);transition:width .1s linear}
+.otl{width:272px;flex:none;height:100vh;position:sticky;top:0;overflow-y:auto;padding:44px 20px 40px 4px;
+  font-size:13px;scrollbar-width:thin;overscroll-behavior:contain}
+.otl[hidden]{display:none!important}
+.otl .ttl{display:flex;align-items:center;justify-content:space-between;margin:0 0 10px 14px;
+  font-size:11px;font-weight:700;color:var(--muted);letter-spacing:.08em}
+.otl .ttl button{display:none}
+.otl .list{border-left:1px solid var(--line)}
+.otl a{position:relative;display:flex;gap:8px;padding:5px 8px 5px 14px;margin-left:-1px;border-left:2px solid transparent;
+  color:var(--muted);text-decoration:none;line-height:1.5;border-radius:0 6px 6px 0;transition:color .15s,background .15s}
+.otl a:hover{color:var(--ink);background:var(--code)}
+.otl .grp>a{font-weight:500}
+.otl .grp.cur>a{color:var(--ink);font-weight:700}
+.otl .subs{display:none;padding:0 0 4px}
+.otl .grp.cur .subs{display:block}
+.otl .subs a{padding-left:26px;font-size:12.5px}
+.otl a.on{color:var(--accent)!important;border-left-color:var(--accent);background:var(--accent-soft)}
+.otl .hn{flex:none;font-size:11.5px;font-variant-numeric:tabular-nums;opacity:.75;padding-top:1px}
+#topbar{display:none}
+#totop{position:fixed;right:20px;bottom:20px;z-index:20;width:42px;height:42px;border-radius:50%;
+  border:1px solid var(--line);background:var(--panel);color:var(--ink);font-size:18px;cursor:pointer;
+  box-shadow:0 4px 14px rgba(0,0,0,.12);opacity:0;transform:translateY(10px);pointer-events:none;transition:opacity .2s,transform .2s}
+#totop.show{opacity:1;transform:none;pointer-events:auto}
+#totop:hover{color:var(--accent);border-color:var(--accent)}
+#scrim{position:fixed;inset:0;z-index:40;background:rgba(0,0,0,.4);opacity:0;pointer-events:none;transition:opacity .2s}
+#scrim.show{opacity:1;pointer-events:auto}
+/* 1200px 未満：右サイドの目次をやめ、上部バー＋ボトムシートにする */
+@media (max-width:1199px){
+  main{padding-top:0}
+  #topbar{display:flex;align-items:center;gap:8px;position:sticky;top:0;z-index:25;height:52px;
+    margin:0 -48px 18px;padding:0 16px;background:color-mix(in srgb,var(--bg) 88%,transparent);
+    backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+  #here{flex:1;min-width:0;display:flex;align-items:center;gap:8px;height:36px;padding:0 12px;border:1px solid var(--line);
+    border-radius:999px;background:var(--panel);color:var(--ink);font:inherit;font-size:13px;cursor:pointer;text-align:left}
+  #here .t{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  #here .t b{color:var(--accent);font-weight:600;margin-right:6px;font-variant-numeric:tabular-nums}
+  #here .chev{flex:none;color:var(--muted);font-size:11px}
+  #here:disabled{cursor:default}
+  #here:disabled .chev{display:none}
+  .otl{position:fixed;left:0;right:0;bottom:0;top:auto;z-index:50;width:auto;max-width:640px;height:auto;max-height:72vh;
+    margin:0 auto;padding:0 12px calc(16px + env(safe-area-inset-bottom));background:var(--panel);
+    border-radius:16px 16px 0 0;box-shadow:0 -8px 30px rgba(0,0,0,.22);transform:translateY(105%);transition:transform .25s ease}
+  .otl.open{transform:none}
+  .otl::before{content:"";display:block;width:40px;height:4px;border-radius:2px;background:var(--line);margin:10px auto 4px}
+  .otl .ttl{position:sticky;top:0;z-index:1;margin:0 -12px 6px;padding:8px 16px 10px 26px;background:var(--panel);
+    border-bottom:1px solid var(--line);font-size:13px;letter-spacing:0;color:var(--ink)}
+  .otl .ttl button{display:block;width:32px;height:32px;border:none;border-radius:50%;background:var(--code);color:var(--ink);font-size:14px;cursor:pointer}
+  .otl a{padding:9px 10px 9px 14px;font-size:14px}
+  .otl .subs a{padding-left:28px;font-size:13px}
+  .otl .grp .subs{display:block}
+  #totop{bottom:calc(20px + env(safe-area-inset-bottom))}
+}
+#menu{display:none}
+@media (max-width:860px){
+  body{display:block}
+  aside{position:fixed;left:0;top:0;z-index:50;width:min(340px,86vw);transform:translateX(-100%);transition:transform .25s ease;box-shadow:0 0 24px rgba(0,0,0,.2)}
+  aside.open{transform:none}
+  main{padding:0 0 40px}
+  #topbar{margin:0 0 4px;padding:0 10px}
+  #menu{display:flex;align-items:center;justify-content:center;flex:none;width:36px;height:36px;border:1px solid var(--line);
+    border-radius:50%;background:var(--panel);color:var(--ink);font-size:16px;cursor:pointer}
+  .crumb{padding:6px 16px 0;margin-bottom:6px}
+  article{border:none;border-radius:0;padding:12px 16px 28px;font-size:15.5px}
+  article h1{font-size:22px}
+  article h2{font-size:18px;margin-top:32px}
+  article h3{font-size:16px}
+  article h2,article h3{scroll-margin-top:64px}
+  .pager{padding:0 12px;flex-direction:column}
+  .pager .next{text-align:left}
+  th,td{padding:6px 8px;font-size:13px}
+  #totop{right:14px;width:44px;height:44px}
+}
+@media print{ aside,#menu,.pager,.crumb,.otl,#topbar,#totop,#prog,#scrim{display:none!important} main{padding:0} article{border:none} }
+</style>
+</head>
+<body>
+<div id="prog"><i></i></div>
+<aside id="side">
+  <h1><a href="#">__TITLE__</a></h1>
+  <input id="q" type="search" placeholder="検索（タイトル・本文）">
+  <nav id="nav"></nav>
+</aside>
+<main>
+  <header id="topbar">
+    <button id="menu" type="button" aria-label="全体の目次">☰</button>
+    <button id="here" type="button" aria-label="このページの目次"><span class="t"></span><span class="chev">目次 ▾</span></button>
+  </header>
+  <div class="crumb" id="crumb"></div>
+  <article id="doc"></article>
+  <div class="pager" id="pager"></div>
+</main>
+<nav class="otl" id="otl" hidden></nav>
+<div id="scrim"></div>
+<button id="totop" type="button" aria-label="ページの先頭へ">↑</button>
+<script id="data" type="application/json">__DATA__</script>
+<script>
+const DATA = JSON.parse(document.getElementById('data').textContent);
+// 全ページを 1 列に並べる（全体目次 → 各章のファイル）
+const PAGES = [Object.assign({ch:-1}, DATA.top)];
+DATA.chapters.forEach((c,ci)=>c.docs.forEach((d,k)=>PAGES.push(Object.assign({ch:ci, no:(ci+1)+'.'+(k+1)}, d))));
+const byId = Object.fromEntries(PAGES.map((p,i)=>[p.id,i]));
+mermaid.initialize({startOnLoad:false, theme:'default', securityLevel:'loose'});
+// 日本語の約物（）」など）に隣接する **太字** を CommonMark が閉じられない問題への対策
+marked.use({extensions:[{name:'cjkStrong',level:'inline',
+  start(src){ const i=src.indexOf('**'); return i<0?undefined:i; },
+  tokenizer(src){
+    const m=/^\*\*(?!\s)((?:\\.|`[^`]*`|[^*\\`]|\*(?!\*))+?)(?<!\s)\*\*(?!\*)/.exec(src);
+    if(m) return {type:'cjkStrong', raw:m[0], tokens:this.lexer.inlineTokens(m[1])};
+  },
+  renderer(t){ return '<strong>'+this.parser.parseInline(t.tokens)+'</strong>'; }
+}]});
+marked.use({renderer:{code(token){
+  const text = typeof token==='object'?token.text:token;
+  const lang = typeof token==='object'?token.lang:arguments[1];
+  if(lang==='mermaid') return '<div class="mermaid">'+text.replace(/</g,'&lt;')+'</div>';
+  return false;
+}}});
+const nav = document.getElementById('nav');
+let cur = 0;
+function buildNav(filter){
+  const f=(filter||'').trim().toLowerCase();
+  nav.innerHTML='';
+  const home=document.createElement('a'); home.href='#'; home.className='home'; home.dataset.i=0; home.textContent='全体目次';
+  nav.appendChild(home);
+  DATA.chapters.forEach((c,ci)=>{
+    const items = PAGES.map((p,i)=>[p,i]).filter(([p])=>p.ch===ci && (!f || (p.title+p.md).toLowerCase().includes(f)));
+    if(f && !items.length) return;
+    const det=document.createElement('details');
+    det.dataset.ch=ci;
+    det.open = !!f || PAGES[cur].ch===ci;
+    const sum=document.createElement('summary');
+    sum.innerHTML='<span></span><span class="cnt"></span>';
+    sum.firstChild.textContent=(ci+1)+'. '+c.name;
+    sum.lastChild.textContent=f ? items.length+'件' : c.docs.length;
+    det.appendChild(sum);
+    items.forEach(([p,i])=>{
+      const a=document.createElement('a');
+      a.href='#'+p.id; a.dataset.i=i;
+      a.innerHTML='<span class="num"></span><span></span>';
+      a.firstChild.textContent = p.no;
+      a.lastChild.textContent = p.title;
+      det.appendChild(a);
+    });
+    nav.appendChild(det);
+  });
+  markActive();
+}
+function markActive(){
+  nav.querySelectorAll('a').forEach(a=>a.classList.toggle('active', +a.dataset.i===cur));
+  nav.querySelectorAll('details').forEach(d=>{
+    const on = +d.dataset.ch===PAGES[cur].ch;
+    d.classList.toggle('cur', on);
+    if(on) d.open = true;
+  });
+  const act = nav.querySelector('a.active');
+  if(act) act.scrollIntoView({block:'nearest'});
+}
+let mid=0;
+function numberHeadings(art,p){
+  // 全ページの h2/h3 に id（s0, s1, ...）を振る。章のページでは「章.ファイル.h2.h3」の番号も付ける
+  let h2=0, h3=0;
+  const h1=art.querySelector('h1');
+  if(p.ch>=0 && h1) h1.insertAdjacentHTML('afterbegin','<span class="hn">'+p.no+'</span>');
+  art.querySelectorAll('h2,h3').forEach((h,k)=>{
+    h.id='s'+k;
+    if(p.ch<0) return;
+    let n;
+    if(h.tagName==='H2'){ h2++; h3=0; n=p.no+'.'+h2; } else { h3++; n=p.no+'.'+h2+'.'+h3; }
+    h.insertAdjacentHTML('afterbegin','<span class="hn">'+n+'</span>');
+  });
+}
+function scrollToSec(sec){
+  const el = sec!=null && document.getElementById('s'+sec);
+  if(el) el.scrollIntoView(); else window.scrollTo(0,0);
+}
+const esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const inl=t=>marked.parseInline(t);
+let lastDoc=null;
+function tocOpenSet(){ try{ return new Set(JSON.parse(localStorage.getItem('tocOpen')||'[]')); }catch(e){ return new Set(); } }
+function tocSave(art){ try{ localStorage.setItem('tocOpen', JSON.stringify([...art.querySelectorAll('.toc-doc[open]')].map(d=>d.dataset.id))); }catch(e){} }
+function renderToc(art){
+  // 全体目次：章カード → 絞り込みバー → 章ごとのファイル（折りたたみ）→ ## 見出し（行）と ### 見出し（チップ）
+  const T=DATA.top.toc, open=tocOpenSet();
+  let h='<h1>'+esc(document.querySelector('aside h1 a').textContent)+'：全体目次</h1><div class="toc-cards">';
+  T.forEach((c,ci)=>{ h+='<a href="#:'+ci+'"><b>'+(ci+1)+'</b><span>'+esc(c.name)+'</span><small>'+esc(c.pages)+' · '+c.docs.length+' ファイル</small></a>'; });
+  h+='</div><div class="toc-bar"><input id="tq" type="search" placeholder="目次を絞り込み（例：LoRA、Guardrails、評価）">'
+   +'<button type="button" data-act="open">すべて開く</button><button type="button" data-act="close">すべて閉じる</button><span class="hit"></span></div>';
+  T.forEach((c,ci)=>{
+    h+='<section class="toc-ch" id="s'+ci+'"><h2>'+(ci+1)+'. '+esc(c.name)+'<small>'+esc(c.pages)+'</small></h2>';
+    c.docs.forEach((d,di)=>{
+      const no=(ci+1)+'.'+(di+1); let h2=0,h3=0,body='',n2=0;
+      d.heads.forEach(([lv,text],k)=>{
+        if(lv===2){ h2++; h3=0; n2++;
+          body+=(body?'</div></li>':'')+'<li><a href="#'+esc(d.id)+':'+k+'"><span class="hn">'+no+'.'+h2+'</span>'+inl(text)+'</a><div class="toc-h3">'; }
+        else { h3++; if(!body) body='<li><div class="toc-h3">';
+          body+='<a href="#'+esc(d.id)+':'+k+'"><span class="hn">'+no+'.'+h2+'.'+h3+'</span>'+inl(text)+'</a>'; }
+      });
+      if(body) body+='</div></li>';
+      h+='<details class="toc-doc'+(d.id===lastDoc?' last':'')+'" data-id="'+esc(d.id)+'"'+(open.has(d.id)?' open':'')+'>'
+        +'<summary><a href="#'+esc(d.id)+'"><span class="hn">'+no+'</span>'+esc(d.title)+'</a><span class="cnt">'+n2+' 項目</span></summary>'
+        +'<ol class="toc-h2">'+body+'</ol></details>';
+    });
+    h+='</section>';
+  });
+  art.innerHTML=h;
+  art.querySelectorAll('.toc-h3:empty').forEach(e=>e.remove());
+  art.querySelectorAll('.toc-doc a,.toc-h2 a').forEach(a=>a.dataset.t=a.textContent.toLowerCase());
+  art.querySelectorAll('.toc-doc').forEach(d=>d.addEventListener('toggle',()=>{ if(!art.querySelector('#tq').value) tocSave(art); }));
+  art.querySelectorAll('.toc-bar button').forEach(b=>b.addEventListener('click',()=>{
+    art.querySelectorAll('.toc-doc').forEach(d=>{ if(d.style.display!=='none') d.open = b.dataset.act==='open'; });
+    if(!art.querySelector('#tq').value) tocSave(art);
+  }));
+  const q=art.querySelector('#tq'), hit=art.querySelector('.hit');
+  q.addEventListener('input',()=>tocFilter(art,q.value.trim().toLowerCase(),hit));
+}
+function tocFilter(art,f,hit){
+  const open=tocOpenSet(); let cnt=0;
+  art.querySelectorAll('mark').forEach(m=>m.replaceWith(...m.childNodes));
+  art.querySelectorAll('.toc-ch').forEach(sec=>{
+    let any=false;
+    sec.querySelectorAll('.toc-doc').forEach(d=>{
+      const tHit = !!f && d.querySelector('summary a').dataset.t.includes(f);
+      let hHit=false;
+      d.querySelectorAll('.toc-h2>li').forEach(li=>{
+        const a2=li.querySelector(':scope>a'); const m2 = !f || tHit || (a2 && a2.dataset.t.includes(f));
+        let mc=false;
+        li.querySelectorAll('.toc-h3 a').forEach(c=>{ const m=!f || tHit || m2 || c.dataset.t.includes(f); c.style.display=m?'':'none'; if(f&&c.dataset.t.includes(f)){mc=true;cnt++;mark(c,f);} });
+        if(f && a2 && a2.dataset.t.includes(f)){ cnt++; mark(a2,f); }
+        li.style.display = (m2||mc)?'':'none'; if(f&&(m2||mc)) hHit=true;
+      });
+      if(tHit){ cnt++; mark(d.querySelector('summary a'),f); }
+      const show=!f || tHit || hHit;
+      d.style.display=show?'':'none';
+      d.open = f ? hHit : open.has(d.dataset.id);
+      if(show) any=true;
+    });
+    sec.style.display=any?'':'none';
+  });
+  hit.textContent = f ? cnt+' 件' : '';
+}
+function mark(a,f){
+  // テキストノード内の一致部分を <mark> で囲む
+  const w=document.createTreeWalker(a,NodeFilter.SHOW_TEXT); const ns=[]; while(w.nextNode()) ns.push(w.currentNode);
+  ns.forEach(n=>{ const i=n.data.toLowerCase().indexOf(f); if(i<0) return;
+    const r=n.splitText(i); r.splitText(f.length); const m=document.createElement('mark'); r.replaceWith(m); m.append(r); });
+}
+async function show(i,sec){
+  cur=i; const p=PAGES[i];
+  const dir = p.ch>=0 ? DATA.chapters[p.ch].dir : '';
+  const art=document.getElementById('doc');
+  art.className = p.ch<0 ? 'toc' : '';
+  if(p.ch<0) renderToc(art); else { art.innerHTML = marked.parse(p.md); numberHeadings(art,p); lastDoc=p.id; }
+  buildOutline(art,p);
+  art.querySelectorAll('a[href]').forEach(a=>{
+    const h=a.getAttribute('href');
+    if(/^https?:/.test(h)){ a.target='_blank'; a.rel='noopener'; return; }
+    if(h.startsWith('#')) return;
+    const m=h.split('#')[0].match(/^(.*?)(?::(\d+))?$/);
+    const path=m[1];
+    const id = (path in byId) ? path : (dir+'/'+path);
+    if(id in byId) a.setAttribute('href','#'+id+(m[2]!=null?':'+m[2]:''));
+  });
+  const crumb=document.getElementById('crumb');
+  crumb.innerHTML='';
+  if(p.ch>=0){
+    const c=DATA.chapters[p.ch];
+    const a1=document.createElement('a'); a1.href='#'; a1.textContent='全体目次';
+    const a2=document.createElement('a'); a2.href='#:'+p.ch; a2.textContent=(p.ch+1)+'. '+c.name;
+    crumb.append(a1,' / ',a2);
+  }
+  document.title = p.title;
+  const pg=document.getElementById('pager'); pg.innerHTML='';
+  const link=(j,cls,label)=>{ const a=document.createElement('a'); if(cls)a.className=cls; a.href='#'+PAGES[j].id;
+    a.innerHTML='<small>'+label+'</small>'; a.append(PAGES[j].title); return a; };
+  pg.append(i>0 ? link(i-1,'','← 前へ') : document.createElement('span'));
+  if(i<PAGES.length-1) pg.append(link(i+1,'next','次へ →'));
+  markActive();
+  scrollToSec(sec);
+  document.getElementById('side').classList.remove('open'); scrim.classList.remove('show');
+  const nodes=art.querySelectorAll('.mermaid');
+  nodes.forEach(n=>{ n.textContent = n.textContent; n.id='m'+(mid++); });
+  try{ await mermaid.run({nodes}); }catch(e){ console.warn(e); }
+  if(sec!=null) scrollToSec(sec);  // 図の描画で位置がずれるため描画後にもう一度合わせる
+}
+// ---- このページの目次：スクロール位置に合わせてハイライト、クリックでスムーズスクロール ----
+// PC（1200px 以上）は右サイドに固定、それより狭い画面では上部バーの「目次 ▾」から下からシートで開く
+const otl=document.getElementById('otl'), here=document.getElementById('here'), scrim=document.getElementById('scrim');
+const totop=document.getElementById('totop'), prog=document.querySelector('#prog i');
+const sheetMode=()=>matchMedia('(max-width:1199px)').matches;
+let heads=[], links=[], grpOf=[], otlOn=null, otlLock=null, pageTitle='';
+function buildOutline(art,p){
+  heads = p.ch<0 ? [] : [...art.querySelectorAll('h2,h3')];
+  links=[]; grpOf=[]; otlOn=null; otl.innerHTML='';
+  pageTitle = p.ch<0 ? '全体目次' : p.no+'  '+p.title;
+  closeSheet();
+  if(heads.length<2){ otl.hidden=true; here.disabled=true; setHere(-1); return; }
+  otl.hidden=false; here.disabled=false;
+  const ttl=document.createElement('div'); ttl.className='ttl';
+  ttl.innerHTML='<span>このページの目次</span><button type="button" aria-label="閉じる">✕</button>';
+  ttl.querySelector('button').addEventListener('click',closeSheet);
+  const list=document.createElement('div'); list.className='list';
+  otl.append(ttl,list);
+  let grp=null, subs=null, gi=-1;
+  heads.forEach((h,k)=>{
+    const a=document.createElement('a');
+    a.href='#'+p.id+':'+k; a.dataset.k=k;
+    const c=h.cloneNode(true), n=c.querySelector('.hn');
+    if(n){ n.remove(); if(h.tagName==='H2'){ const s=document.createElement('span'); s.className='hn'; s.textContent=n.textContent; a.append(s); } }
+    const t=document.createElement('span'); t.textContent=c.textContent.trim(); a.append(t);
+    a.dataset.label=(n?n.textContent+'  ':'')+t.textContent;
+    if(h.tagName==='H2' || !grp){
+      grp=document.createElement('div'); grp.className='grp'; subs=null; gi++; list.append(grp);
+      if(h.tagName==='H2'){ grp.append(a); links.push(a); grpOf.push(gi); return; }
+    }
+    if(!subs){ subs=document.createElement('div'); subs.className='subs'; grp.append(subs); }
+    subs.append(a); links.push(a); grpOf.push(gi);
+  });
+  spy();
+}
+function setHere(k){
+  const t=here.querySelector('.t'); t.textContent='';
+  // 上部バーには「今読んでいる ## 見出し」を表示（まだ最初の見出しより上なら記事タイトル）
+  let j=k; while(j>0 && heads[j].tagName!=='H2') j--;
+  const label = j>=0 && links[j] ? links[j].dataset.label : pageTitle;
+  const m=label.match(/^([\d.]+)\s+(.*)$/);
+  if(m){ const b=document.createElement('b'); b.textContent=m[1]; t.append(b, m[2]); } else t.textContent=label;
+}
+function setOn(k){
+  if(k===otlOn) return; otlOn=k;
+  links.forEach((a,i)=>a.classList.toggle('on', i===k));
+  const g=grpOf[Math.max(k,0)];
+  otl.querySelectorAll('.grp').forEach((e,i)=>e.classList.toggle('cur', i===g));
+  setHere(k);
+  keepVisible();
+}
+function keepVisible(){
+  const a=links[otlOn]; if(!a) return;
+  const top=a.offsetTop, pad=sheetMode()?70:40;
+  if(top < otl.scrollTop+pad || top > otl.scrollTop+otl.clientHeight-pad) otl.scrollTop = top - otl.clientHeight/3;
+}
+function spy(){
+  const doc=document.documentElement, max=doc.scrollHeight-innerHeight;
+  prog.style.width=(max>0?Math.min(100,scrollY/max*100):0)+'%';
+  totop.classList.toggle('show', scrollY>600);
+  if(otl.hidden || otlLock) return;  // クリックでスクロール中は、クリックした項目のハイライトを保つ
+  const line=(sheetMode()?52:0)+120;
+  let k=-1;
+  for(let i=0;i<heads.length;i++){ if(heads[i].getBoundingClientRect().top<=line) k=i; else break; }
+  if(max>0 && scrollY>=max-2) k=heads.length-1;  // ページ末尾まで来たら最後の見出し
+  setOn(k);
+}
+function openSheet(){ if(otl.hidden) return; otl.classList.add('open'); scrim.classList.add('show'); requestAnimationFrame(keepVisible); }
+function closeSheet(){ otl.classList.remove('open'); if(!document.getElementById('side').classList.contains('open')) scrim.classList.remove('show'); }
+let spyRaf=0;
+window.addEventListener('scroll',()=>{
+  if(otlLock){ clearTimeout(otlLock); otlLock=setTimeout(()=>{ otlLock=null; },150); }
+  if(!spyRaf) spyRaf=requestAnimationFrame(()=>{ spyRaf=0; spy(); });
+},{passive:true});
+window.addEventListener('resize',()=>{ if(!sheetMode()) closeSheet(); });
+otl.addEventListener('click',e=>{
+  const a=e.target.closest('a'); if(!a) return;
+  e.preventDefault();
+  const k=+a.dataset.k;
+  try{ history.replaceState(null,'',location.href.split('#')[0]+a.getAttribute('href')); }catch(_){}  // 再描画せずに URL だけ更新
+  setOn(k); closeSheet();
+  clearTimeout(otlLock); otlLock=setTimeout(()=>{ otlLock=null; },300);
+  heads[k].scrollIntoView({behavior:'smooth', block:'start'});
+});
+here.addEventListener('click',openSheet);
+scrim.addEventListener('click',()=>{ closeSheet(); document.getElementById('side').classList.remove('open'); scrim.classList.remove('show'); });
+totop.addEventListener('click',()=>window.scrollTo({top:0,behavior:'smooth'}));
+document.addEventListener('keydown',e=>{ if(e.key==='Escape'){ scrim.click(); } });
+function route(){
+  const m=decodeURIComponent(location.hash.slice(1)).match(/^(.*?)(?::(\d+))?$/);
+  show(m[1] in byId ? byId[m[1]] : 0, m[2]!=null ? +m[2] : null);
+}
+document.getElementById('q').addEventListener('input',e=>buildNav(e.target.value));
+document.getElementById('menu').addEventListener('click',()=>{ const o=document.getElementById('side').classList.toggle('open'); scrim.classList.toggle('show',o); });
+document.addEventListener('keydown',e=>{
+  if(e.target.tagName==='INPUT') return;
+  if(e.key==='ArrowRight' && cur<PAGES.length-1) location.hash=PAGES[cur+1].id;
+  if(e.key==='ArrowLeft' && cur>0) location.hash=PAGES[cur-1].id || '';
+});
+window.addEventListener('hashchange',route);
+route(); buildNav();
+</script>
+</body>
+</html>
+"""
+
+
+def main():
+    chapters = collect()
+    data = {"top": top_page(chapters),
+            "chapters": [{"dir": c["dir"], "name": c["name"], "docs": c["docs"]} for c in chapters]}
+    payload = json.dumps(data, ensure_ascii=False).replace("</", "<\\/")
+    html = TEMPLATE.replace("__TITLE__", SITE_TITLE).replace("__DATA__", payload)
+    OUT.write_text(html, encoding="utf-8")
+    total = sum(len(c["docs"]) for c in chapters)
+    print(f"wrote {OUT.name}: {len(chapters)} chapters, {total} pages")
+    for i, c in enumerate(chapters, 1):
+        print(f"  {i}. {c['name']} ({c['dir']}, {len(c['docs'])} files)")
+
+
+if __name__ == "__main__":
+    main()

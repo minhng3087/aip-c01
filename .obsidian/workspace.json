@@ -1,0 +1,284 @@
+{
+  "main": {
+    "id": "3ed6d2c70a5460e2",
+    "type": "split",
+    "children": [
+      {
+        "id": "c0ecf92a1f577ff9",
+        "type": "tabs",
+        "children": [
+          {
+            "id": "cf005369fb79d908",
+            "type": "leaf",
+            "state": {
+              "type": "markdown",
+              "state": {
+                "file": "generative_ai_fundamentals_and_bedrock/00_index.md",
+                "mode": "source",
+                "source": false
+              },
+              "icon": "lucide-file",
+              "title": "00_index"
+            }
+          },
+          {
+            "id": "56915497e873be9f",
+            "type": "leaf",
+            "state": {
+              "type": "markdown",
+              "state": {
+                "file": "generative_ai_fundamentals_and_bedrock/00_index.md",
+                "mode": "source",
+                "source": false
+              },
+              "icon": "lucide-file",
+              "title": "00_index"
+            }
+          },
+          {
+            "id": "5d8446c72a00d095",
+            "type": "leaf",
+            "state": {
+              "type": "markdown",
+              "state": {
+                "file": "managing_data_for_generative_ai/03_sagemaker_data_wrangler.md",
+                "mode": "source",
+                "source": false
+              },
+              "icon": "lucide-file",
+              "title": "03_sagemaker_data_wrangler"
+            }
+          },
+          {
+            "id": "67e0fe9197f28eab",
+            "type": "leaf",
+            "state": {
+              "type": "markdown",
+              "state": {
+                "file": "managing_data_for_generative_ai/03_sagemaker_data_wrangler.md",
+                "mode": "source",
+                "source": false
+              },
+              "icon": "lucide-file",
+              "title": "03_sagemaker_data_wrangler"
+            }
+          }
+        ],
+        "currentTab": 3
+      }
+    ],
+    "direction": "vertical"
+  },
+  "left": {
+    "id": "ed1882eec1a5970f",
+    "type": "split",
+    "children": [
+      {
+        "id": "e820209c520057a7",
+        "type": "tabs",
+        "children": [
+          {
+            "id": "defea57e17e484b5",
+            "type": "leaf",
+            "state": {
+              "type": "file-explorer",
+              "state": {
+                "sortOrder": "alphabetical",
+                "autoReveal": false,
+                "showSearch": false,
+                "searchQuery": ""
+              },
+              "icon": "lucide-folder-closed",
+              "title": "Files"
+            }
+          },
+          {
+            "id": "2aca20c07d68497e",
+            "type": "leaf",
+            "state": {
+              "type": "search",
+              "state": {
+                "query": "",
+                "matchingCase": false,
+                "explainSearch": false,
+                "collapseAll": false,
+                "extraContext": false,
+                "sortOrder": "alphabetical"
+              },
+              "icon": "lucide-search",
+              "title": "Search"
+            }
+          },
+          {
+            "id": "8ea64851015b4a6a",
+            "type": "leaf",
+            "state": {
+              "type": "bookmarks",
+              "state": {
+                "showSearch": false,
+                "searchQuery": ""
+              },
+              "icon": "lucide-bookmark",
+              "title": "Bookmarks"
+            }
+          }
+        ]
+      }
+    ],
+    "direction": "horizontal",
+    "width": 300
+  },
+  "right": {
+    "id": "58038f8075c8c32b",
+    "type": "split",
+    "children": [
+      {
+        "id": "4b9d58269eaad62b",
+        "type": "tabs",
+        "children": [
+          {
+            "id": "f71739bb715f0712",
+            "type": "leaf",
+            "state": {
+              "type": "outgoing-link",
+              "state": {
+                "file": "generative_ai_fundamentals_and_bedrock/17_enforcing_use_of_structured_data.md",
+                "linksCollapsed": false,
+                "unlinkedCollapsed": true
+              },
+              "icon": "links-going-out",
+              "title": "Outgoing links"
+            }
+          },
+          {
+            "id": "7bc182566afbef98",
+            "type": "leaf",
+            "state": {
+              "type": "tag",
+              "state": {
+                "sortOrder": "frequency",
+                "useHierarchy": true,
+                "showSearch": false,
+                "searchQuery": ""
+              },
+              "icon": "lucide-tags",
+              "title": "Tags"
+            }
+          },
+          {
+            "id": "99b15be7ee669028",
+            "type": "leaf",
+            "state": {
+              "type": "all-properties",
+              "state": {
+                "sortOrder": "frequency",
+                "showSearch": false,
+                "searchQuery": ""
+              },
+              "icon": "lucide-archive",
+              "title": "All properties"
+            }
+          },
+          {
+            "id": "8e90c2e8aa2c2fe2",
+            "type": "leaf",
+            "state": {
+              "type": "outline",
+              "state": {
+                "file": "generative_ai_fundamentals_and_bedrock/17_enforcing_use_of_structured_data.md",
+                "followCursor": false,
+                "showSearch": false,
+                "searchQuery": ""
+              },
+              "icon": "lucide-list",
+              "title": "Outline"
+            }
+          },
+          {
+            "id": "913f48f056eefd5d",
+            "type": "leaf",
+            "state": {
+              "type": "backlink",
+              "state": {
+                "file": "managing_data_for_generative_ai/03_sagemaker_data_wrangler.md",
+                "collapseAll": false,
+                "extraContext": false,
+                "sortOrder": "alphabetical",
+                "showSearch": false,
+                "searchQuery": "",
+                "backlinkCollapsed": false,
+                "unlinkedCollapsed": true
+              },
+              "icon": "links-coming-in",
+              "title": "Backlinks"
+            }
+          }
+        ]
+      }
+    ],
+    "direction": "horizontal",
+    "width": 300,
+    "collapsed": true
+  },
+  "left-ribbon": {
+    "hiddenItems": {
+      "switcher:Open quick switcher": false,
+      "graph:Open graph view": false,
+      "canvas:Create new canvas": false,
+      "daily-notes:Open today's daily note": false,
+      "templates:Insert template": false,
+      "command-palette:Open command palette": false,
+      "bases:Create new base": false,
+      "terminal:Open terminal": false
+    }
+  },
+  "active": "67e0fe9197f28eab",
+  "lastOpenFiles": [
+    "build_index.py.tmp.17828.dae386885a4e",
+    "dist/study_notes_20261224_q60_w1200.zip",
+    "dist/study_notes_20261224_q70_w1280.zip",
+    "dist/study_notes_20261224.zip",
+    "managing_data_for_generative_ai/11_amazon_dynamodb.md",
+    "managing_models_with_sagemaker_ai/11_sagemaker_pipelines.md",
+    "managing_models_with_sagemaker_ai/10_sagemaker_unified_studio.md",
+    "managing_models_with_sagemaker_ai/09_sagemaker_on_the_edge_neo.md",
+    "managing_models_with_sagemaker_ai/images/11_p341_pipelines_dag.png",
+    "agentic_ai/images/06_p264_q_business_admin_controls.png",
+    "agentic_ai/images/06_p263_q_business_iam_identity_center.png",
+    "agentic_ai/images/06_p262_q_business_data_connectors_plugins.png",
+    "agentic_ai/images/06_p261_q_business_example.png",
+    "agentic_ai/images/06_p260_q_business_overview.png",
+    "agentic_ai/images/05_p259_human_feedback_architecture.png",
+    "agentic_ai/images/04_p257_mcp_server_architecture.png",
+    "agentic_ai/images/03_p253_custom_evaluator_console.png",
+    "agentic_ai/images/03_p251_cloudwatch_visualization.png",
+    "generative_ai_fundamentals_and_bedrock/10_aws_well_architected_tool_generative_ai_lens.md",
+    "generative_ai_fundamentals_and_bedrock/09_enterprise_integration.md",
+    "generative_ai_fundamentals_and_bedrock/08_prompt_engineering.md",
+    "generative_ai_fundamentals_and_bedrock/07_enforcing_use_of_structured_data.md",
+    "generative_ai_fundamentals_and_bedrock/06_prompt_management_and_prompt_flows.md",
+    "generative_ai_fundamentals_and_bedrock/05_bedrock_guardrails.md",
+    "generative_ai_fundamentals_and_bedrock/04_multimodal_models_and_pipelines_with_bedrock.md",
+    "generative_ai_fundamentals_and_bedrock/03_retrieval_augmented_generation_rag.md",
+    "generative_ai_fundamentals_and_bedrock/02_fine_tuning_and_lora.md",
+    "managing_data_for_generative_ai/32_s3_access_points.md",
+    "managing_data_for_generative_ai/31_s3_access_logs.md",
+    "dist/study_notes_20261223.zip",
+    "dist",
+    "index.html",
+    "build_index.py",
+    "agentic_ai/00_index.md",
+    "agentic_ai/20_running_amazon_quick_security_pricing_and_limits.md",
+    "agentic_ai/19_producing_deliverables_with_amazon_quick_research_and_apps.md",
+    "agentic_ai/18_automating_work_with_amazon_quick_flows_and_quick_automate.md",
+    "agentic_ai/17_grounding_amazon_quick_in_your_data.md",
+    "agentic_ai/16_how_amazon_quick_works_chat_and_agents.md",
+    "agentic_ai/15_introducing_amazon_quick.md",
+    "managing_models_with_sagemaker_ai/00_index.md",
+    "operational_efficiency_and_optimization/00_index.md",
+    "managing_models_with_sagemaker_ai/12_sagemaker_pipelines.md",
+    "managing_models_with_sagemaker_ai/images",
+    "managing_models_with_sagemaker_ai",
+    "operational_efficiency_and_optimization/images"
+  ]
+}

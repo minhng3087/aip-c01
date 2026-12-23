@@ -1,11 +1,11 @@
 """Package the global index.html (project root) and every chapter's images/ folder into one zip
 for uploading to a server. Markdown files are not included.
 
-Usage (run from the project root, where build_index.py lives):
+Usage (run from the project root):
     python scripts/package_zip.py [--root .] [--out dist] [--name NAME]
         [--no-build] [--no-optimize] [--max-width 1600] [--quality 80] [--smart [--ssim 0.97]] [--lossless]
 
-- By default build_index.py is run first so index.html matches the latest .md files.
+- By default scripts/build_index.py is run first so index.html matches the latest .md files.
 - A "chapter" is a subfolder that contains 00_index.md.
 - By default images are converted to WebP (downscaled if wider than --max-width) INSIDE THE ZIP ONLY;
   the original images in the project are untouched. Image paths in the zipped HTML are rewritten
@@ -91,11 +91,15 @@ def _smart_job(a):
 
 
 def main() -> int:
+    # The log is in Vietnamese; avoid UnicodeEncodeError on consoles such as Windows cp932.
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8", errors="replace")
     ap = argparse.ArgumentParser()
-    ap.add_argument("--root", default=".", help="Project root (contains build_index.py)")
+    ap.add_argument("--root", default=".", help="Project root (contains the chapter folders and scripts/)")
     ap.add_argument("--out", default="dist", help="Output folder for the zip (relative to root)")
     ap.add_argument("--name", default=None, help="Zip file name (default study_notes_YYYYMMDD.zip)")
-    ap.add_argument("--no-build", action="store_true", help="Do not re-run build_index.py")
+    ap.add_argument("--no-build", action="store_true", help="Do not re-run scripts/build_index.py")
     ap.add_argument("--no-optimize", action="store_true", help="Keep original images, do not convert to WebP")
     ap.add_argument("--max-width", type=int, default=1600, help="Maximum image width (px) when converting")
     ap.add_argument("--quality", type=int, default=80, help="WebP quality (0-100)")
@@ -108,7 +112,7 @@ def main() -> int:
         args.smart = False
 
     root = Path(args.root).resolve()
-    build = root / "build_index.py"
+    build = root / "scripts" / "build_index.py"
     if not args.no_build:
         if not build.exists():
             print(f"ERROR: không thấy {build}. Dùng --no-build nếu index.html đã có sẵn.", file=sys.stderr)

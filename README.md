@@ -9,21 +9,21 @@ organized by topic, with Mermaid diagrams, tables and slide images.
 
 | # | Chapter | Folder |
 |---|---|---|
-| 1 | Generative AI Fundamentals and Bedrock | [generative_ai_fundamentals_and_bedrock](generative_ai_fundamentals_and_bedrock/) |
-| 2 | Managing Data for Generative AI | [managing_data_for_generative_ai](managing_data_for_generative_ai/) |
-| 3 | Agentic AI | [agentic_ai](agentic_ai/) |
-| 4 | Operational Efficiency and Optimization | [operational_efficiency_and_optimization](operational_efficiency_and_optimization/) |
-| 5 | Managing Models with SageMaker AI | [managing_models_with_sagemaker_ai](managing_models_with_sagemaker_ai/) |
+| 1 | Generative AI Fundamentals and Bedrock | [01_generative_ai_fundamentals_and_bedrock](01_generative_ai_fundamentals_and_bedrock/) |
+| 2 | Managing Data for Generative AI | [02_managing_data_for_generative_ai](02_managing_data_for_generative_ai/) |
+| 3 | Agentic AI | [03_agentic_ai](03_agentic_ai/) |
+| 4 | Operational Efficiency and Optimization | [04_operational_efficiency_and_optimization](04_operational_efficiency_and_optimization/) |
+| 5 | Managing Models with SageMaker AI | [05_managing_models_with_sagemaker_ai](05_managing_models_with_sagemaker_ai/) |
 
 ## Repository layout
 
 ```
-<chapter>/
+NN_<chapter>/        one folder per chapter, numbered in study order
   00_index.md        chapter metadata (source page range); not shown on the site
   01_<topic>.md ...  one page per topic
   images/            images used by the pages
-build_index.py       builds index.html (a single page that embeds every .md)
 scripts/
+  build_index.py     builds index.html (a single page that embeds every .md)
   package_zip.py     builds index.html, converts images to WebP and zips the site
 .github/workflows/
   pages.yml          deploys the site to GitHub Pages on every push to main
@@ -42,7 +42,7 @@ One-time setup: **Settings → Pages → Build and deployment → Source = GitHu
 ## Local preview
 
 ```bash
-python build_index.py   # writes index.html at the project root
+python scripts/build_index.py   # writes index.html at the project root
 ```
 
 Open `index.html` in a browser. An internet connection is required (marked and mermaid are loaded from a CDN).

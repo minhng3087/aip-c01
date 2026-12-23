@@ -1,6 +1,7 @@
 """Build index.html (at the project root) that bundles the Markdown of every chapter.
 
-Usage: python build_index.py
+Usage: python scripts/build_index.py
+- The project root is the folder above scripts/ (or the script's own folder if it is not in scripts/).
 - A folder containing 00_index.md is a "chapter". Chapters are ordered by the start page in the
   "出典" (source) line of 00_index.md.
 - 00_index.md itself is not shown on the site. A single global TOC lists chapter -> file -> ## -> ###
@@ -13,7 +14,8 @@ import json
 import re
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent
+_HERE = Path(__file__).resolve().parent
+ROOT = _HERE.parent if _HERE.name == "scripts" else _HERE
 OUT = ROOT / "index.html"
 SITE_TITLE = "AWS Certified Generative AI Developer（AIP-C01）まとめ"
 

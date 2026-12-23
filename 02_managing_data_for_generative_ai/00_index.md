@@ -9,7 +9,7 @@
 | 03 | [SageMaker Data Wrangler](03_sagemaker_data_wrangler.md) | p.92–101 |
 | 04 | [AWS Glue（AWS Glue・Glue Studio・Glue Data Quality）](04_aws_glue.md) | p.102–108 |
 | 05 | [CloudWatch メトリクス](05_cloudwatch_metrics.md) | p.109–110 |
-| 06 | [Amazon Transcribe](06_aws_transcribe.md) | p.111–113 |
+| 06 | [Amazon Transcribe](06_amazon_transcribe.md) | p.111–113 |
 | 07 | [Amazon Comprehend（Comprehend・Lambda/Bedrock 連携・Comprehend Medical）](07_amazon_comprehend.md) | p.114–119 |
 | 08 | [Amazon OpenSearch Service](08_amazon_opensearch_service.md) | p.120–144 |
 | 09 | [Amazon S3 Vectors](09_amazon_s3_vectors.md) | p.145–150 |

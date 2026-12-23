@@ -1,0 +1,18 @@
+# Only files needed to build GitHub Pages are committed:
+#   chapter folders (*.md and images/), build_index.py, scripts/package_zip.py, .github/workflows/pages.yml
+
+# Build outputs (rebuilt by GitHub Actions on every push)
+index.html
+dist/
+_dist/
+_site/
+__pycache__/
+*.pyc
+
+# Original slide PDFs (personal use only) must not be in the public repo
+*.pdf
+
+# Local Obsidian / Claudian / Claude settings and skills
+.obsidian/
+.claudian/
+.claude/

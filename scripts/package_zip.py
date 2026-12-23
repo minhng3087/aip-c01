@@ -1,19 +1,19 @@
-"""Đóng gói index.html tổng (ở gốc project) và thư mục images/ của mọi chương
-thành 1 file zip để upload lên server. Không đưa file .md vào zip.
+"""Package the global index.html (project root) and every chapter's images/ folder into one zip
+for uploading to a server. Markdown files are not included.
 
-Cách dùng (chạy từ thư mục gốc project, nơi có build_index.py):
-    python .claude/skills/study-notes-zip/scripts/package_zip.py [--root .] [--out dist] [--name NAME]
+Usage (run from the project root, where build_index.py lives):
+    python scripts/package_zip.py [--root .] [--out dist] [--name NAME]
         [--no-build] [--no-optimize] [--max-width 1600] [--quality 80] [--smart [--ssim 0.97]]
 
-- Mặc định chạy lại build_index.py trước để index.html khớp với các file .md mới nhất.
-- "Chương" = thư mục con có 00_index.md.
-- Mặc định ảnh được nén sang WebP (thu nhỏ nếu rộng hơn --max-width) CHỈ TRONG ZIP; ảnh gốc trong project
-  giữ nguyên. Đường dẫn ảnh trong các file HTML đưa vào zip được đổi đuôi tương ứng (.png/.jpg -> .webp).
-  Cần Pillow (pip install pillow). Dùng --no-optimize để giữ ảnh gốc.
-- --smart: chọn quality riêng cho từng ảnh (thấp nhất mà SSIM >= --ssim, hoặc lossless nếu nhỏ hơn) thay vì
-  dùng chung --quality. Nhẹ hơn khoảng 40% mà vẫn giữ --max-width. Cần thêm numpy + scikit-image.
-- Zip giữ nguyên cấu trúc thư mục, index.html nằm ở gốc zip (giải nén ra là upload được ngay).
-- Sau khi đóng gói, kiểm tra mọi ảnh mà các file HTML tham chiếu đều có trong zip; thiếu thì exit code 1.
+- By default build_index.py is run first so index.html matches the latest .md files.
+- A "chapter" is a subfolder that contains 00_index.md.
+- By default images are converted to WebP (downscaled if wider than --max-width) INSIDE THE ZIP ONLY;
+  the original images in the project are untouched. Image paths in the zipped HTML are rewritten
+  accordingly (.png/.jpg -> .webp). Requires Pillow (pip install pillow). Use --no-optimize to keep originals.
+- --smart: pick a quality per image (the lowest one with SSIM >= --ssim, or lossless if smaller) instead of
+  a single --quality. About 40% smaller while keeping --max-width. Also requires numpy + scikit-image.
+- The zip keeps the folder structure with index.html at its root (unzip and upload as is).
+- After packaging, every image referenced by the HTML must exist in the zip; otherwise exit code 1.
 """
 import argparse
 import datetime as dt
@@ -25,7 +25,7 @@ import zipfile
 from pathlib import Path
 
 IMG_EXT = {".png", ".jpg", ".jpeg"}
-# đường dẫn ảnh trong HTML / Markdown nhúng: ".../images/<tên>.png"
+# image paths in the HTML / embedded Markdown: ".../images/<name>.png"
 IMG_REF = re.compile(r"((?:[\w\-]+/)?images/[\w\-.]+?)\.(png|jpe?g)\b", re.I)
 
 
@@ -53,8 +53,8 @@ def to_webp(path: Path, max_width: int, quality: int) -> bytes:
 
 
 def to_webp_smart(path: Path, max_width: int, target: float) -> tuple[bytes, str]:
-    """Chọn quality thấp nhất (30-90) mà SSIM (thang xám, so với ảnh đã resize) >= target;
-    so với WebP lossless, lấy bản nhỏ hơn. Trả về (bytes, mô tả lựa chọn)."""
+    """Pick the lowest quality (30-90) whose SSIM (grayscale, vs. the resized image) >= target,
+    then keep whichever is smaller: that or WebP lossless. Returns (bytes, description of the choice)."""
     import numpy as np
     from PIL import Image
     from skimage.metrics import structural_similarity as ssim
@@ -85,15 +85,15 @@ def _smart_job(a):
 
 def main() -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--root", default=".", help="Thư mục gốc project (chứa index.html, build_index.py)")
-    ap.add_argument("--out", default="dist", help="Thư mục đặt file zip (tương đối với root)")
-    ap.add_argument("--name", default=None, help="Tên file zip (mặc định study_notes_YYYYMMDD.zip)")
-    ap.add_argument("--no-build", action="store_true", help="Không chạy lại build_index.py")
-    ap.add_argument("--no-optimize", action="store_true", help="Giữ ảnh gốc, không nén sang WebP")
-    ap.add_argument("--max-width", type=int, default=1600, help="Chiều rộng tối đa của ảnh (px) khi nén")
-    ap.add_argument("--quality", type=int, default=80, help="Chất lượng WebP (0-100)")
-    ap.add_argument("--smart", action="store_true", help="Chọn quality riêng cho từng ảnh theo ngưỡng SSIM")
-    ap.add_argument("--ssim", type=float, default=0.97, help="Ngưỡng SSIM cho --smart (0-1, mặc định 0.97)")
+    ap.add_argument("--root", default=".", help="Project root (contains build_index.py)")
+    ap.add_argument("--out", default="dist", help="Output folder for the zip (relative to root)")
+    ap.add_argument("--name", default=None, help="Zip file name (default study_notes_YYYYMMDD.zip)")
+    ap.add_argument("--no-build", action="store_true", help="Do not re-run build_index.py")
+    ap.add_argument("--no-optimize", action="store_true", help="Keep original images, do not convert to WebP")
+    ap.add_argument("--max-width", type=int, default=1600, help="Maximum image width (px) when converting")
+    ap.add_argument("--quality", type=int, default=80, help="WebP quality (0-100)")
+    ap.add_argument("--smart", action="store_true", help="Pick a quality per image based on an SSIM threshold")
+    ap.add_argument("--ssim", type=float, default=0.97, help="SSIM threshold for --smart (0-1, default 0.97)")
     args = ap.parse_args()
 
     root = Path(args.root).resolve()
@@ -171,7 +171,7 @@ def main() -> int:
             html_texts[rel] = text
             z.writestr(rel, text)
 
-    # Kiểm tra: ảnh được các file HTML tham chiếu phải có trong zip
+    # Check: every image referenced by the HTML must be in the zip
     with zipfile.ZipFile(zpath) as z:
         infos = z.infolist()
     names = {i.filename for i in infos}

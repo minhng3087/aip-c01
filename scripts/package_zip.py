@@ -3,7 +3,7 @@ for uploading to a server. Markdown files are not included.
 
 Usage (run from the project root, where build_index.py lives):
     python scripts/package_zip.py [--root .] [--out dist] [--name NAME]
-        [--no-build] [--no-optimize] [--max-width 1600] [--quality 80] [--smart [--ssim 0.97]]
+        [--no-build] [--no-optimize] [--max-width 1600] [--quality 80] [--smart [--ssim 0.97]] [--lossless]
 
 - By default build_index.py is run first so index.html matches the latest .md files.
 - A "chapter" is a subfolder that contains 00_index.md.
@@ -12,6 +12,8 @@ Usage (run from the project root, where build_index.py lives):
   accordingly (.png/.jpg -> .webp). Requires Pillow (pip install pillow). Use --no-optimize to keep originals.
 - --smart: pick a quality per image (the lowest one with SSIM >= --ssim, or lossless if smaller) instead of
   a single --quality. About 40% smaller while keeping --max-width. Also requires numpy + scikit-image.
+- --lossless: lossless WebP at the original size, so images look exactly like the originals
+  (used by the GitHub Pages deploy).
 - The zip keeps the folder structure with index.html at its root (unzip and upload as is).
 - After packaging, every image referenced by the HTML must exist in the zip; otherwise exit code 1.
 """
@@ -50,6 +52,11 @@ def _enc(im, **kw) -> bytes:
 
 def to_webp(path: Path, max_width: int, quality: int) -> bytes:
     return _enc(_load(path, max_width), quality=quality)
+
+
+def to_webp_lossless(path: Path) -> bytes:
+    """Lossless WebP at the original size: every pixel is identical to the source image."""
+    return _enc(_load(path, 10**9), lossless=True, quality=100)
 
 
 def to_webp_smart(path: Path, max_width: int, target: float) -> tuple[bytes, str]:
@@ -94,7 +101,11 @@ def main() -> int:
     ap.add_argument("--quality", type=int, default=80, help="WebP quality (0-100)")
     ap.add_argument("--smart", action="store_true", help="Pick a quality per image based on an SSIM threshold")
     ap.add_argument("--ssim", type=float, default=0.97, help="SSIM threshold for --smart (0-1, default 0.97)")
+    ap.add_argument("--lossless", action="store_true",
+                    help="Lossless WebP at the original size (same pixels as the source; ignores --max-width/--quality/--smart)")
     args = ap.parse_args()
+    if args.lossless:
+        args.smart = False
 
     root = Path(args.root).resolve()
     build = root / "build_index.py"
@@ -159,7 +170,12 @@ def main() -> int:
         for f in images:
             rel = f.relative_to(root).as_posix()
             if optimize and f.suffix.lower() in IMG_EXT:
-                data = smart_out[f] if args.smart else to_webp(f, args.max_width, args.quality)
+                if args.lossless:
+                    data = to_webp_lossless(f)
+                elif args.smart:
+                    data = smart_out[f]
+                else:
+                    data = to_webp(f, args.max_width, args.quality)
                 z.writestr(rel[: -len(f.suffix)] + ".webp", data)
             else:
                 z.write(f, rel)
@@ -189,10 +205,14 @@ def main() -> int:
     print(f"ZIP: {zpath}")
     print(f"  chương: {len(chapters)} | file: {len(names)} | dung lượng zip: {size_mb:.1f} MB")
     if optimize:
-        mode = (f"smart SSIM>={args.ssim}, lossy {picks.get('lossy', 0)} / lossless {picks.get('lossless', 0)}"
-                if args.smart else f"quality {args.quality}")
-        print(f"  ảnh: {orig_bytes / 1024 / 1024:.1f} MB -> {img_after / 1024 / 1024:.1f} MB "
-              f"(WebP, {mode}, rộng tối đa {args.max_width}px)")
+        if args.lossless:
+            mode = "lossless, giữ nguyên kích thước"
+        elif args.smart:
+            mode = (f"smart SSIM>={args.ssim}, lossy {picks.get('lossy', 0)} / lossless {picks.get('lossless', 0)}"
+                    f", rộng tối đa {args.max_width}px")
+        else:
+            mode = f"quality {args.quality}, rộng tối đa {args.max_width}px"
+        print(f"  ảnh: {orig_bytes / 1024 / 1024:.1f} MB -> {img_after / 1024 / 1024:.1f} MB (WebP, {mode})")
     for ch in chapters:
         n = sum(1 for x in names if x.startswith(ch.name + "/"))
         h = sum(1 for x in names if x.startswith(ch.name + "/") and x.endswith(".html"))

@@ -50,8 +50,8 @@ Open `index.html` in a browser. An internet connection is required (marked and m
 To build the same package that is deployed:
 
 ```bash
-pip install pillow numpy scikit-image
-python scripts/package_zip.py --smart   # -> dist/study_notes_YYYYMMDD.zip
+pip install pillow
+python scripts/package_zip.py --lossless   # -> dist/study_notes_YYYYMMDD.zip (lossless WebP)
 ```
 
 ## Writing rules

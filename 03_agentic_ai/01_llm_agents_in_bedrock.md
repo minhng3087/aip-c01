@@ -20,18 +20,19 @@ flowchart LR
     classDef io fill:#4a86c8,stroke:#1f4e79,color:#fff
 ```
 
-- LLM に**ツール（tools）を与える**仕組み
-- どのツールを何の目的で使うかは **LLM の裁量**に任される
-- エージェントは次の 3 つを持つ
+| 観点 | 内容 |
+|---|---|
+| **仕組み** | LLM に**ツール（tools）を与える** |
+| **ツールの選択** | どのツールを何の目的で使うかは **LLM の裁量** |
+| **ツールの使い方** | 各ツールに紐づく**プロンプト**が LLM に指示する |
 
-| 要素 | 実際の中身 |
+| エージェントが持つ 3 つの要素 | 実際の中身 |
 |---|---|
 | **メモリ（memory）** | チャット履歴と外部データストア |
 | **計画（planning module）** | 質問を「ツールで解けそうなサブ質問」に分解する方法を LLM に与えるガイダンス |
 | **ツール（tools）** | リクエストに答える過程で使える機能 |
 
-- 各ツールに紐づく**プロンプト**が、ツールの使い方を LLM に指示する
-- 出典：Nvidia が説明する LLM エージェントの概念図
+- 出典：Nvidia が説明する LLM エージェントの概念図（https://developer.nvidia.com/blog/introduction-to-llm-agents）
 
 ### より実践的な見方
 
@@ -45,17 +46,18 @@ flowchart LR
         L <--> T2["ツール 2<br/>（スライドではイラスト）"]
         L <--> T3["ツール 3<br/>（スライドではイラスト）"]
     end
-    T1 <--> W["The Outside World<br/>（より大きな環境）"]
+    T1 <--> W["The Outside World<br/>（または少なくとも、より大きな環境）"]
     T2 <--> W
     T3 <--> W
     class U io
     classDef io fill:#4a86c8,stroke:#1f4e79,color:#fff
 ```
 
-- 「**Tools**」は、tools API に渡される**ただの関数**
-  - Bedrock では **Lambda 関数**にできる
-- **プロンプト**が LLM にツールの使い方を指示する
-- ツールは外部情報、retriever、他の Python モジュール、サービスなどにアクセスできる
+| 要素 | 内容 |
+|---|---|
+| **Tools** | tools API に渡される**ただの関数**。Bedrock では **Lambda 関数**にできる |
+| **プロンプト** | LLM にツールの使い方を指示する |
+| **ツールのアクセス先** | 外部情報、retriever、他の Python モジュール、サービスなど |
 
 ### エージェントはどうやって使うツールを判断するか
 
@@ -67,21 +69,22 @@ flowchart LR
 
 #### Action Groups（ツールの定義）
 
-- Bedrock では「**Action Groups**」がツールを定義する
-- **プロンプト**で、いつそのツールを使うかを FM に伝える
-  - 例：「Use this function to determine the current weather in a city」
-- ツール（**Lambda 関数**）が受け取る**パラメータを定義**する必要がある
-  - name、**description**、type、required（必須かどうか）を定義
-  - **description は重要**：LLM がユーザープロンプトから必要な情報を抽出するのに使う
-  - ツールに必要な情報が足りないとき、FM が**ユーザーに聞き返す**ことも許可できる
-- 定義方法：**OpenAI 形式のスキーマ**、または Bedrock UI の**表**で視覚的に
+| 観点 | 内容 |
+|---|---|
+| **役割** | Bedrock で**ツールを定義**する |
+| **いつ使うか** | **プロンプト**で FM に伝える。例：「Use this function to determine the current weather in a city」 |
+| **パラメータの定義** | ツール（**Lambda 関数**）が受け取るパラメータの**定義が必須**：name、**description**、type、required（必須かどうか） |
+| **パラメータの定義方法** | **OpenAI 形式のスキーマ**、または Bedrock UI の**表**で視覚的に |
+| **description が重要な理由** | LLM がユーザープロンプトから必要な情報を抽出するのに使う |
+| **情報が足りないとき** | FM が**ユーザーに聞き返す**ことも許可できる |
 
 #### Knowledge Bases（Agentic RAG）
 
-- エージェントには **Knowledge Bases** を紐づけることもできる
-  - ここでもプロンプトで、いつ使うかを LLM に伝える
-  - 例：「Use this for answering questions about X」
-- これが「**agentic RAG**」：**RAG はツールの 1 つにすぎない**
+| 観点 | 内容 |
+|---|---|
+| **役割** | エージェントに **Knowledge Bases** を紐づけることもできる |
+| **いつ使うか** | ここでもプロンプトで LLM に伝える。例：「Use this for answering questions about X」 |
+| **agentic RAG** | **RAG はツールの 1 つにすぎない**という形 |
 
 #### Code Interpreter
 
@@ -91,25 +94,38 @@ flowchart LR
 
 > 参照ページ: p.225
 
-- 注意: 「**Bedrock Agents Classic**」は **AgentCore** に置き換えられつつある（詳細は後述）
-- エージェントの「**alias**」を作成する
-  - alias はデプロイされた**スナップショット**を作る
+```mermaid
+flowchart LR
+    AG["エージェント"] -->|作成| AL["alias<br/>デプロイされたスナップショット"]
+    AL -->|alias ID| APP["アプリケーション"]
+    APP -->|InvokeAgent| EP["Agents for Amazon Bedrock<br/>Runtime Endpoint"]
+    class EP ml
+    classDef ml fill:#01A88D,stroke:#016b5a,color:#fff
+```
+
+※ スライドの文章から作成した図（スライドに図はありません）
 
 | スループット | 内容 |
 |---|---|
 | **On-Demand throughput（ODT）** | アカウントレベルで設定された**クォータ**の範囲でエージェントを実行 |
 | **Provisioned throughput（PT）** | エージェント用に、より高いレートとトークン数を**購入**できる |
 
-- アプリケーションからは、**alias ID** と **Agents for Amazon Bedrock Runtime Endpoint** を使って **InvokeAgent** リクエストを送る
+- 注意: 「**Bedrock Agents Classic**」は **AgentCore** に置き換えられつつある（詳細は後述）
 
 ### 例：全部を組み合わせる
 
 > 参照ページ: p.226
 
-- 次の要素を組み合わせたエージェントの例
-  - **Knowledge Base**（講師の書籍）
-  - **ツール**（Action Group：天気を調べる）
-  - **Guardrails**
+```mermaid
+flowchart LR
+    A["エージェント"] --- K["Knowledge Base<br/>講師の書籍"]
+    A --- T["ツール（Action Group）<br/>天気を調べる"]
+    A --- G["Guardrails"]
+    class K,G ml
+    classDef ml fill:#01A88D,stroke:#016b5a,color:#fff
+```
+
+※ スライドの文章から作成した図（スライドに図はありません）
 
 ## マルチエージェントワークフロー（Multi-Agent Workflows）
 
@@ -129,15 +145,15 @@ flowchart LR
     W3 --> S
 ```
 
-- 単一エージェントにツールを与えるのと似ている
-  - ただし**多数のツールを同時に**使うことがある
-  - 例：コーディングエージェントが大きなタスクのために、複数ファイルをさまざまな方法で操作する
-- **複雑な意思決定**が必要なワークフローで効果がある
-  - そうでなければ、**決定論的ワークフロー（deterministic workflows）**でシンプルに保つ
-- **Orchestrator** がタスクを分解し、**worker LLM** に委任する
-- **Synthesizer** が worker の結果を統合する
-- 例：複数言語への同時翻訳を依頼された翻訳ツール
-- 各 LLM は**それぞれ独自のツールとメモリ**を持てる
+| 観点 | 内容 |
+|---|---|
+| **Orchestrator** | タスクを分解し、**worker LLM** に委任する |
+| **Synthesizer** | worker の結果を統合する |
+| **各 LLM** | **それぞれ独自のツールとメモリ**を持てる |
+| **単一エージェントとの違い** | ツールを与える点は似ているが、**多数のツールを同時に**使うことがある |
+| **使う場面** | **複雑な意思決定**が必要なワークフロー |
+| **使わない場面** | それ以外は**決定論的ワークフロー（deterministic workflows）**でシンプルに保つ |
+| **例** | 大きなタスクのために複数ファイルをさまざまな方法で操作するコーディングエージェント、複数言語への同時翻訳を依頼された翻訳ツール |
 
 ### なぜ複数エージェント（augmented LLM）を使うのか
 
@@ -145,7 +161,7 @@ flowchart LR
 
 | 理由 | 内容 |
 |---|---|
-| **ツールが多すぎる（Too many tools）** | 1 つのエージェントが適切なツールを選べない場合、特定ツールを持つ**専門エージェント**を複数用意した方がうまくいく |
+| **ツールが多すぎる（Too many tools）** | 1 つのエージェントが適切なツールを選べない場合、特定ツールを持つ**専門エージェント**を複数用意した方がうまくいくことがある |
 | **ロジックが複雑（Complex logic）** | 条件分岐でプロンプトが複雑になりすぎる場合、**専門エージェントでフローを定義**した方がよい |
 
 ### Routing
@@ -160,10 +176,11 @@ flowchart LR
     L1 --> OUT["Output"]
 ```
 
-- 「**router**」LLM が、多数の専門エージェントの中から**1 つだけ**を選んで呼び出す
-- **単一の分類（classification）**が必要な複雑タスクで使う
-  - 例：タスクに必要なモデルの大きさ
-  - 例：受け付けたカスタマーサービス問い合わせの種類
+| 観点 | 内容 |
+|---|---|
+| **動作** | 「**router**」LLM が、多数の専門エージェントの中から**1 つだけ**を選んで呼び出す |
+| **使う場面** | **単一の分類（classification）**が必要な複雑タスク |
+| **例** | タスクに必要なモデルの大きさ、受け付けたカスタマーサービス問い合わせの種類 |
 
 ### Parallelization
 
@@ -184,7 +201,7 @@ flowchart LR
 | 種類 | 内容 | 例 |
 |---|---|---|
 | **Sectioning** | 独立したサブタスクを**並列実行** | 複数の guardrails を同時実行、複数の評価を同時実行 |
-| **Voting** | 同じ処理を**異なるモデルやプロンプト**で実行 | 正しい結果を**投票**で決める |
+| **Voting** | 同じ処理を**異なるモデルやプロンプト**で実行し、正しい結果を**投票**で決める | – |
 
 ### Prompt Chaining
 
@@ -201,12 +218,12 @@ flowchart LR
     style F fill:#FF0000,stroke:#990000,color:#fff
 ```
 
-- タスクが**既知の離散的なステップの順序**を持つときに使う
-- 各 LLM は**前の LLM の出力**を処理する
-- 「**gates**」を追加して、途中で軌道を保ったり**早期終了**したりできる
-- 例
-  - ドキュメントを書き、それを複数言語に翻訳する
-  - アウトラインを書き、スライドを作る
+| 観点 | 内容 |
+|---|---|
+| **使う場面** | タスクが**既知の離散的なステップの順序**を持つとき |
+| **動作** | 各 LLM は**前の LLM の出力**を処理する |
+| **gates** | 追加すると、途中で軌道を保ったり**早期終了**したりできる |
+| **例** | ドキュメントを書き、それを複数言語に翻訳する / アウトラインを書き、スライドを作る |
 
 ### Evaluator - Optimizer
 
@@ -220,11 +237,11 @@ flowchart LR
     E --> OUT((" "))
 ```
 
-- 1 つの LLM が応答を**生成**し、別の LLM がその応答を**評価**する
-- 不十分なら**フィードバック**を返して再試行する
-- 例
-  - コードレビューを行い、その推奨事項を取り込む
-  - 複数ラウンドが必要な複雑な検索
+| 観点 | 内容 |
+|---|---|
+| **動作** | 1 つの LLM が応答を**生成**し、別の LLM がその応答を**評価**する |
+| **不十分なとき** | **フィードバック**を返して再試行する |
+| **例** | コードレビューを行い、その推奨事項を取り込む / 複数ラウンドが必要な複雑な検索 |
 
 ## エージェントの短期・長期メモリ（Short and Long-Term Agent Memory）
 
@@ -245,8 +262,8 @@ flowchart TB
     LT --> L4["SQLLite"]
     LT --> L5["RDS"]
     LT --> L6["Aurora"]
-    LT --> L2["AgentCore Memory"]
-    LT --> L3["Mem0<br/>（Strands が使用）"]
+    M --> L2["保存先：AgentCore Memory"]
+    M --> L3["保存先：Mem0<br/>（Strands が使用）"]
     class S1,S2,S3,L1,L5,L6 db
     class L2 ml
     classDef db fill:#C925D1,stroke:#7d1782,color:#fff
@@ -257,27 +274,26 @@ flowchart TB
 
 #### 短期メモリ（Short-term）
 
-- **セッション内のチャット履歴** / 直近のコンテキスト
-- **会話**を可能にする
-- セッション内の**イベント**
-- インメモリでも、大規模な分散キャッシュでもよい
-  - **ElastiCache**、**MemoryDB**、**DynamoDB** でも OK
+| 観点 | 内容 |
+|---|---|
+| **保存するもの** | **セッション内のチャット履歴** / 直近のコンテキスト、セッション内の**イベント** |
+| **目的** | **会話**を可能にする |
+| **置き場所** | インメモリでも、大規模な分散キャッシュでもよい（**ElastiCache**、**MemoryDB**、**DynamoDB** でも OK） |
 
 #### 長期メモリ（Long-term）
 
-- 「**抽出されたインサイト（extracted insights）**」を保存する
-  - 過去セッションの**要約**
-  - **好み（preferences）**：例）コーディングスタイルやお気に入りのツール
-  - 過去に与えた**事実（facts）**
-- 「**Memory Records**」：エージェントとのやり取りから得た**構造化情報**を保存
-- 「**Strategies**」：user preferences、semantic facts、session summaries 用
+| 観点 | 内容 |
+|---|---|
+| **保存するもの** | 「**抽出されたインサイト（extracted insights）**」：過去セッションの**要約**、**好み（preferences）**（例：コーディングスタイルやお気に入りのツール）、過去に与えた**事実（facts）** |
+| **Memory Records** | エージェントとのやり取りから得た**構造化情報**を保存。user preferences、semantic facts、session summaries 用の「**Strategies**」がある |
 
 #### 保存先
+
+- メモリはすべて**どこかに保存する必要がある**
 
 | 保存先 | 補足 |
 |---|---|
 | **DynamoDB、SQLLite、RDS、Aurora** など | 長期メモリの保存先 |
 | **AgentCore Memory** | 後述 |
 | **Mem0** | **Strands** が使用 |
-
-- **Knowledge Bases** も長期メモリの一形態と捉えることができる
+| **Knowledge Bases** | 長期メモリの一形態と捉えることができる |

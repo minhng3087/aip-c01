@@ -14,14 +14,14 @@
 
 ![Amazon Quick のチャット画面（スライド p.267）](images/07_p267_quick_chat_screen.png)
 
-- **仕事のための AI アシスタント**：チャット、リサーチ、**BI**、自動化、**ノーコードアプリ**を 1 か所に
-- **QuickSight から進化**したもの
-  - QuickSight は Quick 内の「**Quick Sight**」として継続
-  - 既存の API と統合はそのまま動く
-- **フルマネージド**：インフラ不要、ホストするモデル不要、ML の専門知識不要
-- **knowledge bases、connectors、構造化データ**を通じて自社システムに**グラウンディング**される
-- **オープン標準**：**MCP** と **OpenAPI** で何でも接続できる
-- 利用形態：Web、デスクトップアプリ、または **Chrome、Slack、Teams、Microsoft 365** に組み込み
+| 観点 | 内容 |
+|---|---|
+| **種類** | **仕事のための AI アシスタント**：チャット、リサーチ、**BI**、自動化、**ノーコードアプリ**を 1 か所に |
+| **QuickSight との関係** | **QuickSight から進化**。Quick 内の「**Quick Sight**」として継続し、既存の API と統合はそのまま動く |
+| **フルマネージド** | インフラ不要、ホストするモデル不要、ML の専門知識不要 |
+| **グラウンディング** | **knowledge bases、connectors、構造化データ**を通じて自社システムに |
+| **オープン標準** | **MCP** と **OpenAPI** で何でも接続できる |
+| **利用形態** | Web、デスクトップアプリ、または **Chrome、Slack、Teams、Microsoft 365** に組み込み |
 
 ### Amazon Quick が解決する課題
 
@@ -97,14 +97,12 @@ flowchart LR
 
 #### 会話の中でできること（In the conversation）
 
-- Agent picker
-- Chat with datasets
-- Web search
-- Upload files（**1 チャットあたり 20 ファイル**）
-- Invoke actions
-- Run flows
-- Source citations
-- Memory and personalisation
+| 機能 | 機能 |
+|---|---|
+| Agent picker | Chat with datasets |
+| Web search | Upload files（**1 チャットあたり 20 ファイル**） |
+| Invoke actions | Run flows |
+| Source citations | Memory and personalisation |
 
 ### Chat Agents
 
@@ -118,9 +116,12 @@ flowchart TB
 ```
 
 - エージェント = **instructions + knowledge sources + tools**
-  - **事前設定された（preconfigured）エージェント**は割り当てられたリソースの中にとどまる
-  - **unopinionated なエージェント**は境界の判断を chat に任せる
 - **Chat agent の回答は、呼び出したユーザーがすでに閲覧できる範囲に常に限定**される
+
+| 境界の扱い | 内容 |
+|---|---|
+| **事前設定された（preconfigured）エージェント** | 割り当てられたリソースの中にとどまる |
+| **unopinionated なエージェント** | 境界の判断を chat に任せる |
 
 | 種類 | 内容 |
 |---|---|
@@ -169,12 +170,14 @@ flowchart LR
 
 ![Data sources → Quick Index → Knowledge bases（スライド p.274）](images/07_p274_quick_index.png)
 
-- データソースのコンテンツを**インデックス化**したもの
-  - **AI 検索（retrieval）**、**セマンティック検索**、**引用付き回答**に最適化
-- **多数の knowledge bases が 1 つの Quick Index を共有**する
-  - **アクセス制御は knowledge base 単位**
-- **既存の Q Business index** や **Bedrock knowledge base** を持ち込める（Bring your own）
-- **プールされたストレージ**：**Professional 25 GB**、**Enterprise 50 GB**
+| 観点 | 内容 |
+|---|---|
+| **Knowledge** | データソースのコンテンツを**インデックス化**したもの |
+| **最適化の対象** | **AI 検索（retrieval）**、**セマンティック検索**、**引用付き回答** |
+| **Quick Index** | **多数の knowledge bases が 1 つの Quick Index を共有**する |
+| **アクセス制御** | **knowledge base 単位** |
+| **持ち込み（Bring your own）** | **既存の Q Business index** や **Bedrock knowledge base** |
+| **プールされたストレージ** | **Professional 25 GB**、**Enterprise 50 GB** |
 
 ### Connectors と Integrations
 
@@ -189,8 +192,10 @@ flowchart LR
 | **Data access integrations** | 外部アプリに接続してそのデータに到達する。**knowledge bases の土台**で、分析には直接使わない | - |
 | **Knowledge bases** | 選択したコンテンツを AI 検索と質問応答用に**インデックス化** | Amazon S3、SharePoint Online、OneDrive、Google Drive、Confluence Cloud、Web crawler |
 
-- **MCP サーバー**、**OpenAPI 仕様**、**REST API** で独自に構築できる
-- **Extensions** で Quick を Chrome、Slack、Teams、Microsoft 365 に組み込める
+| 拡張方法 | 内容 |
+|---|---|
+| **独自に構築** | **MCP サーバー**、**OpenAPI 仕様**、**REST API** |
+| **Extensions** | Quick を Chrome、Slack、Teams、Microsoft 365 に組み込める |
 
 ## Quick Flows と Quick Automate による業務の自動化
 
@@ -202,14 +207,13 @@ flowchart LR
 
 ![Quick Flows のエディタ画面（5 Whys Root Cause Analysis）（スライド p.276）](images/07_p276_quick_flow_editor.png)
 
-- **flow** = 一度定義すれば必要なときにいつでも実行できる、**再利用可能なステップの並び**
-- 作り方は **3 通り**
-  - **チャットの会話から生成**
-  - **自然言語で記述**
-  - **ビジュアルエディタ**で組み立て
-- 実行方法：**ステップごとのガイド付き**、または**会話形式**（出力の調整やフォローアップ質問）
-- **管理者が管理するライブラリ**に公開して組織全体で共有
-- **技術スキル不要**：あらゆるビジネスユーザー向け
+| 観点 | 内容 |
+|---|---|
+| **flow とは** | 一度定義すれば必要なときにいつでも実行できる、**再利用可能なステップの並び** |
+| **作り方（3 通り）** | **チャットの会話から生成** / **自然言語で記述** / **ビジュアルエディタ**で組み立て |
+| **実行方法** | **ステップごとのガイド付き**、または**会話形式**（出力の調整やフォローアップ質問） |
+| **共有** | **管理者が管理するライブラリ**に公開して組織全体で共有 |
+| **対象** | あらゆるビジネスユーザー。**技術スキル不要** |
 
 ### Flow のステップタイプ（The Palette）
 
@@ -233,11 +237,10 @@ flowchart LR
 
 - **兄弟関係の 2 つの自動化機能**であり、1 つの製品のティアではない
   - **Automate は別のビルダー**で、「制限を引き上げた Flows」ではない
-- **Flows**：あらゆるビジネスユーザーが定型タスクを自動化
-- **Automate**：パワーユーザーが**エンドツーエンドのビジネスプロセス**を**エンタープライズ規模**でオーケストレーション
 
 | 観点 | Quick Flows | Quick Automate |
 |---|---|---|
+| **使う人と目的** | あらゆるビジネスユーザーが定型タスクを自動化 | パワーユーザーが**エンドツーエンドのビジネスプロセス**を**エンタープライズ規模**でオーケストレーション |
 | **対象** | 個人ユーザー：個人・チームの生産性 | 集中管理・全社規模。**特定ユーザーから独立して実行** |
 | **範囲と期間** | 短いタスク：レポート生成、コンテンツ下書き、チケット対応 | **長時間・大量処理**：ローン申請、請求書処理、ベンダーコンプライアンス |
 | **カスタマイズ** | シンプルなノーコードのビルディングブロック | 制御フローロジック、ケース管理、エラー処理、カスタムコード、**human-in-the-loop** |
@@ -265,10 +268,12 @@ flowchart LR
     R --> O["Cited report<br/>Structured findings<br/>Citations and source tracing<br/>Minutes, not days"]
 ```
 
-- **Quick Research** は**複数ソースにまたがる深い調査**を行い、**構造化された引用付きレポート**を返す
-  - 例：市場・競合分析、文献レビュー、規制調査、顧客インサイト
-- **数日ではなく数分**で完了
-- **Flows の中のステップ**としても使える
+| 観点 | 内容 |
+|---|---|
+| **役割** | **複数ソースにまたがる深い調査**を行い、**構造化された引用付きレポート**を返す |
+| **所要時間** | **数日ではなく数分** |
+| **例** | 市場・競合分析、文献レビュー、規制調査、顧客インサイト |
+| **Flows との関係** | **Flows の中のステップ**としても使える |
 
 ### Apps in Quick：ノーコード Web アプリケーション
 
@@ -282,8 +287,11 @@ flowchart LR
     I --> PB["Publish"]
 ```
 
-- アプリを**自然言語で説明**すると、エージェントが**その場でライブに作成**する
-- **5 つの会話ステップ**でアプリを作る
+| 観点 | 内容 |
+|---|---|
+| **作り方** | アプリを**自然言語で説明**すると、エージェントが**その場でライブに作成**する（**5 つの会話ステップ**） |
+| **例** | 受付フォーム、ステータストラッカー、計算ツール、ドキュメントビューア |
+| **公開範囲** | **社内共有**、または**公開サイト** |
 
 #### 得られるもの（What you get）
 
@@ -294,8 +302,6 @@ flowchart LR
 | **Action connectors** | **SSO** and enterprise auth |
 | Built-in AI inference | One-click publishing |
 
-- 例：受付フォーム、ステータストラッカー、計算ツール、ドキュメントビューア
-- **社内共有**、または**公開サイト**として公開できる
 
 ## Amazon Quick の運用：セキュリティ、料金、制限
 
@@ -335,7 +341,7 @@ mindmap
 
 | 項目 | Free | Plus | Professional | Enterprise |
 |---|---|---|---|---|
-| 料金 / ユーザー / 月 | $0 | $20（年間） | $20 | $40 |
+| 料金 / ユーザー / 月 | $0 | $20（annual） | $20 | $40 |
 | サインアップ | Email / ソーシャル | Email / ソーシャル | **AWS アカウント** | **AWS アカウント** |
 | Custom chat agents | - | Yes | Yes | Yes |
 | Shared spaces and knowledge bases | - | Yes | Yes | Yes |
@@ -343,11 +349,18 @@ mindmap
 | **Quick Automate** | - | - | - | **Yes** |
 | Pooled index storage | 約 1 GB | 10 GB | 25 GB | 50 GB |
 
-- **Free**：シングルユーザー、約 1 GB のインデックスストレージ、公開された agent-hour の枠なし、追加購入不可
-  - プラン自体は期限切れにならない（期限があるのは **30 日間の Plus トライアル**）
-- **Professional と Enterprise**：**$250 / アカウント / 月**のインフラ料金
-  - 月 **4 時間（Pro）/ 8 時間（Enterprise）**を超える agent hours は **$3 / agent hour**、**$6 / research hour**
-  - インデックスストレージの超過分は **$5 / GB / 月**
+| Free の補足 | 内容 |
+|---|---|
+| **利用者** | シングルユーザー |
+| **agent-hour** | 公開された枠なし |
+| **追加購入** | 不可 |
+| **期限** | プラン自体は期限切れにならない（期限があるのは **30 日間の Plus トライアル**） |
+
+| Professional と Enterprise の追加料金 | 金額 |
+|---|---|
+| **インフラ料金** | **$250 / アカウント / 月** |
+| **agent hours の超過分**（月 **4 時間（Pro）/ 8 時間（Enterprise）**を超える分） | **$3 / agent hour**、**$6 / research hour** |
+| **インデックスストレージの超過分** | **$5 / GB / 月** |
 
 ### 制限事項と注意点
 
@@ -364,4 +377,4 @@ mindmap
 | **共有** | space を共有しても**リンクされたアセットへのアクセス権は付与されない**。削除されたアセットは**エラーを出さずに失敗**する |
 | **アクセス制御** | デフォルトは **knowledge base 単位**。**ドキュメントレベルの ACL** は S3、SharePoint、Confluence、Google Drive で利用可能 |
 | **Connectors** | ほとんどの統合は**アクションのみ**。knowledge base のソースリストはずっと短い |
-| **プランによる制限** | **Quick Automate**、ダッシュボード作成、アセット認証は **Enterprise のみ**。agent hours とインデックス超過は**別途課金** |
+| **プランによる制限** | **Quick Automate**、ダッシュボード作成、アセットの認定（asset certification）は **Enterprise のみ**。agent hours とインデックス超過は**別途課金** |

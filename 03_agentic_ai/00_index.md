@@ -78,7 +78,7 @@
 - AgentCore の評価（AgentCore Evaluators）
   - AgentCore Evaluations
   - CloudWatch での可視化例
-  - 組み込み評価（プロンプトテンプレート）
+  - 組み込み評価の一部（プロンプトテンプレート）
   - Custom Evaluators
 
 ### 04. [MCP と OpenAPI によるツール利用](04_mcp_and_openapi_tool_usage.md)

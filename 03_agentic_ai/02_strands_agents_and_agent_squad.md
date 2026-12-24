@@ -10,17 +10,14 @@
 
 > 参照ページ: p.235
 
-- エージェント用の **Python SDK** の 1 つ（OpenAI Agents SDK、CrewAI、LangGraph、Google ADK と同類）
-  - Amazon が**オープンソース**で公開
-- **専門エージェント**や**マルチエージェントシステム**を作成できる
-  - 複雑なタスク分解
-  - 協調的な問題解決
-- **AWS との統合が強い**
-  - Bedrock models、Lambda、Step Functions など
-- ただし **AWS に縛られない**
-  - OpenAI などとも使える
-- **マルチモーダル**対応（テキスト、音声、画像、動画）
-- **MCP（Model Context Protocol）** 対応
+| 観点 | 内容 |
+|---|---|
+| **種類** | エージェント用の **Python SDK** の 1 つ（OpenAI Agents SDK、CrewAI、LangGraph、Google ADK と同類） |
+| **公開形態** | Amazon が**オープンソース**で公開 |
+| **作れるもの** | **専門エージェント**、**マルチエージェントシステム**（複雑なタスク分解、協調的な問題解決） |
+| **AWS との関係** | **統合が強い**（Bedrock models、Lambda、Step Functions など）。ただし **AWS に縛られず**、OpenAI などとも使える |
+| **マルチモーダル** | テキスト、音声、画像、動画 |
+| **プロトコル** | **MCP（Model Context Protocol）** 対応 |
 
 ### Strands の組み込みツール（一部）
 
@@ -122,20 +119,18 @@ flowchart LR
     classDef io fill:#4a86c8,stroke:#1f4e79,color:#fff
 ```
 
-- 出典：awslabs/agent-squad リポジトリ
+- 出典：awslabs/agent-squad リポジトリ（https://github.com/awslabs/agent-squad）
 
-- **マルチエージェントワークフロー**用のもう 1 つの**オープンソース**フレームワーク
-  - https://github.com/awslabs/agent-squad
-- **インテリジェントな意図分類（intent classification）**
-  - クエリを**適切なエージェントにルーティング**する
-- **Python と TypeScript** に対応
-- エージェント間で**コンテキストを共有**
-- 多数の**構築済みエージェントと classifier**
-- **Bedrock Agents** と統合できる
-- **Bedrock Flows** を拡張できる
-  - 会話メモリ、オーケストレーション
-- **Supervisor Agent**
-  - 複数の専門エージェントを協調させる（Strands と同様）
+| 観点 | 内容 |
+|---|---|
+| **種類** | **マルチエージェントワークフロー**用のもう 1 つの**オープンソース**フレームワーク |
+| **意図分類（intent classification）** | インテリジェントに分類し、クエリを**適切なエージェントにルーティング**する |
+| **対応言語** | **Python と TypeScript** |
+| **コンテキスト** | エージェント間で**共有** |
+| **構築済みの部品** | 多数の**エージェントと classifier** |
+| **Bedrock Agents** | 統合できる |
+| **Bedrock Flows** | 拡張できる（会話メモリ、オーケストレーション） |
+| **Supervisor Agent** | 複数の専門エージェントを協調させる（Strands と同様） |
 
 | フレームワーク | 主眼 |
 |---|---|

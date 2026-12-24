@@ -8,19 +8,16 @@
 
 ![運転免許証の画像から BDA が構造化テキストを抽出する例（スライド p.83）](images/02_p83_bda_driver_license_extraction.png)
 
-- 上：運転免許証（NEW JERSEY AUTO DRIVER LICENSE）の画像
-- 下：抽出結果。`# NEW JERSEY`、`# AUTO DRIVER LICENSE` が見出しになり、DL・DOB・ISS・EXP・CLASS D などの項目が表形式で並ぶ
-
-- ほぼ**あらゆるもの（pretty much anything）から構造化データを抽出**する
-  - **マルチモーダル（multi-modal）**
-  - 対象：**ドキュメント、画像、動画、音声**
-- 主な用途：
-
-| 用途 | 内容 |
+| 観点 | 内容 |
 |---|---|
-| データ準備 | **ベクトルストア / Knowledge Base（KB）向けのデータ準備** |
+| **役割** | ほぼ**あらゆるもの（pretty much anything）から構造化データを抽出**する |
+| **対象** | **マルチモーダル（multi-modal）**：**ドキュメント、画像、動画、音声** |
+
+| 主な用途 | 内容 |
+|---|---|
+| **データ準備** | **ベクトルストア / Knowledge Base（KB）向けのデータ準備** |
 | **Intelligent Document Processing（IDP）** | インテリジェントな文書処理 |
-| 動画の分析 | シーンの要約、露骨なコンテンツの識別、動画内テキストの抽出、広告の検出 |
+| **動画の分析** | シーンの要約、露骨なコンテンツ（explicit content）の識別、動画内テキストの抽出、広告の検出 |
 
 ## BDA の基本概念
 
@@ -35,79 +32,77 @@ flowchart LR
 
 ※ スライドの文章から作成した図（スライドに図はありません）
 
-| 概念 | 内容 |
-|---|---|
-| **Standard Output** | ファイルをそのまま渡すと、BDA が出力形式を推測する。ドキュメントならおそらく **JSON**、音声なら**文字起こし（transcript）**など |
-| **Custom Output** | ドキュメント・音声・画像では出力をカスタマイズできる。抽出したい内容を正確に指定する |
-| **Blueprint** | 抽出したいフィールドを指定するもの。**標準の Blueprint（例：US Driver License）**を使うことも、独自に定義することもできる |
-| **Project** | 出力設定（output configurations）を保存できる。1 つの Project に**ドキュメント種別ごとの複数の Blueprint** を含められる |
+| 観点 | Standard Output | Custom Output |
+|---|---|---|
+| **出力の決まり方** | ファイルをそのまま渡すだけで、BDA が希望の出力形式を**推測**する | **抽出したい内容を正確に指定**し、出力をカスタマイズできる |
+| **対象・出力例** | ドキュメントなら**おそらく JSON**、音声なら**文字起こし（transcript）**など | **ドキュメント・音声・画像**が対象 |
+| **Blueprint** | – | 抽出したい**フィールドを指定**するもの。**標準の Blueprint（例：US Driver License）**を使うことも、独自に定義することもできる |
 
-- API から BDA を起動するには、Project を指定して **InvokeDataAutomationAsync** を呼び出す
+| Project | 内容 |
+|---|---|
+| **役割** | 出力設定（output configurations）を保存できる |
+| **Blueprint との関係** | 1 つの Project に、異なるドキュメント種別向けの**多数の Blueprint** を含められる |
+| **API からの起動** | Project を指定して **InvokeDataAutomationAsync** を呼び出す必要がある |
 
 ## BDA のドキュメント処理
 
 > 参照ページ: p.86
 
-| 項目 | 内容 |
+| 観点 | 内容 |
 |---|---|
-| 入力形式 | **PDF、TIFF、JPEG、PNG、DOCX** |
-| 出力形式 | **JSON** または **JSON + ファイル** |
-| 追加ファイルの例 | 表の **CSV**、全体のテキスト抽出、**Markdown** |
-| 構造化出力 | **HTML や CSV** による構造化出力も可能 |
-| 粒度（granularity） | **ページ単位、要素単位（element-level、デフォルト）、単語単位**から選択 |
-| レベルごとのオプション | **バウンディングボックス（bounding boxes）**と**生成要約（generative summaries）**をレベルごとに有効化できる |
-
-- 前述の「チャンク分割を改善するために非構造化データを構造化する」話題と関連し、BDA は**それをより簡単に行う方法**である
-- スライドの例：W-2（Wage and Tax Statement）の書類画像
+| **入力形式** | **PDF、TIFF、JPEG、PNG、DOCX**（スライドの画像例：W-2 Wage and Tax Statement） |
+| **出力形式** | **JSON** または **JSON + ファイル** |
+| **ファイルに含まれうるもの** | 表の **CSV**、全体のテキスト抽出、**Markdown** |
+| **構造化出力** | **HTML と CSV** による構造化出力も可能。前述の「チャンク分割の改善のために非構造化データを構造化する」作業を、BDA なら**より簡単に**行える |
+| **応答の粒度（granularity）** | **ページ単位、要素単位（element-level、デフォルト）、単語単位**から選択できる |
+| **粒度レベルごとのオプション** | **バウンディングボックス（bounding boxes）**と**生成要約（generative summaries）**をレベルごとに有効化できる |
 
 ## BDA の画像処理
 
 > 参照ページ: p.87
 
-- 入力形式：**JPEG、PNG**
-- 生成される情報（**すべて JSON**）：
-  - 画像の要約 / キャプション
-  - **IAB Taxonomy**（Interactive Advertising Bureau）
-  - 検出されたロゴ
-  - 画像内のテキスト
-  - **コンテンツモデレーション（content moderation）**
+| 観点 | 内容 |
+|---|---|
+| **入力形式** | **JPEG、PNG** |
+| **出力形式** | **すべて JSON** |
+| **生成される情報** | 画像の要約 / キャプション<br/>**IAB Taxonomy**（Interactive Advertising Bureau）<br/>検出されたロゴ<br/>画像内のテキスト<br/>**コンテンツモデレーション（content moderation）** |
 
 ## BDA の動画処理
 
 > 参照ページ: p.88
 
-- 入力形式：**MP4、MOV、AVI、MKV、WEBM**
-- 抽出される情報（**すべて JSON**）：
-  - 動画全体の要約
-  - **チャプターごとの要約**（つまり、動画を分割することもできる）
-  - **IAB Taxonomy**
-  - 文字起こし（transcript）
-  - 動画内のテキスト
-  - 検出されたロゴ
-  - コンテンツモデレーション
+| 観点 | 内容 |
+|---|---|
+| **入力形式** | **MP4、MOV、AVI、MKV、WEBM** |
+| **出力形式** | **すべて JSON** |
+| **抽出される情報** | 動画全体の要約<br/>**チャプターごとの要約**（つまり、動画を分割することもできる）<br/>**IAB Taxonomy**<br/>文字起こし（transcript）<br/>動画内のテキスト<br/>検出されたロゴ<br/>コンテンツモデレーション |
 
 ## BDA の音声処理
 
 > 参照ページ: p.89
 
-- 入力形式：**AMR、FLAC、M4A、MP3、Ogg、WAV**（さまざまな言語に対応）
-- 抽出される情報（**すべて JSON**）：
-  - ファイルの要約
-  - 完全な文字起こし
-  - 文字起こし内の**話者（Speaker）とチャネル（Channel）のラベル付け**
-  - **トピックごとの分割**
-  - コンテンツモデレーション
+| 観点 | 内容 |
+|---|---|
+| **入力形式** | **AMR、FLAC、M4A、MP3、Ogg、WAV**（さまざまな言語に対応） |
+| **出力形式** | **すべて JSON** |
+| **抽出される情報** | ファイルの要約<br/>完全な文字起こし<br/>文字起こし内の**話者（Speaker）とチャネル（Channel）のラベル付け**<br/>**トピックごとの分割**<br/>コンテンツモデレーション |
 
 ### メディア別の比較
 
 > 参照ページ: p.86–89
 
-| メディア | 入力形式 | 主な出力 |
-|---|---|---|
-| ドキュメント | PDF、TIFF、JPEG、PNG、DOCX | JSON / JSON + ファイル（CSV、Markdown など） |
-| 画像 | JPEG、PNG | 要約・キャプション、IAB Taxonomy、ロゴ、テキスト、モデレーション |
-| 動画 | MP4、MOV、AVI、MKV、WEBM | 全体要約、チャプター要約、IAB Taxonomy、文字起こし、テキスト、ロゴ、モデレーション |
-| 音声 | AMR、FLAC、M4A、MP3、Ogg、WAV | 要約、文字起こし、話者・チャネルのラベル、トピック分割、モデレーション |
+| 出力される情報 | ドキュメント | 画像 | 動画 | 音声 |
+|---|---|---|---|---|
+| **要約** | あり（生成要約、レベルごとに有効化） | あり（要約 / キャプション） | あり（全体 + チャプターごと） | あり |
+| **テキスト** | あり（全体のテキスト抽出） | あり（画像内） | あり（動画内） | – |
+| **文字起こし** | – | – | あり | あり（話者・チャネルのラベル付き） |
+| **内容の分割** | – | – | チャプター | トピック |
+| **IAB Taxonomy** | – | あり | あり | – |
+| **ロゴの検出** | – | あり | あり | – |
+| **コンテンツモデレーション** | – | あり | あり | あり |
+| **形式** | JSON または JSON + ファイル（HTML・CSV の構造化出力も可能） | JSON | JSON | JSON |
+
+※ 「–」はスライドに記載がないことを示す
 
 ## Custom Output 用の BDA Blueprint
 
@@ -115,18 +110,19 @@ flowchart LR
 
 ![パスポートの画像と Blueprint の抽出フィールド一覧（スライド p.90）](images/02_p90_bda_passport_blueprint.png)
 
-- Blueprint で定義できる要素：
-
-| 要素 | 内容 |
+| Blueprint の要素 | 内容 |
 |---|---|
 | **Basic fields** | **明示的（explicit）**または**暗黙的（implicit、変換あり）** |
 | **Table fields** | 表形式のフィールド |
 | **Groups** | フィールドを整理するためのグループ |
 | **Custom types** | 例：city、street、zip などから構成される「address」 |
 
-- **プロンプトだけから Blueprint を作成する**こともできる
-- 一般的なドキュメント種別向けに、**既存の Blueprint が多数**用意されている
-- スライドのスクリーンショット例：パスポート（Modality: Document）から抽出するフィールド一覧（Extractions 12 件）
+| Blueprint の用意のしかた | 内容 |
+|---|---|
+| **プロンプトから作成** | **プロンプトだけから**作成することもできる |
+| **既存のものを利用** | 一般的なドキュメント種別向けに、**既存の Blueprint が多数**用意されている |
+
+- 画面例のフィールド（パスポート、Modality: Document）：
 
 | Field name | Extraction type | Type |
 |---|---|---|
@@ -136,7 +132,9 @@ flowchart LR
 | document_number | Explicit | String |
 | expiration_date | Inferred | String |
 | mrz_code | Explicit | String |
-| name（given_name、last_name を含む） | Explicit | NameDetails |
+| name | Explicit | NameDetails |
+| given_name（name 内） | Explicit | String |
+| last_name（name 内） | Explicit | String |
 | passport_type | Explicit | String |
 | place_of_birth | Explicit | String |
 | sex | Explicit | String |
@@ -147,15 +145,15 @@ flowchart LR
 
 | 用途 | 内容 |
 |---|---|
-| **Classification（分類）** | ドキュメントのクラスと説明を使い、この Blueprint に合致するドキュメントを**自動分類**する |
+| **Classification（分類）** | ドキュメントのクラスと説明を使い、この Blueprint に合致するドキュメントを**自動分類**できる |
 | **Extraction（抽出）** | **表形式のデータからでも**特定のフィールドを抽出できる |
-| **Normalization（正規化）** | **Key Normalization**：同じデータの異なる名前に対応する<br/>**Value Normalization**：一貫した形式・データ型で抽出する |
+| **Normalization（正規化）** | **Key Normalization**：同じデータに付いた異なる名前に対応できる<br/>**Value Normalization**：一貫した形式・一貫したデータ型での抽出を保証できる |
 | **Transformation（変換）** | データフィールドを**分割・再構成**できる |
 | **Validation（検証）** | データの正確性を確保する（指定範囲内か、想定サイズか など） |
 
 ![音声向け Blueprint のフィールド定義画面（スライド p.91）](images/02_p91_bda_audio_blueprint_fields.png)
 
-- スライドのスクリーンショット例：音声（Modality: Audio）向けの Blueprint のフィールド定義（Connected Blueprint: bpa-example-1、Fields 4 件）
+- 画面例のフィールド（音声、Modality: Audio、Blueprint 名: bpa-example-1）：
 
 | Field name | Type | Extraction type |
 |---|---|---|

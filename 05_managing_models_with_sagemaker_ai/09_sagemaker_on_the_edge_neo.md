@@ -6,13 +6,12 @@
 
 > 参照ページ: p.337
 
-- **一度トレーニングすれば、どこでも実行できる（Train once, run anywhere）**
-  - **エッジデバイス**
-    - **ARM、Intel、Nvidia** のプロセッサ
-    - あらゆるものに組み込める（例：車）
-- **特定のデバイス向けにコードを最適化**する
-  - **Tensorflow、MXNet、PyTorch、ONNX、XGBoost、DarkNet、Keras**
-- **コンパイラ（compiler）**と**ランタイム（runtime）**で構成される
+| 観点 | 内容 |
+|---|---|
+| **コンセプト** | **一度トレーニングすれば、どこでも実行できる（Train once, run anywhere）** |
+| **エッジデバイス** | **ARM、Intel、Nvidia** のプロセッサ。あらゆるものに組み込める（例：車） |
+| **最適化** | **特定のデバイス向けにコードを最適化**する：**Tensorflow、MXNet、PyTorch、ONNX、XGBoost、DarkNet、Keras** |
+| **構成要素** | **コンパイラ（compiler）**と**ランタイム（runtime）** |
 
 ## Neo と AWS IoT Greengrass
 

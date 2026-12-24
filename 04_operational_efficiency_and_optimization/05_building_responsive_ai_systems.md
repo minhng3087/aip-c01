@@ -16,17 +16,14 @@ flowchart LR
     W3 --> S
 ```
 
-- 複雑なワークフローでは**並列リクエスト**を使う
-  - **マルチエージェントのワークフロー**を並列実行
-  - **Step Functions** でも可能
-- 予測可能なクエリは**キャッシュ / 事前計算**しておく
-- **レスポンスストリーミング（Response streaming）**
-- **基盤モデル（FM）の Latency-optimized inference**
-  - **Bedrock の機能**
-  - API 呼び出しで `performanceConfig={'latency': 'optimized'}` を指定する
-  - 最適化される指標：
+| テクニック | 内容 |
+|---|---|
+| **並列リクエスト** | 複雑なワークフローで使う。**マルチエージェントのワークフロー**を並列実行する。**Step Functions** でも可能 |
+| **キャッシュ / 事前計算** | 予測可能なクエリが対象 |
+| **レスポンスストリーミング（Response streaming）** | – |
+| **基盤モデル（FM）の Latency-optimized inference** | **Bedrock の機能**。API 呼び出しで `performanceConfig={'latency': 'optimized'}` を指定する |
 
-| 指標 | 意味 |
+| Latency-optimized inference で最適化される指標 | 意味 |
 |---|---|
 | **TTFT** | Time to First Token |
 | **OTPS** | Output Tokens per Second |
@@ -36,11 +33,10 @@ flowchart LR
 
 > 参照ページ: p.296
 
-- **Amazon Bedrock Intelligent Prompt Routing** を使う
-  - **複雑さ**に応じてリクエストを異なるモデルに振り分ける
-- **プロンプトを簡潔に**保つ
-  - 途中で切り捨てられた場合に備え、**重要なことを先頭**に置く
-- **コンテキストの刈り込み（Context pruning）**
-  - 価値の低い、または重複する **RAG の結果を捨てる**
-- **レスポンスサイズを制限**する
-- **複雑なタスクを分割**する
+| テクニック | 内容 |
+|---|---|
+| **Amazon Bedrock Intelligent Prompt Routing** を使う | **複雑さ**に応じてリクエストを異なるモデルに振り分ける |
+| **プロンプトを簡潔に**保つ | 途中で切り捨てられた場合に備え、**重要なことを先頭**に置く |
+| **コンテキストの刈り込み（Context pruning）** | 価値のない、または重複する **RAG の結果を捨てる** |
+| **レスポンスサイズを制限**する | – |
+| **複雑なタスクを分割**する | – |

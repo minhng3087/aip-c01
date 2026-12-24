@@ -8,7 +8,7 @@
 
 ```mermaid
 flowchart LR
-    T["パラメータの変更"] --> AB["A/B テスト"]
+    T["変更"] -->|"評価"| AB["A/B テスト"]
     AB --> BE["Bedrock Evaluations"]
     AB --> CE["CloudWatch Evidently"]
     class BE ml
@@ -20,12 +20,9 @@ flowchart LR
 ※ スライドの文章から作成した図（スライドに図はありません）
 
 - モデルごとに、調整できる**パラメータは異なる**
-- 変更の評価には **A/B テスト**を使う
-  - **Bedrock Evaluations**
-  - **CloudWatch Evidently**
-- よく使うパラメータ：
+- 変更の評価には **A/B テスト**を使う（**Bedrock Evaluations**、**CloudWatch Evidently**）
 
-| パラメータ | 内容 |
+| よく使うパラメータの一部 | 内容 |
 |---|---|
 | **Temperature** | レスポンスの**ランダムさ**の量（0 = ランダムでない、1 = 「創造的」） |
 | **Top_p** | 「**Nucleus sampling**」：トークン候補の**確率のしきい値**（**これか temperature のどちらか**を指定する） |

@@ -23,16 +23,11 @@
 
 ![Glue Crawler / Data Catalog の構成図（スライド p.104）](images/04_p104_glue_crawler_data_catalog.png)
 
-- **Glue crawler** は S3 のデータをスキャンし、**スキーマを作成**する
-  - **定期的に実行**することもできる
-- クローラーは **Glue Data Catalog** にデータを登録する
-  - Data Catalog に保存されるのは**テーブル定義だけ**
-  - **元データは S3 に残ったまま**
-- カタログ化すると、**非構造化データを構造化データのように扱える**。利用できるサービス：
-  - **Redshift Spectrum**
-  - **Athena**
-  - **EMR**
-  - **Quicksight**
+| 要素 | 内容 |
+|---|---|
+| **Glue crawler** | S3 のデータをスキャンし、**スキーマを作成**する。**定期的に実行**することもできる。**Glue Data Catalog** に内容を登録する（populate） |
+| **Glue Data Catalog** | 保存するのは**テーブル定義だけ**。**元データは S3 に残ったまま** |
+| **カタログ化の効果** | カタログ化すると、**非構造化データを構造化データのように扱える**<br/>利用できるサービス：**Redshift Spectrum、Athena、EMR、Quicksight** |
 
 ### Glue と S3 パーティション
 
@@ -51,8 +46,7 @@ flowchart TB
 ```
 
 - Glue crawler は、**S3 データの整理のしかた**に基づいて**パーティションを抽出**する
-- S3 データレイクを**どのようにクエリするか**を事前に考えておく
-- 例：デバイスが 1 時間ごとにセンサーデータを送信する場合
+- S3 データレイクを**どのようにクエリするか**を**事前に**考えておく（例：デバイスが 1 時間ごとにセンサーデータを送信する場合）
 
 | 主なクエリ条件 | バケットの整理のしかた |
 |---|---|
@@ -69,14 +63,17 @@ flowchart TB
 
 - ETL ワークフローのための**ビジュアルインターフェイス**
 
-| 機能 | 内容 |
+| ビジュアルジョブエディター（Visual job editor） | 内容 |
 |---|---|
-| **ビジュアルジョブエディター（Visual job editor）** | 複雑なワークフロー向けに **DAG** を作成できる |
-| | ソース：**S3、Kinesis、Kafka、JDBC** |
-| | データの**変換（transform）／サンプリング（sample）／結合（join）** |
-| | ターゲット：**S3 または Glue Data Catalog** |
-| | **パーティション分割**をサポート |
-| **ビジュアルジョブダッシュボード（Visual job dashboard）** | 概要、ステータス、実行時間を表示 |
+| **ワークフロー** | 複雑なワークフロー向けに **DAG** を作成できる |
+| **ソース** | **S3、Kinesis、Kafka、JDBC** など |
+| **データの処理** | **変換（transform）／サンプリング（sample）／結合（join）** |
+| **ターゲット** | **S3 または Glue Data Catalog** |
+| **パーティション分割** | サポートする |
+
+| ビジュアルジョブダッシュボード（Visual job dashboard） | 内容 |
+|---|---|
+| **表示内容** | 概要、ステータス、実行時間 |
 
 ### スライドの画面例（Visual job editor）
 
@@ -94,14 +91,12 @@ flowchart TB
 
 ![Glue ジョブの Evaluate Data Quality ノード（スライド p.107）](images/04_p107_evaluate_data_quality_job.png)
 
-- 画面のジョブ：Data source - Data Catalog（Data Catalog table）→ Transform - Evaluate Data Quality → Data target - S3 bucket（S3 bucket）
-
-- データ品質ルールは**手動で作成**することも、**自動で推奨（recommended）**させることもできる
-- **Glue ジョブに統合**できる
-- **Data Quality Definition Language（DQDL）**を使用する
-- 結果の使い方：
-  - **ジョブを失敗させる**
-  - または **CloudWatch にレポートする**だけにする
+| 観点 | 内容 |
+|---|---|
+| **ルールの作成** | **手動で作成**することも、**自動で推奨（recommended）**させることもできる |
+| **統合先** | **Glue ジョブ** |
+| **記述言語** | **Data Quality Definition Language（DQDL）** |
+| **結果の使い方** | **ジョブを失敗させる**、または **CloudWatch にレポートするだけ**にする |
 
 ### ルールセットと評価結果の画面例
 
@@ -109,9 +104,11 @@ flowchart TB
 
 ![ルールセット RS1 の詳細画面と Data quality results 画面（スライド p.108）](images/04_p108_ruleset_and_results.png)
 
-- 左：ルールセット **RS1** の詳細画面
-  - Description：「Created by Data Quality Rule Recommendation」（ルール推奨機能で作成）
-  - Database：yyz-tickets、Table：tickets
+| ルールセット RS1 の項目 | 値 |
+|---|---|
+| **Description** | Created by Data Quality Rule Recommendation（ルール推奨機能で作成） |
+| **Database / Table** | yyz-tickets / tickets |
+
 - **Rules（DQDL）** の記述例（スライドに見えている範囲。以降は画像で切れている）：
 
 ```
@@ -132,7 +129,9 @@ Rules = [
     ColumnValues "OFFICER" <= 394,
 ```
 
-- 右：**Data quality results** 画面
-  - RS1 全体：**DQ failed**（Data quality score は 94.444…。画像の端で切れている）
-  - Rule_5（StandardDeviation "DATE_OF_INFRACTION"）と Rule_6（ColumnValues "DATE_OF_INFRACTION"）が **Rule failed**（Status detail は「Expected type of column D…」で画像の端で切れている）
-  - それ以外の表示されているルールは **Rule passed**
+| Data quality results | DQ status | Status detail（画像の端で切れている） |
+|---|---|---|
+| **RS1 全体** | **DQ failed** | Data quality score is 94.444… |
+| **Rule_5**（StandardDeviation "DATE_OF_INFRACTION"） | **Rule failed** | Expected type of column D… |
+| **Rule_6**（ColumnValues "DATE_OF_INFRACTION"） | **Rule failed** | Expected type of column D… |
+| **それ以外の表示されているルール** | **Rule passed** | – |

@@ -28,7 +28,7 @@ flowchart LR
 
 | エージェントが持つ 3 つの要素 | 実際の中身 |
 |---|---|
-| **メモリ（memory）** | チャット履歴と外部データストア |
+| **メモリ（memory）** | チャット履歴と外部データストアにすぎない |
 | **計画（planning module）** | 質問を「ツールで解けそうなサブ質問」に分解する方法を LLM に与えるガイダンス |
 | **ツール（tools）** | リクエストに答える過程で使える機能 |
 
@@ -40,8 +40,9 @@ flowchart LR
 
 ```mermaid
 flowchart LR
-    U["User Request"] <--> L["LLM<br/>（スライドではイラスト）"]
+    U["User Request"] <--> AG
     subgraph AG["Agent"]
+        L["LLM<br/>（スライドではイラスト）"]
         L <--> T1["ツール 1<br/>（スライドではイラスト）"]
         L <--> T2["ツール 2<br/>（スライドではイラスト）"]
         L <--> T3["ツール 3<br/>（スライドではイラスト）"]
@@ -57,7 +58,7 @@ flowchart LR
 |---|---|
 | **Tools** | tools API に渡される**ただの関数**。Bedrock では **Lambda 関数**にできる |
 | **プロンプト** | LLM にツールの使い方を指示する |
-| **ツールのアクセス先** | 外部情報、retriever、他の Python モジュール、サービスなど |
+| **ツールのアクセス先** | 外部情報、retriever、他の Python モジュール、サービスなどに**アクセスすることがある** |
 
 ### エージェントはどうやって使うツールを判断するか
 
@@ -82,7 +83,7 @@ flowchart LR
 
 | 観点 | 内容 |
 |---|---|
-| **役割** | エージェントに **Knowledge Bases** を紐づけることもできる |
+| **エージェントとの関連付け** | エージェントに **Knowledge Bases** を紐づけることもできる |
 | **いつ使うか** | ここでもプロンプトで LLM に伝える。例：「Use this for answering questions about X」 |
 | **agentic RAG** | **RAG はツールの 1 つにすぎない**という形 |
 
@@ -161,7 +162,7 @@ flowchart LR
 
 | 理由 | 内容 |
 |---|---|
-| **ツールが多すぎる（Too many tools）** | 1 つのエージェントが適切なツールを選べない場合、特定ツールを持つ**専門エージェント**を複数用意した方がうまくいくことがある |
+| **ツールが多すぎる（Too many tools）** | 1 つのエージェントが適切なツールの選択に苦労する場合、特定ツールを持つ**専門エージェント**を複数用意した方がうまくいくことがある |
 | **ロジックが複雑（Complex logic）** | 条件分岐でプロンプトが複雑になりすぎる場合、**専門エージェントでフローを定義**した方がよい |
 
 ### Routing
@@ -208,7 +209,7 @@ flowchart LR
 > 参照ページ: p.232
 
 ```mermaid
-flowchart LR
+flowchart TB
     I["Input"] --> L1["LLM 1"]
     L1 --> L2["LLM 2"]
     L2 --> G{"GATE"}
@@ -255,13 +256,14 @@ flowchart LR
 flowchart TB
     M["エージェントのメモリ"] --> ST["Short-term<br/>セッション内のチャット履歴"]
     M --> LT["Long-term<br/>抽出されたインサイト"]
+    ST --> S0["インメモリ"]
     ST --> S1["ElastiCache"]
     ST --> S2["MemoryDB"]
     ST --> S3["DynamoDB"]
     LT --> L1["DynamoDB"]
     LT --> L4["SQLLite"]
     LT --> L5["RDS"]
-    LT --> L6["Aurora"]
+    LT --> L6["Aurora など"]
     M --> L2["保存先：AgentCore Memory"]
     M --> L3["保存先：Mem0<br/>（Strands が使用）"]
     class S1,S2,S3,L1,L5,L6 db

@@ -58,7 +58,7 @@ flowchart TB
 flowchart LR
     OA["OpenAPI schema"] -->|アップロード| S3["Amazon S3"]
     OA -->|編集| CON["コンソール"]
-    S3 --> AG["Bedrock action groups<br/>参照してツール利用をガイド"]
+    S3 --> AG["Bedrock action groups"]
     CON --> AG
     class S3 storage
     class AG ml
@@ -73,7 +73,7 @@ flowchart LR
 | **元の用途** | 元は **Swagger**：Web サービスのインターフェースを定義する仕様 |
 | **生成 AI での用途** | **FM とツールの間のインターフェース**の定義。**信頼性の高いツール操作**に役立つ |
 | **関数定義の標準化** | ツールごとに**入力パラメータ、期待される出力、エラー条件**を定義する |
-| **Bedrock action groups** | OpenAPI スキーマを使える。**S3 にアップロード**するか、**コンソールで編集**する |
+| **Bedrock action groups** | OpenAPI スキーマを使える。action group は**スキーマを参照**してツール利用をガイドできる |
 
 ```yaml
 openapi: 3.1.0

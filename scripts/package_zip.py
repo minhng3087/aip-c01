@@ -20,6 +20,7 @@ Usage (run from the project root):
 import argparse
 import datetime as dt
 import io
+import os
 import re
 import subprocess
 import sys
@@ -55,8 +56,9 @@ def to_webp(path: Path, max_width: int, quality: int) -> bytes:
 
 
 def to_webp_lossless(path: Path) -> bytes:
-    """Lossless WebP at the original size: every pixel is identical to the source image."""
-    return _enc(_load(path, 10**9), lossless=True, quality=100)
+    """Lossless WebP at the original size: every pixel is identical to the source image.
+    With lossless=True, quality is only the compression effort: 75 is ~10x faster than 100 and ~2% larger."""
+    return _enc(_load(path, 10**9), lossless=True, quality=75)
 
 
 def to_webp_smart(path: Path, max_width: int, target: float) -> tuple[bytes, str]:
@@ -160,7 +162,14 @@ def main() -> int:
     orig_bytes = sum(f.stat().st_size for f in images)
     html_texts = {}
     smart_out = {}
+    lossless_out = {}
     picks = {}
+    if optimize and args.lossless:
+        from concurrent.futures import ProcessPoolExecutor
+
+        todo = [f for f in images if f.suffix.lower() in IMG_EXT]
+        with ProcessPoolExecutor(max_workers=min(4, os.cpu_count() or 1)) as ex:
+            lossless_out = dict(zip(todo, ex.map(to_webp_lossless, todo)))
     if optimize and args.smart:
         from concurrent.futures import ProcessPoolExecutor
 
@@ -175,7 +184,7 @@ def main() -> int:
             rel = f.relative_to(root).as_posix()
             if optimize and f.suffix.lower() in IMG_EXT:
                 if args.lossless:
-                    data = to_webp_lossless(f)
+                    data = lossless_out[f]
                 elif args.smart:
                     data = smart_out[f]
                 else:

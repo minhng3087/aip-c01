@@ -16,7 +16,7 @@
 | **インフラ** | **サーバーレス（Serverless）**。Docker、ECR、ECS などに手を煩わせる必要がない |
 | **対応フレームワーク** | **何でも動く**：OpenAI Agent SDK、LangGraph / LangChain、CrewAI、Google ADK など。**Bedrock Agents** にも AWS の **Strands** にも縛られない |
 | **Strands の扱い** | 縛られないが、**Strands の方がサポートは手厚い** |
-| **agentcore CLI** | エージェントを AWS へ簡単にデプロイできる |
+| **agentcore CLI** | エージェントを AWS へ**とても簡単に**デプロイできる |
 | **ツールと機能（capabilities）** | エージェントに複数組み込める。コードを書かずに「**harness**」にまとめられる |
 | **統合** | **Bedrock Knowledge Bases** |
 
@@ -106,7 +106,7 @@ flowchart TB
 
 ```mermaid
 flowchart LR
-    B["Bedrock Agents"] -->|"agentcore create --type import"| S["出力ディレクトリ<br/>Strands のコード<br/>（または LangChain / LangGraph）"]
+    B["Bedrock Agents"] -->|インポート| S["出力ディレクトリ<br/>Strands のコード<br/>（または LangChain / LangGraph）"]
     S --> T["他の AgentCore エージェントと<br/>同様にテスト・デプロイ"]
     class B ml
     classDef ml fill:#01A88D,stroke:#016b5a,color:#fff

@@ -6,11 +6,12 @@
 
 > 参照ページ: p.73
 
-- **生成 AI の概要とベストプラクティス**
-- **必ず目を通すべき**（宿題）
-  - 内容はコースで扱っているが、**試験はこれを明示的に参照**している
-  - https://docs.aws.amazon.com/wellarchitected/latest/generative-ai-lens/generative-ai-lens.html
-- 生成 AI を Well-Architected Framework の「**6 つの柱（six pillars）**」に整合させる
+| 観点 | 内容 |
+|---|---|
+| **内容** | **生成 AI の概要とベストプラクティス** |
+| **試験での扱い** | **必ず目を通すべき**（宿題）。内容はコースで扱っているが、**試験はこれを明示的に参照**している |
+| **URL** | https://docs.aws.amazon.com/wellarchitected/latest/generative-ai-lens/generative-ai-lens.html |
+| **Well-Architected Framework との関係** | 生成 AI を「**6 つの柱（six pillars）**」に整合させる |
 
 | 6 つの柱 |
 |---|
@@ -26,7 +27,7 @@
 > 参照ページ: p.74
 
 ```mermaid
-flowchart LR
+flowchart TB
     A["Scoping"] --> B["Model Selection"]
     B --> C["Model Customization"]
     C --> D["Development Integration"]

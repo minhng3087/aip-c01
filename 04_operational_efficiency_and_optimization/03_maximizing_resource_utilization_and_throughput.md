@@ -20,13 +20,14 @@
 
 ![Purchase Provisioned Throughput の設定画面（スライド p.291）](images/03_p291_purchase_provisioned_throughput.png)
 
-- **Provisioned Throughput**
-  - Bedrock では **Tokens** 単位、または **Model Units（MU）** 単位でプロビジョニングできる（MU はトークンスループットに対応）
-  - **カスタマイズしたモデル**ではプロビジョニングが**必須**
-  - **大量リクエストで安定した性能**が必要な場合に有用
-  - 特定のモデルに対してプロビジョニングし、推論時は **provisioned model ARN を modelID として指定**する必要がある
-- **使用率モニタリング（Utilization monitoring）**
-  - **CloudWatch** のダッシュボードが便利
-  - **AWS Cost Explorer** でモデルのコストを**業務機能ごとに配分**する
-- **Auto-scaling**
-  - **サーバーレス**のソリューション：Lambda、Bedrock、OpenSearch serverless、AgentCore
+| Provisioned Throughput の観点 | 内容 |
+|---|---|
+| **プロビジョニングの単位** | Bedrock では **Tokens** 単位、または **Model Units（MU）** 単位（MU はトークンスループットに対応） |
+| **必須のケース** | **カスタマイズしたモデル**ではプロビジョニングが**必須** |
+| **有用なケース** | **大量リクエストで安定した性能**が必要な場合 |
+| **推論時の指定** | 特定のモデルに対してプロビジョニングし、推論時は **provisioned model ARN を modelID として指定**する必要がある |
+
+| 項目 | ポイント |
+|---|---|
+| **使用率モニタリング（Utilization monitoring）** | **CloudWatch** のダッシュボードが便利 / **AWS Cost Explorer** でモデルのコストを**業務機能ごとに配分**する |
+| **Auto-scaling** | **サーバーレス**のソリューション：Lambda、Bedrock、OpenSearch serverless、AgentCore など |

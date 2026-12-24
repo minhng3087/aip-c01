@@ -6,7 +6,7 @@
 
 > 参照ページ: p.77
 
-- Bedrock は一般的に、リクエストのペイロードを **JSON 形式**で受け取る
+- Bedrock は一般的に、リクエストのペイロードが **JSON 形式**であることを期待する
   - 通常、これは利用するモデルの**ネイティブな構造（native structure）**そのもの
 - 例（スライドのコード）：Amazon Titan Text G1 - Express へのリクエスト
 
@@ -72,17 +72,18 @@ json.loads(response.get('body').read())
 
 ![生テキストを HTML に変換する例（スライド p.79）](images/01_p79_raw_text_to_html.png)
 
-- 上：生テキスト（Chapter 3 Chicken Clucking Patterns / This chapter presents results / Table of results 1 2 3 / Conclusion）
-- 下：HTML に変換した結果。見出しは `<h1>` / `<h2>`、本文は `<p>`、結果の表は `<table>`（Item / Value の行）で表される
+| 観点 | 内容 |
+|---|---|
+| **課題** | **生テキストは構造を失うことがある**。見出し・セクション・メタデータ・表がテキストの海に埋もれてしまう。一方、生成 AI（GenAI）は**構造を好む** |
+| **対策の一つ** | 非構造化テキストを **HTML など構造を保持できる形式に変換**する |
+| **効果** | モデルがデータの構造や構成を**より理解しやすくなる** |
+| **有効な例** | **OCR や PDF のテキスト**など |
 
-- **生テキストは構造を失いやすい**。生成 AI（GenAI）は**構造を好む**
-  - 見出し・セクション・メタデータ・表が、テキストの中に埋もれてしまう
-- 対策の一つ：非構造化テキストを **HTML など構造を保持できる形式に変換**する
-  - モデルがデータの構造や構成を理解しやすくなる
-  - **OCR や PDF のテキスト**などに有効
-- 生テキストや画像から構造を抽出するツール：**pandoc、Amazon Textract、Amazon Comprehend**
-- この変換を行う取り込みパイプライン（ingestion pipeline）は **AWS Glue** 上で動かすこともできる
-- 新しい方法は **Bedrock Data Automation（BDA）**（詳細は後述）
+| 手段 | 役割 |
+|---|---|
+| **pandoc、Amazon Textract、Amazon Comprehend** など | 生テキストや画像からの**構造の抽出**に役立つ |
+| **AWS Glue** | この変換を行う取り込みパイプライン（ingestion pipeline）を動かす基盤になりうる |
+| **Bedrock Data Automation（BDA）** | この変換を行う**より新しい方法**（詳細は後述） |
 
 ## データ分割のための区切り文字列（Divider Strings）
 
@@ -90,16 +91,12 @@ json.loads(response.get('body').read())
 
 ![HTML の見出しを区切り文字列に変換する例（スライド p.80）](images/01_p80_html_to_divider_strings.png)
 
-- 上：`<h1>Executive Summary</h1>`、`<h2>Key Risks</h2>` の見出しを含む HTML
-- 下：見出しが `<SECTION_BREAK:Executive Summary>`、`<SECTION_BREAK:Key Risks>` という区切り文字列に置き換わる（本文はそのまま）
-
 - ベクトルストアへデータを**チャンク分割**する際、**区切り文字列（divider strings）**を使うとチャンク分割が改善できる
-- 実現方法の例：
 
-| 方法 | 内容 |
+| 実現方法の例 | 内容 |
 |---|---|
-| **Knowledge Base の Lambda Preprocessor** | HTML タグを区切り文字列に**その場で（on the fly）変換**する |
-| **AWS Glue ETL** | パイプラインの一部として変換する |
+| **Knowledge Base の Lambda Preprocessor** | HTML タグを区切り文字列に**その場で（on the fly）変換**できる |
+| **AWS Glue ETL** | パイプラインの一部として変換することもできる |
 
 - 例（スライドの Lambda コード）：
 
@@ -117,10 +114,13 @@ def handler(event, context):
 
 > 参照ページ: p.81
 
-- Bedrock の **Converse API** は、次を含む **JSON** を必要とする
-  - **Role**
-  - **Content**
-- **role** は「誰が話しているか」を表す
+- Bedrock の **Converse API** は、次の 2 つを含む **JSON 出力（JSON output）**を必要とする
+
+| 要素 | 内容 |
+|---|---|
+| **Role** | 「誰が話しているか」を表す |
+| **Content** | – |
+
 - 会話履歴の例（スライドより）：
 
 ```json

@@ -12,15 +12,27 @@
 
 ![SageMaker が作成した lineage graph のサンプル（スライド p.333）](images/08_p333_lineage_graph.png)
 
-- **ML ワークフロー（MLOps）**を作成・保存する
-- モデルの**継続的な履歴**を保持する
-- **監査とコンプライアンス**のための追跡
-- **自動または手動で作成**される追跡エンティティ
-- **クロスアカウントの lineage** のため **AWS Resource Access Manager** と統合する
+| 観点 | 内容 |
+|---|---|
+| **役割** | **ML ワークフロー（MLOps）**を作成・保存し、モデルの**継続的な履歴**を保持する |
+| **目的** | **監査とコンプライアンス**のための追跡 |
+| **追跡エンティティ** | **自動または手動で作成**される |
+| **クロスアカウントの lineage** | **AWS Resource Access Manager** と統合する |
 
 ### Lineage Tracking のエンティティ
 
 > 参照ページ: p.334
+
+```mermaid
+flowchart TB
+    E["Experiment"] -->|"Trials のグループ"| T["Trial"]
+    T -->|"trial components で構成"| C["Trial component"]
+    C --> P["processing jobs"]
+    C --> R["training jobs"]
+    C --> F["transform jobs"]
+```
+
+※ スライドの文章から作成した図（スライドに図はありません）
 
 | エンティティ | 内容 |
 |---|---|
@@ -30,24 +42,17 @@
 | **Context** | エンティティの**論理的なグループ** |
 | **Action** | ワークフローのステップ、モデルのデプロイ |
 | **Artifact** | オブジェクトまたはデータ（例：**S3 バケット**、**ECR のイメージ**） |
-| **Association** | **エンティティ同士を接続**する。オプションで **AssociationType** を持つ |
-
-- **AssociationType** の種類：
-  - **ContributedTo**
-  - **AssociatedWith**
-  - **DerivedFrom**
-  - **Produced**
-  - **SameAs**
+| **Association** | **エンティティ同士を接続**する。オプションで **AssociationType** を持つ：**ContributedTo**、**AssociatedWith**、**DerivedFrom**、**Produced**、**SameAs** |
 
 ### Lineage エンティティのクエリ
 
 > 参照ページ: p.335
 
-- Python から **LineageQuery API** を使う
-  - **Amazon SageMaker SDK for Python** の一部
-- 例：特定の artifact を使用している**すべてのモデル / エンドポイントなどを検索**する
-- **可視化**を作成する
-  - 外部の **Visualizer ヘルパークラス**が必要
+| 観点 | 内容 |
+|---|---|
+| **クエリの方法** | Python から **LineageQuery API** を使う（**Amazon SageMaker SDK for Python** の一部） |
+| **できることの例** | 特定の artifact を使用している**すべてのモデル / エンドポイントなどを検索**する |
+| **可視化** | 作成できる。外部の **Visualizer ヘルパークラス**が必要 |
 
 ## クロスアカウントの Lineage Tracking（Cross-Account Lineage Tracking）
 

@@ -56,14 +56,16 @@ mindmap
 
 > 参照ページ: p.19
 
-- **生成 AI の基盤モデル（FM）を呼び出すための API**
-  - チャット・テキスト・画像モデルを呼び出せる
-  - 既製モデル、**自分で fine-tuning したモデル**、**自前のモデル**を利用可能
-  - サードパーティモデルは、各社の料金体系で **AWS 経由で請求**される
-  - **RAG（検索拡張生成, Retrieval-Augmented Generation）** をサポート
-  - **LLM エージェント**をサポート
-- **Serverless**
-- **SageMaker Canvas** と統合可能
+| 観点 | 内容 |
+|---|---|
+| **役割** | **生成 AI の基盤モデル（FM）を呼び出すための API** |
+| **呼び出せるモデル** | チャット・テキスト・画像モデル |
+| **利用できるモデル** | 既製モデル、**自分で fine-tuning したモデル**、**自前のモデル** |
+| **料金** | サードパーティモデルは、各社の料金体系で **AWS 経由で請求**される |
+| **サポート機能** | **RAG（検索拡張生成, Retrieval-Augmented Generation）**、**LLM エージェント** |
+| **インフラ** | **Serverless** |
+| **統合** | **SageMaker Canvas** と統合可能 |
+| **コンソールのモデル一覧（スライドの画面例）** | Jurassic-2 series（AI21 Labs）、Titan（Amazon）、Claude（Anthropic）、Command（Cohere）、Llama 3（Meta）、Mistral（Mistral AI）、Stable Diffusion（Stability AI） |
 
 ## Bedrock の API エンドポイント
 
@@ -96,16 +98,13 @@ flowchart LR
 
 > 参照ページ: p.21
 
-- **messages をサポートするモデル向けの統一 API（Unified API）**
-- プロンプトは **messages** フィールドで指定（または **Prompt Management の ARN** を指定）
-- **modelId** を指定する
-- オプション：
-  - モデル固有のフィールド
-  - **Guardrails**
-  - 設定（max tokens、temperature など）
-  - **Prompt variables**
-  - **Tools**（エージェント型 AI 用）
-- リクエスト：`POST /model/modelId/converse`
+| 観点 | 内容 |
+|---|---|
+| **役割** | **messages をサポートするモデル向けの統一 API（Unified API）** |
+| **プロンプトの指定** | **messages** フィールドで指定（または **Prompt Management の ARN** を指定） |
+| **モデルの指定** | **modelId** を指定する |
+| **オプション** | モデル固有のフィールド、**Guardrails**、設定（max tokens、temperature など）、**Prompt variables**、**Tools**（エージェント型 AI 用） |
+| **リクエスト** | `POST /model/modelId/converse HTTP/1.1`、`Content-type: application/json` |
 
 | リクエストのフィールド（スライドより） | 内容 |
 |---|---|
@@ -125,10 +124,12 @@ flowchart LR
 
 > 参照ページ: p.22
 
-- **IAM ユーザーで利用する（root ユーザーは不可）**
-- ユーザーには Bedrock 関連の権限が必要：
-  - **AmazonBedrockFullAccess**
-  - **AmazonBedrockReadOnly**
+| 観点 | 内容 |
+|---|---|
+| **利用するユーザー** | **IAM ユーザーでの利用が必須（root ユーザーは不可）** |
+| **必要な権限** | ユーザーには Bedrock 関連の権限が必要：**AmazonBedrockFullAccess**、**AmazonBedrockReadOnly** |
+
+![IAM の Permissions policies 画面（スライド p.22）](images/01_p22_permissions_policies.png)
 
 ## Amazon Bedrock：Model Access
 
@@ -137,13 +138,14 @@ flowchart LR
 - 特定モデルへの**アクセス申請は段階的に不要**になりつつある（Amazon が廃止を進めている）
 - **料金は必ず確認**すること：aws.amazon.com/bedrock/pricing
 
+![Model Access 画面（スライド p.23）](images/01_p23_model_access.png)
+
 ## Playground
 
 > 参照ページ: p.24
 
-- Bedrock には **playground** 環境がある：
-  - Chat
-  - Text
-  - Images
-- 事前に Model Access が必要（おそらく既に持っている）
-- **独自のカスタムモデルやインポートしたモデルの評価**にも便利
+| 観点 | 内容 |
+|---|---|
+| **playground 環境の種類** | Chat、Text、Images |
+| **前提条件** | 事前に **Model Access が必要**（おそらく既に持っている） |
+| **その他の用途** | **独自のカスタムモデルやインポートしたモデルの評価**にも便利 |

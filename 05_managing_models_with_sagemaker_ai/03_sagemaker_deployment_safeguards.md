@@ -8,29 +8,27 @@
 
 ```mermaid
 flowchart TB
-    DG["Deployment Guardrails<br/>（Blue/Green Deployments）"] --> A["All at once"]
-    DG --> C["Canary"]
-    DG --> L["Linear"]
+    DG["Deployment Guardrails"] --> BG["Blue/Green Deployments<br/>（新しいモデルへのトラフィック移行を制御）"]
     DG --> R["Auto-rollbacks"]
+    BG --> A["All at once"]
+    BG --> C["Canary"]
+    BG --> L["Linear"]
 ```
 
 ※ スライドの文章から作成した図（スライドに図はありません）
 
-- **Deployment Guardrails**
-  - **非同期（asynchronous）**または**リアルタイム推論**のエンドポイントが対象
-  - **新しいモデルへのトラフィック移行**を制御する
-  - 「**Blue/Green Deployments**」
-
 | 移行方式 | 内容 |
 |---|---|
 | **All at once** | すべてを移行してモニタリングし、**blue フリートを終了**する |
-| **Canary** | **トラフィックの一部**だけを移行してモニタリングする |
+| **Canary** | **トラフィックのごく一部**だけを移行してモニタリングする |
 | **Linear** | **等間隔のステップ**でトラフィックを移行する |
 
-- **Auto-rollbacks**（自動ロールバック）
-- **Shadow Tests**
-  - **shadow variant** の性能を**本番（production）**と比較する
-  - **SageMaker コンソール**でモニタリングし、**いつ昇格（promote）させるか**を自分で判断する
+| 観点 | Deployment Guardrails | Shadow Tests |
+|---|---|---|
+| **目的** | **新しいモデルへのトラフィック移行**を制御する | **shadow variant** の性能を**本番（production）**と比較する |
+| **対象** | **非同期（asynchronous）**または**リアルタイム推論**のエンドポイント | – |
+| **Auto-rollbacks** | **自動ロールバック**の機能がある | – |
+| **モニタリングと昇格（promote）** | – | **SageMaker コンソール**でモニタリングし、**いつ昇格させるか**を自分で判断する |
 
 ## SageMaker の各機能の組み合わせ（Putting them together）
 

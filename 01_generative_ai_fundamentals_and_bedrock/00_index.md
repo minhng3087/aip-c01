@@ -15,6 +15,8 @@
 | 09 | [エンタープライズ統合](09_enterprise_integration.md) | p.71–72 |
 | 10 | [AWS Well-Architected Tool：Generative AI Lens](10_aws_well_architected_tool_generative_ai_lens.md) | p.73–74 |
 
+- 注意: p.16（章の表紙）と p.56（タイトルのみの「Let's Make a Guardrail」）は収録していない
+
 ## 統合した項目
 
 - 02 は次の 2 項目を統合：Bedrock における基盤モデルの Fine-Tuning / LoRA：Fine-Tuning の仕組み

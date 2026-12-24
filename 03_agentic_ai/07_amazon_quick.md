@@ -280,7 +280,7 @@ flowchart LR
 > 参照ページ: p.280
 
 ```mermaid
-flowchart LR
+flowchart TB
     D["Describe"] --> G["Generate"]
     G --> P["Preview"]
     P --> I["Iterate"]

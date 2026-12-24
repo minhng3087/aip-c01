@@ -1,4 +1,4 @@
-# Amazon Transcribe（AWS Transcribe）
+# Amazon Transcribe
 
 > 参照ページ: p.111–113
 
@@ -14,14 +14,13 @@ flowchart LR
     class A,B io
 ```
 
-- **音声をテキストに自動変換**する
-- **自動音声認識（ASR: automatic speech recognition）**という**深層学習のプロセス**を使い、音声を高速かつ正確にテキスト化する
-- **Redaction** により**個人を特定できる情報（PII）を自動で除去**できる
-- 多言語音声向けに **Automatic Language Identification** をサポート
-- ユースケース：
-  - カスタマーサービスの通話の文字起こし
-  - クローズドキャプションや字幕付けの自動化
-  - メディア資産のメタデータを生成し、**完全に検索可能なアーカイブ**を作る
+| 観点 | 内容 |
+|---|---|
+| **役割** | **音声をテキストに自動変換**する |
+| **仕組み** | **自動音声認識（ASR: automatic speech recognition）**という**深層学習のプロセス**で、高速かつ正確にテキスト化する |
+| **PII の除去** | **Redaction** により、**個人を特定できる情報（PII）を自動で除去**する |
+| **多言語音声** | **Automatic Language Identification** をサポート |
+| **ユースケース** | カスタマーサービスの通話の文字起こし<br/>クローズドキャプションや字幕付けの自動化<br/>メディア資産のメタデータを生成し、**完全に検索可能なアーカイブ**を作る |
 
 ## Amazon Transcribe – 精度の向上
 
@@ -31,10 +30,12 @@ flowchart LR
 
 - Transcribe が**ドメイン固有の用語や標準的でない用語**（技術用語、略語、専門用語など）を捉えられるようにする
 
-| 機能 | 目的 | 内容 |
+| 観点 | Custom Vocabularies | Custom Language Models |
 |---|---|---|
-| **Custom Vocabularies** | **単語**のため | 特定の単語・フレーズ・ドメイン固有の用語を追加。**ブランド名や略語**に向く。発音などのヒントを与えて新しい単語の認識を向上 |
-| **Custom Language Models** | **文脈**のため | 自社のドメイン固有テキストデータで Transcribe モデルを学習。**大量のドメイン固有音声**の文字起こしに向く。単語に関連する文脈を学習 |
+| **目的** | **単語**のため | **文脈**のため |
+| **方法** | 特定の単語・フレーズ・ドメイン固有の用語を追加する | 自社の**ドメイン固有テキストデータ**で Transcribe モデルを学習させる |
+| **向いている用途** | **ブランド名や略語**など | **大量のドメイン固有音声**の文字起こし |
+| **効果** | 発音などの**ヒント**を与えて、新しい単語の認識を向上させる | 特定の単語に関連する**文脈を学習**する |
 
 - 注意：**最高の文字起こし精度を得るには両方を併用**する
 
@@ -44,6 +45,7 @@ flowchart LR
 
 - **ML ベース**の、**音声に基づく有害性検出**機能
 - **音声の手がかり（トーンとピッチ）**と**テキストの手がかり**の両方を活用する
+- 有害性カテゴリ：sexual harassment、hate speech、threat、abuse、profanity、insult、graphic など
 
 ![Transcribe の Toxicity タブ（Transcription preview）と Toxicity Categories（スライド p.113）](images/06_p113_toxicity_detection.png)
 

@@ -171,7 +171,7 @@ article.toc strong{color:inherit}
 .toc-h3 .hn{margin-right:.35em;color:var(--muted)}
 mark{background:#fde68a;color:inherit;border-radius:2px}
 @media (prefers-color-scheme: dark){ mark{background:#6b5310} }
-article a{color:var(--accent)}
+article a{color:var(--accent);overflow-wrap:break-word}
 article strong{color:var(--strong)}
 article img{display:block;max-width:100%;height:auto;margin:12px 0;border:1px solid var(--line);border-radius:8px;background:#fff}
 blockquote{margin:12px 0;padding:6px 14px;border-left:3px solid var(--line);color:var(--muted);font-size:13px}
@@ -267,6 +267,21 @@ li{margin:2px 0}
   th,td{padding:6px 8px;font-size:13px}
   #totop{right:14px;width:44px;height:44px}
 }
+/* ---- Zoom viewer for images and diagrams ---- */
+article img,.mermaid:has(svg){cursor:zoom-in}
+article img:hover,.mermaid:has(svg):hover{border-color:var(--accent)}
+article img:focus-visible,.mermaid:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+#zoom{position:fixed;inset:0;width:100vw;height:100vh;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;border:none;
+  overflow:hidden;background:rgba(0,0,0,.82);touch-action:none;user-select:none;-webkit-user-select:none}
+#zoom::backdrop{background:none}
+#zoom .pic{position:absolute;left:0;top:0;background:#fff;border-radius:6px;cursor:zoom-in}
+#zoom.in .pic{cursor:grab}
+#zoom.drag .pic{cursor:grabbing}
+#zoom .pic>*{display:block;width:100%!important;height:100%!important;max-width:none!important;pointer-events:none}
+#zoom .bar{position:absolute;right:14px;top:14px;z-index:1;display:flex;gap:8px}
+#zoom .bar button{min-width:42px;height:42px;padding:0 12px;border:1px solid rgba(255,255,255,.35);border-radius:21px;
+  background:rgba(30,30,30,.85);color:#fff;font:inherit;font-size:16px;cursor:pointer}
+#zoom .bar button:hover{border-color:#fff}
 @media print{ aside,#menu,.pager,.crumb,.otl,#topbar,#totop,#prog,#scrim{display:none!important} main{padding:0} article{border:none} }
 </style>
 </head>
@@ -289,6 +304,10 @@ li{margin:2px 0}
 <nav class="otl" id="otl" hidden></nav>
 <div id="scrim"></div>
 <button id="totop" type="button" aria-label="ページの先頭へ">↑</button>
+<dialog id="zoom" aria-label="拡大表示">
+  <div class="bar"><button type="button" data-z="out" aria-label="縮小">−</button><button type="button" data-z="in" aria-label="拡大">＋</button><button type="button" data-z="fit">全体</button><button type="button" data-z="close" aria-label="閉じる">✕</button></div>
+  <div class="pic"></div>
+</dialog>
 <script id="data" type="application/json">__DATA__</script>
 <script>
 const DATA = JSON.parse(document.getElementById('data').textContent);
@@ -477,6 +496,7 @@ async function show(i,sec){
   const nodes=art.querySelectorAll('.mermaid');
   nodes.forEach(n=>{ n.textContent = n.textContent; n.id='m'+(mid++); });
   try{ await mermaid.run({nodes}); }catch(e){ console.warn(e); }
+  art.querySelectorAll('img,.mermaid').forEach(n=>{ n.tabIndex=0; n.title='クリックで拡大'; });
   if(sec!=null) scrollToSec(sec);  // diagrams shift the layout, so scroll again after rendering
 }
 // ---- On-page TOC: highlight the current section while scrolling, smooth-scroll on click ----
@@ -567,14 +587,78 @@ here.addEventListener('click',openSheet);
 scrim.addEventListener('click',()=>{ closeSheet(); document.getElementById('side').classList.remove('open'); scrim.classList.remove('show'); });
 totop.addEventListener('click',()=>window.scrollTo({top:0,behavior:'smooth'}));
 document.addEventListener('keydown',e=>{ if(e.key==='Escape'){ scrim.click(); } });
+// ---- Zoom viewer: click an image or diagram to open it; wheel / pinch / buttons to zoom, drag to pan ----
+const zoom=document.getElementById('zoom'), pic=zoom.querySelector('.pic');
+let zw=1, zh=1, zs=1, zx=0, zy=0, zfit=1;  // natural size, scale, position, scale that fits the screen
+function zoomDraw(){
+  // Resize instead of using a CSS scale so that diagrams stay sharp
+  const w=zw*zs, h=zh*zs, W=zoom.clientWidth, H=zoom.clientHeight;
+  zx = w<=W ? (W-w)/2 : Math.min(0,Math.max(W-w,zx));
+  zy = h<=H ? (H-h)/2 : Math.min(0,Math.max(H-h,zy));
+  pic.style.width=w+'px'; pic.style.height=h+'px'; pic.style.transform='translate('+zx+'px,'+zy+'px)';
+  zoom.classList.toggle('in', zs>zfit*1.01);
+}
+function zoomTo(s,cx=zoom.clientWidth/2,cy=zoom.clientHeight/2){
+  s=Math.min(zfit*8,Math.max(zfit,s));
+  zx=cx-(cx-zx)*s/zs; zy=cy-(cy-zy)*s/zs; zs=s; zoomDraw();
+}
+function zoomFit(){ zfit=Math.min((zoom.clientWidth-24)/zw,(zoom.clientHeight-24)/zh,3); zs=zfit; zoomDraw(); }
+function zoomOpen(el){
+  const src = el.tagName==='IMG' ? el : el.querySelector('svg');
+  if(!src) return;
+  if(src===el){ zw=el.naturalWidth; zh=el.naturalHeight; }
+  else { const v=src.viewBox.baseVal, r=src.getBoundingClientRect(); zw=v&&v.width||r.width; zh=v&&v.height||r.height; }
+  if(!zw || !zh) return;
+  const c=src.cloneNode(true); c.removeAttribute('tabindex'); c.removeAttribute('title');
+  pic.replaceChildren(c); zoom.showModal(); zoomFit();
+}
+const docEl=document.getElementById('doc');
+docEl.addEventListener('click',e=>{
+  const el=e.target.closest('img,.mermaid');
+  if(el && !e.target.closest('a') && !String(getSelection())) zoomOpen(el);
+});
+docEl.addEventListener('keydown',e=>{ if(e.key==='Enter' && e.target.matches('img,.mermaid')){ e.preventDefault(); zoomOpen(e.target); } });
+zoom.addEventListener('close',()=>{ pic.replaceChildren(); pts.clear(); zoom.classList.remove('drag'); });
+zoom.querySelector('.bar').addEventListener('click',e=>{
+  const b=e.target.closest('button'); if(!b) return;
+  ({in:()=>zoomTo(zs*1.5), out:()=>zoomTo(zs/1.5), fit:zoomFit, close:()=>zoom.close()})[b.dataset.z]();
+});
+zoom.addEventListener('wheel',e=>{ e.preventDefault(); zoomTo(zs*Math.exp(-e.deltaY*(e.deltaMode?0.05:0.0015)),e.clientX,e.clientY); },{passive:false});
+const pts=new Map(); let moved=false, onPic=false;
+zoom.addEventListener('pointerdown',e=>{
+  if(e.button || e.target.closest('.bar')) return;
+  if(!pts.size){ moved=false; onPic=!!e.target.closest('.pic'); } else moved=true;
+  pts.set(e.pointerId,{x:e.clientX,y:e.clientY,x0:e.clientX,y0:e.clientY}); zoom.setPointerCapture(e.pointerId);
+});
+zoom.addEventListener('pointermove',e=>{
+  const p=pts.get(e.pointerId); if(!p) return;
+  if(!moved && Math.hypot(e.clientX-p.x0,e.clientY-p.y0)<6) return;
+  moved=true; zoom.classList.add('drag');
+  const o=[...pts].find(([id])=>id!==e.pointerId);
+  if(o){  // pinch: keep the midpoint fixed
+    const q=o[1], d0=Math.hypot(p.x-q.x,p.y-q.y), d1=Math.hypot(e.clientX-q.x,e.clientY-q.y);
+    zx+=(e.clientX-p.x)/2; zy+=(e.clientY-p.y)/2;
+    if(d0) zoomTo(zs*d1/d0,(e.clientX+q.x)/2,(e.clientY+q.y)/2);
+  } else { zx+=e.clientX-p.x; zy+=e.clientY-p.y; zoomDraw(); }
+  p.x=e.clientX; p.y=e.clientY;
+});
+zoom.addEventListener('pointerup',e=>{
+  if(!pts.delete(e.pointerId) || pts.size) return;
+  zoom.classList.remove('drag');
+  if(moved) return;
+  if(!onPic) zoom.close(); else if(zs>zfit*1.01) zoomFit(); else zoomTo(zfit*2.5,e.clientX,e.clientY);
+});
+zoom.addEventListener('pointercancel',e=>{ pts.delete(e.pointerId); zoom.classList.remove('drag'); });
+window.addEventListener('resize',()=>{ if(zoom.open) zoomFit(); });
 function route(){
+  if(zoom.open) zoom.close();
   const m=decodeURIComponent(location.hash.slice(1)).match(/^(.*?)(?::(\d+))?$/);
   show(m[1] in byId ? byId[m[1]] : 0, m[2]!=null ? +m[2] : null);
 }
 document.getElementById('q').addEventListener('input',e=>buildNav(e.target.value));
 document.getElementById('menu').addEventListener('click',()=>{ const o=document.getElementById('side').classList.toggle('open'); scrim.classList.toggle('show',o); });
 document.addEventListener('keydown',e=>{
-  if(e.target.tagName==='INPUT') return;
+  if(e.target.tagName==='INPUT' || zoom.open) return;
   if(e.key==='ArrowRight' && cur<PAGES.length-1) location.hash=PAGES[cur+1].id;
   if(e.key==='ArrowLeft' && cur>0) location.hash=PAGES[cur-1].id || '';
 });

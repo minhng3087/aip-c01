@@ -148,3 +148,94 @@ test('client: error kinds',async()=>{
   assert.equal((await get({status:403,message:'secondary rate limit'})).retryAt,61000);
   g.fail={status:404}; await assert.rejects(c.create(),kind('scope'));
 });
+
+function device(g,opt={}){
+  const store=createNotesStore(memory()), d={store,edit:null,seen:[]};
+  d.sync=createNotesSync({store,makeClient:t=>createGistClient(t,g.fetch),delay:5,onStatus:s=>d.seen.push(s),
+    isEditing:(doc,p)=>!!d.edit && d.edit[0]===doc && C.keyOf(d.edit[1])===C.keyOf(p),...opt});
+  return d;
+}
+test('sync: a note, an edit and a deletion travel between two devices',async()=>{
+  const g=github(), a=device(g), b=device(g);
+  a.store.setText(D,['A'],'one'); await a.sync.connect('t'); await b.sync.connect('t');
+  assert.equal(g.gists.length,1); assert.equal(b.store.get(D,['A']),'one');
+  b.store.setText(D,['A'],'two'); await b.sync.run(); await a.sync.run(); assert.equal(a.store.get(D,['A']),'two');
+  a.store.setText(D,['A'],''); await a.sync.run(); await b.sync.run(); assert.equal(b.store.get(D,['A']),'');
+  assert.deepEqual([a.store.docs(),b.store.docs()],[[],[]]); assert.equal(a.sync.status.state,'ok');
+});
+test('sync: nothing to send means no PATCH',async()=>{
+  const g=github(), a=device(g); a.store.setText(D,[],'x'); await a.sync.connect('t');
+  const n=g.log.filter(r=>r.method==='PATCH').length; await a.sync.run();
+  assert.equal(g.log.filter(r=>r.method==='PATCH').length,n);
+});
+test('sync: conflicting edits are both kept and the devices converge',async()=>{
+  const g=github(), a=device(g), b=device(g);
+  a.store.setText(D,[],'0'); await a.sync.connect('t'); await b.sync.connect('t');
+  a.store.setText(D,[],'from a'); b.store.setText(D,[],'from b');
+  await a.sync.run(); await b.sync.run(); await a.sync.run();
+  assert.equal(a.store.get(D,[]),'from a\n\n'+C.SEP+'\n\nfrom b'); assert.equal(b.store.get(D,[]),a.store.get(D,[]));
+});
+test('sync: a failed push does not merge the same conflict twice',async()=>{
+  const g=github(), a=device(g), b=device(g);
+  a.store.setText(D,[],'0'); await a.sync.connect('t'); await b.sync.connect('t');
+  a.store.setText(D,[],'A'); await a.sync.run(); b.store.setText(D,[],'B');
+  g.before=m=>{ g.fail = m==='PATCH' ? 'offline' : null; };
+  await b.sync.run(); assert.equal(b.sync.status.state,'pending'); await b.sync.run();
+  g.before=null; g.fail=null; await b.sync.run();
+  assert.equal(b.store.get(D,[]).split(C.SEP).length,2); assert.equal(b.sync.status.state,'ok');
+});
+test('sync: text typed while a push is running is sent by the next run',async()=>{
+  const g=github(), a=device(g); await a.sync.connect('t');
+  a.store.setText(D,[],'one'); g.before=m=>{ if(m==='PATCH'){ g.before=null; a.store.setText(D,[],'one two'); } };
+  await a.sync.run(); assert.equal(a.store.get(D,[]),'one two');
+  await a.sync.run(); const b=device(g); await b.sync.connect('t'); assert.equal(b.store.get(D,[]),'one two');
+});
+test('sync: a note being edited is left alone until the editor closes, other notes still sync',async()=>{
+  const g=github(), a=device(g), b=device(g);
+  a.store.setText(D,[],'0'); await a.sync.connect('t'); await b.sync.connect('t');
+  a.store.setText(D,[],'from a'); await a.sync.run();
+  b.edit=[D,[]]; b.store.setText(D,[],'from b'); b.store.setText(D,['S'],'other'); await b.sync.run(); await b.sync.run();
+  assert.equal(b.store.get(D,[]),'from b');
+  await a.sync.run(); assert.equal(a.store.get(D,[]),'from a'); assert.equal(a.store.get(D,['S']),'other');
+  b.edit=null; await b.sync.run(); assert.equal(b.store.get(D,[]),'from a\n\n'+C.SEP+'\n\nfrom b');
+});
+test('sync: broken or truncated files are reported and never overwritten',async()=>{
+  const g=github(), a=device(g), x=g.add({...META,[C.fileName(D)]:{content:'{oops'},[C.fileName(E)]:{content:'{}'}});
+  x.files[C.fileName(E)].truncated=true;
+  a.store.setText(D,[],'mine'); a.store.setText('01_a/03_z.md',[],'fine'); await a.sync.connect('t');
+  assert.equal(x.files[C.fileName(D)].content,'{oops'); assert.equal(a.store.get(D,[]),'mine');
+  assert.deepEqual(a.sync.status,{state:'error',kind:'broken',bad:[C.fileName(D),C.fileName(E)]});
+  assert.ok(x.files['01_a__03_z.json']);
+});
+test('sync: a file missing from the gist is uploaded again, not taken as a deletion',async()=>{
+  const g=github(), a=device(g); a.store.setText(D,[],'x'); await a.sync.connect('t');
+  delete g.gists[0].files[C.fileName(D)]; await a.sync.run();
+  assert.equal(a.store.get(D,[]),'x'); assert.ok(g.gists[0].files[C.fileName(D)]);
+});
+test('sync: an answer older than the last one seen is ignored',async()=>{
+  const g=github(), a=device(g); a.store.setText(D,[],'one'); await a.sync.connect('t');
+  const old=structuredClone(g.gists[0]); a.store.setText(D,[],'two'); await a.sync.run();
+  const cur=g.gists[0]; g.gists[0]=old; await a.sync.run(); assert.equal(a.store.get(D,[]),'two');
+  g.gists[0]=cur; await a.sync.run(); assert.equal(a.sync.status.state,'ok');
+});
+test('sync: a bad token or a deleted gist stops syncing and keeps the notes; connect recovers',async()=>{
+  const g=github(), a=device(g); a.store.setText(D,[],'x'); await a.sync.connect('t');
+  g.fail={status:401}; await a.sync.run(); const n=g.log.length; await a.sync.run();
+  assert.equal(g.log.length,n); assert.equal(a.sync.status.kind,'auth'); assert.equal(a.store.get(D,[]),'x');
+  g.fail=null; g.gists=[]; await a.sync.connect('t2');
+  assert.equal(a.sync.status.state,'ok'); assert.ok(g.gists[0].files[C.fileName(D)]);
+});
+test('sync: waits for the rate limit; failed connect changes nothing; disconnect keeps notes and gist id',async()=>{
+  const g=github(); let t=0; const a=device(g,{now:()=>t}); a.store.setText(D,[],'x');
+  g.fail={status:401}; await assert.rejects(a.sync.connect('bad'),kind('auth')); assert.equal(a.store.getMeta('token'),null);
+  g.fail=null; await a.sync.connect('t');
+  g.fail={status:403,headers:{'x-ratelimit-remaining':'0','x-ratelimit-reset':'60'}}; await a.sync.run();
+  g.fail=null; const n=g.log.length; await a.sync.run(); assert.equal(g.log.length,n);
+  t=61000; await a.sync.run(); assert.equal(a.sync.status.state,'ok');
+  a.sync.disconnect(); assert.equal(a.store.getMeta('token'),null); assert.ok(a.store.getMeta('gistId')); assert.equal(a.store.get(D,[]),'x');
+});
+test('sync: schedule sends once after typing stops; without a token it does nothing',async()=>{
+  const g=github(), a=device(g); a.sync.schedule(); await new Promise(r=>setTimeout(r,20)); assert.equal(g.log.length,0);
+  await a.sync.connect('t'); a.store.setText(D,[],'x'); a.sync.schedule(); a.sync.schedule(); assert.equal(a.sync.status.state,'pending');
+  await new Promise(r=>setTimeout(r,60)); assert.equal(g.log.filter(r=>r.method==='PATCH').length,1); assert.equal(a.sync.status.state,'ok');
+});

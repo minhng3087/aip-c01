@@ -1,5 +1,5 @@
 # Only files needed to build GitHub Pages are committed:
-#   chapter folders (*.md and images/), scripts/ (build_index.py, package_zip.py), .github/workflows/pages.yml
+#   chapter folders (*.md and images/), scripts/ (build_index.py, template/, package_zip.py), .github/workflows/pages.yml
 
 # Build outputs (rebuilt by GitHub Actions on every push)
 index.html

@@ -1,0 +1,36 @@
+article.toc a{text-decoration:none}
+article.toc strong{color:inherit}
+.toc-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin:8px 0 20px}
+.toc-cards a{display:flex;flex-direction:column;gap:2px;padding:12px 14px;border:1px solid var(--line);border-radius:10px;
+  color:var(--ink);background:var(--panel);transition:border-color .15s,transform .15s}
+.toc-cards a:hover{border-color:var(--h2);transform:translateY(-1px)}
+.toc-cards b{font-size:22px;line-height:1;color:var(--h2)}
+.toc-cards span{font-size:13px;font-weight:600;line-height:1.4}
+.toc-cards small{font-size:11px;color:var(--muted)}
+.toc-bar{position:sticky;top:0;z-index:2;display:flex;gap:8px;align-items:center;flex-wrap:wrap;
+  padding:10px 0;margin-bottom:4px;background:var(--panel);border-bottom:1px solid var(--line)}
+.toc-bar input{flex:1;min-width:180px;padding:7px 10px;border:1px solid var(--line);border-radius:6px;
+  background:var(--bg);color:var(--ink);font:inherit;font-size:13px}
+.toc-bar button{padding:6px 12px;border:1px solid var(--line);border-radius:6px;background:var(--panel);
+  color:var(--ink);font:inherit;font-size:12px;cursor:pointer}
+.toc-bar button:hover{border-color:var(--h2);color:var(--h2)}
+.toc-bar .hit{font-size:12px;color:var(--muted)}
+.toc-ch{scroll-margin-top:64px}
+.toc-ch>h2{margin-top:28px}
+.toc-ch>h2 small{font-size:12px;font-weight:400;color:var(--muted);margin-left:8px}
+.toc-doc{border:1px solid var(--line);border-radius:8px;margin:6px 0;background:var(--panel)}
+.toc-doc[open]{border-color:var(--h2)}
+.toc-doc.last{box-shadow:inset 3px 0 0 var(--accent)}
+.toc-doc>summary{font-size:14px;padding:9px 12px;align-items:baseline}
+.toc-doc>summary:hover{background:var(--h2-bg)}
+.toc-doc>summary a{color:var(--ink);font-weight:600}
+.toc-doc>summary a:hover{color:var(--h2);text-decoration:underline}
+.toc-doc>summary .cnt{font-size:11px;white-space:nowrap}
+.toc-h2{list-style:none;margin:0;padding:2px 14px 10px 34px}
+.toc-h2>li{padding:5px 0;border-top:1px dashed var(--line)}
+.toc-h2>li:first-child{border-top:none}
+.toc-h2>li>a{color:var(--h2);font-size:14px;font-weight:600}
+.toc-h3{display:flex;flex-wrap:wrap;gap:4px 6px;margin-top:4px}
+.toc-h3 a{font-size:12px;line-height:1.5;padding:1px 8px;border:1px solid var(--line);border-radius:999px;color:var(--h3)}
+.toc-h3 a:hover,.toc-h2>li>a:hover{background:var(--h2-bg)}
+.toc-h3 .hn{margin-right:.35em;color:var(--muted)}

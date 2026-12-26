@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>__TITLE__</title>
-<script src="https://cdn.jsdelivr.net/npm/marked@12/marked.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js" integrity="sha384-/TQbtLCAerC3jgaim+N78RZSDYV7ryeoBCVqTuzRrFec2akfBkHS7ACQ3PQhvMVi" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@11.17.2/dist/mermaid.min.js" integrity="sha384-EOXBFmc3gx5mb+vn0vPvvGqACToJD24hhacX5Yx+8NUUQrHIle/Qi5Bg9o3zKwW2" crossorigin="anonymous"></script>
 <style>
 __CSS__</style>
 </head>
@@ -14,6 +14,7 @@ __CSS__</style>
 <aside id="side">
   <h1><a href="#">__TITLE__</a></h1>
   <input id="q" type="search" placeholder="検索（タイトル・本文）">
+  <button id="nsync" type="button">ノート同期：<span class="st"></span></button>
   <nav id="nav"></nav>
 </aside>
 <main>
@@ -31,6 +32,19 @@ __CSS__</style>
 <dialog id="zoom" aria-label="拡大表示">
   <div class="bar"><button type="button" data-z="out" aria-label="縮小">−</button><button type="button" data-z="in" aria-label="拡大">＋</button><button type="button" data-z="fit">全体</button><button type="button" data-z="close" aria-label="閉じる">✕</button></div>
   <div class="pic"></div>
+</dialog>
+<dialog id="nsdlg" aria-labelledby="nsttl">
+  <h2 id="nsttl">ノートの同期（GitHub Gist）</h2>
+  <p class="st" role="status"></p>
+  <p>GitHub のトークンを入力すると、この端末のノートを自分の Gist（リンクを知っている人だけが見られる secret gist）と同期します。</p>
+  <ul>
+    <li><a href="https://github.com/settings/tokens/new?scopes=gist&amp;description=aip-c01-notes" target="_blank" rel="noopener noreferrer">トークンを作成</a>（classic）：権限は <code>gist</code> だけにしてください。</li>
+    <li>トークンはこのブラウザーに保存されます。共用の端末では入力しないでください。</li>
+  </ul>
+  <form><input type="password" autocomplete="off" spellcheck="false" placeholder="ghp_..." aria-label="GitHub トークン">
+    <button type="submit">接続</button><button type="button" class="off">切断</button></form>
+  <p class="note-err" hidden></p>
+  <button type="button" class="close">閉じる</button>
 </dialog>
 <script id="data" type="application/json">__DATA__</script>
 <script>

@@ -9,9 +9,9 @@ nav.addEventListener('click',e=>{  // clicking the current result again changes 
 });
 document.getElementById('menu').addEventListener('click',()=>{ const o=document.getElementById('side').classList.toggle('open'); scrim.classList.toggle('show',o); });
 document.addEventListener('keydown',e=>{
-  if(e.target.tagName==='INPUT' || zoom.open) return;
+  if(e.target.closest?.('input,textarea,[contenteditable]') || document.querySelector('dialog[open]')) return;
   if(e.key==='ArrowRight' && cur<PAGES.length-1) location.hash=PAGES[cur+1].id;
   if(e.key==='ArrowLeft' && cur>0) location.hash=PAGES[cur-1].id || '';
 });
 window.addEventListener('hashchange',route);
-route(); buildNav();
+route(); buildNav(); drawNoteStatus(); notesSync.run();

@@ -8,6 +8,7 @@ async function show(i,sec){
   art.className = p.ch<0 ? 'toc' : '';
   if(p.ch<0) renderToc(art); else { art.innerHTML = marked.parse(p.md); numberHeadings(art,p); lastDoc=p.id; }
   buildOutline(art,p);
+  attachNotes(art,p);
   art.querySelectorAll('a[href]').forEach(a=>{
     const h=a.getAttribute('href');
     if(/^https?:/.test(h)){ a.target='_blank'; a.rel='noopener'; return; }
@@ -35,10 +36,10 @@ async function show(i,sec){
   markActive();
   scrollToSec(sec);
   document.getElementById('side').classList.remove('open'); scrim.classList.remove('show');
-  const nodes=art.querySelectorAll('.mermaid');
+  const nodes=[...art.querySelectorAll('.mermaid')].filter(n=>!n.closest('.note'));  // notes draw their own
   nodes.forEach(n=>{ n.textContent = n.textContent; n.id='m'+(mid++); });
-  try{ await mermaid.run({nodes}); }catch(e){ console.warn(e); }
-  art.querySelectorAll('img,.mermaid').forEach(n=>{ n.tabIndex=0; n.title='クリックで拡大'; });
+  try{ await mermaidJob('loose',()=>mermaid.run({nodes})); }catch(e){ console.warn(e); }
+  [...art.querySelectorAll('img'),...nodes].forEach(n=>{ n.tabIndex=0; n.title='クリックで拡大'; });
   if(sec==null) return;
   // Diagrams and images shift the layout, so scroll again after each, unless the reader has moved on
   const stay=()=>run===showRun && !userMoved;

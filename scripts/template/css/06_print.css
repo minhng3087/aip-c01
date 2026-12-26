@@ -1,0 +1,1 @@
+@media print{ aside,#menu,.pager,.crumb,.otl,#topbar,#totop,#prog,#scrim{display:none!important} main{padding:0} article{border:none} }

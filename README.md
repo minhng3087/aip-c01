@@ -37,6 +37,8 @@ NN_<chapter>/        one folder per chapter, numbered in study order
   images/            images used by the pages
 scripts/
   build_index.py     builds index.html (a single page that embeds every .md)
+  template/          page.html, css/ and js/ of the site; build_index.py puts them inline
+                     in file name order
   package_zip.py     builds index.html, converts images to WebP and zips the site
 .github/workflows/
   pages.yml          deploys the site to GitHub Pages on every push to main

@@ -71,3 +71,30 @@ test('safeDiagram: tags become text, diagram syntax stays',()=>{
   assert.equal(C.safeDiagram('<<<img src=x>'),'<<#lt;img src=x>');
   for(const s of ['A <--> B','Animal <|-- Duck','class A{\n <<interface>>\n}']) assert.equal(C.safeDiagram(s),s);
 });
+
+// ---- store ----
+function memory(){
+  const m=new Map();
+  return {get length(){ return m.size; },key:i=>[...m.keys()][i],getItem:k=>m.has(k)?m.get(k):null,setItem:(k,v)=>{ m.set(k,String(v)); },removeItem:k=>{ m.delete(k); }};
+}
+const D='01_a/01_x.md', E='01_a/02_y.md';
+test('store: set, get, delete, list',()=>{
+  const st=memory(), s=createNotesStore(st); st.setItem('tocOpen','[]');
+  s.setText(D,['A'],'one'); s.setText(E,[],'two');
+  assert.equal(s.get(D,['A']),'one'); assert.equal(s.get(D,['B']),'');
+  assert.deepEqual(s.docs(),[D,E]);
+  s.setText(E,[],'  \n'); assert.deepEqual(s.docs(),[D]);  // never synced: nothing left to delete
+});
+test('store: a deleted note stays until its deletion is synced',()=>{
+  const s=createNotesStore(memory());
+  s.update(D,()=>[{path:[],text:'t',base:'t',updatedAt:'1'}]);
+  s.setText(D,[],'');
+  assert.equal(s.read(D).length,1); s.resetBases(); assert.equal(s.read(D).length,0);
+});
+test('store: two tabs on one storage keep each other\'s notes; a full storage throws',()=>{
+  const st=memory(), a=createNotesStore(st), b=createNotesStore(st);
+  a.setText(D,['A'],'a'); b.setText(D,['B'],'b'); a.setText(D,['A'],'a2');
+  assert.equal(b.get(D,['A']),'a2'); assert.equal(a.get(D,['B']),'b');
+  st.setItem=()=>{ throw new Error('quota'); };
+  assert.throws(()=>a.setText(D,['A'],'a3'));
+});

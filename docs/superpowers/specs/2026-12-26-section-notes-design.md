@@ -1,6 +1,6 @@
 # Thiết kế: ghi chú theo từng mục
 
-Ngày: 2026-12-26 · Trạng thái: chờ duyệt bản viết
+Ngày: 2026-12-26 · Trạng thái: đã duyệt
 
 ## 1. Mục tiêu
 
@@ -41,8 +41,8 @@ Tiêu đề lấy từ dữ liệu mục lục mà `build_index.py` đã sinh (`
 
 Mọi khóa có tiền tố `aipc01.notes.`:
 
-- `doc.<doc>`: danh sách `{path, text, base, updatedAt}`. `base` là nội dung ở lần đồng bộ thành công gần nhất, rỗng nếu chưa từng đồng bộ.
-- `token`, `gistId`, `lastSync`.
+- `doc.<doc>`: danh sách `{path, text, base, updatedAt}`. `base` là nội dung trên gist mà máy này đã gộp hoặc gửi thành công gần nhất, rỗng nếu chưa có.
+- `token`, `gistId`, `lastSync`, `remoteAt` (thời điểm cập nhật của bản gist mới nhất đã thấy).
 
 Ghi chú đã xóa được giữ với `text` rỗng cho đến khi việc xóa đồng bộ xong. Khi ghi, đọc lại khóa của trang rồi chỉ thay đúng ghi chú đó, để hai tab không đè nhau; tab khác cập nhật qua sự kiện `storage`. Nếu trình duyệt từ chối lưu (đầy hoặc bị chặn), phải báo lỗi và giữ chữ trong ô.
 
@@ -57,9 +57,9 @@ Ghi chú đã xóa được giữ với `text` rỗng cho đến khi việc xóa
 
 **Kết nối:** tìm gist có file nhận biết trong toàn bộ các trang kết quả của danh sách gist. Có nhiều thì lấy cái tạo sớm nhất; không có thì tạo mới. Nếu gist khác với lần kết nối trước, đặt mọi `base` về rỗng.
 
-**Thời điểm:** khi mở web, khi quay lại tab, khi có mạng lại, và 3 giây sau lần gõ cuối. Mỗi lúc chỉ có một lượt chạy; yêu cầu đến giữa chừng được gộp thành một lượt tiếp theo.
+**Thời điểm:** khi mở web, khi rời hoặc quay lại tab, khi có mạng lại, và 3 giây sau lần gõ cuối. Mỗi lúc chỉ có một lượt chạy; yêu cầu đến giữa chừng được gộp thành một lượt tiếp theo.
 
-**Một lượt:** tải gist → gộp từng ghi chú → lưu trên máy → gửi một lần các file có thay đổi → cập nhật `base` sau khi gửi thành công. Chữ gõ trong lúc đang gửi không được tính là đã đồng bộ.
+**Một lượt:** tải gist → gộp từng ghi chú, lưu trên máy và đặt `base` = R → gửi một lần các file có thay đổi → đặt `base` = nội dung đã gửi. Nhờ đặt `base` ngay khi gộp, lần gửi hỏng không làm xung đột bị gộp hai lần. Bản gist cũ hơn `remoteAt` bị bỏ qua. Chữ gõ trong lúc đang gửi không được tính là đã đồng bộ.
 
 **Quy tắc gộp** (L = trên máy, R = trên gist, B = `base`; không tồn tại coi là rỗng), xét theo thứ tự:
 
@@ -70,6 +70,8 @@ Ghi chú đã xóa được giữ với `text` rỗng cho đến khi việc xóa
 | R = B | Lấy L |
 | L rỗng hoặc R rỗng | Lấy bản không rỗng: nội dung vừa sửa thắng thao tác xóa |
 | Còn lại | Giữ cả hai: R, vạch ngăn `--- 競合：この端末の内容 ---`, rồi L |
+
+Web không bao giờ xóa file trên gist, nên file của một trang bị thiếu được coi là mất ngoài ý muốn (B = rỗng) và được gửi lại, không phải là xóa ghi chú.
 
 Nếu ô ghi chú đang được sửa mà bản gộp khác với chữ trong ô, hoãn riêng ghi chú đó (không đổi ô, không gửi) và gộp ở lượt chạy khi rời ô.
 
@@ -101,12 +103,16 @@ Trong mọi trường hợp, ghi chú trên máy được giữ và vẫn sửa 
 
 | File | Trách nhiệm |
 |---|---|
-| `scripts/notes.js` | Phần lõi thuần (định danh, gộp, chuyển đổi dữ liệu), kho trên máy, client Gist, giao diện. Phần lõi không đụng DOM và nạp được bằng Node |
-| `scripts/notes.css` | Kiểu dáng, dùng lại biến màu hiện có, kể cả chế độ tối |
-| `scripts/build_index.py` | Nhúng hai file trên vào `index.html`, thêm điểm nối khi hiển thị trang và mục lục, sửa phím ← → |
-| `tests/notes.test.js` | Test bằng `node --test`, không cần cài thêm thư viện |
+| `scripts/template/js/10_notes_core.js` | Định danh, gộp, định dạng file gist, hiển thị Markdown an toàn |
+| `scripts/template/js/11_notes_store.js` | Ghi chú trên máy |
+| `scripts/template/js/12_notes_gist.js` | Client Gist và phân loại lỗi |
+| `scripts/template/js/13_notes_sync.js` | Tải, gộp, gửi, trạng thái |
+| `scripts/template/js/14_notes_ui.js` | Giao diện và thời điểm đồng bộ |
+| `scripts/template/js/20_main.js` | Đổi tên từ `10_main.js` để vẫn được nạp sau cùng; sửa phím ← → |
+| `scripts/template/css/06_notes.css` | Kiểu dáng, dùng lại biến màu hiện có, kể cả chế độ tối |
+| `tests/notes.test.js` | Test bằng `node --test tests/notes.test.js`, không cần cài thêm thư viện |
 
-`package_zip.py` và quy trình deploy không đổi. README thêm phần hướng dẫn tạo token và dùng ghi chú.
+`build_index.py` đã tự ghép mọi file trong `template/` nên không đổi. `package_zip.py` và quy trình deploy không đổi. README thêm phần hướng dẫn tạo token và dùng ghi chú.
 
 ## 9. Kiểm thử
 

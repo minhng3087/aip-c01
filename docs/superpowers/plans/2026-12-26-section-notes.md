@@ -43,7 +43,7 @@
 
 **Interfaces:**
 - Consumes: nothing
-- Produces: `NotesCore` = `{META_FILE, SEP, keyOf(path) → string, headingPaths([[level,text]]) → string[][], merge(base,local,remote) → string, fileName(doc) → string, encodeFile(doc,notes) → string, decodeFile(name,content) → {v,doc,notes} (throws), safeDiagram(code) → string, noteRenderer}`
+- Produces: `NotesCore` = `{META_FILE, SEP, keyOf(path) → string, headingPaths([[level,text]]) → string[][], merge(base,local,remote) → string, fileName(doc) → string, encodeFile(doc,notes) → string, decodeFile(name,content) → {v,doc,notes} (throws), tableText(rows) → string, tsvRows(text) → string[][]|null, safeDiagram(code) → string, noteRenderer}`
 
 - [ ] **Step 0: Free the file names 10–14.** The JS files are joined in name order and `10_main.js` starts the site, so it must stay last.
 
@@ -106,6 +106,13 @@ test('noteRenderer: raw HTML, unsafe links and images are neutralised',()=>{
   assert.equal(r.code('x','js'),false);
 });
 
+test('tableText and tsvRows: pasted cells become a Markdown table',()=>{
+  assert.equal(C.tableText([['A','B',''],['x|y','1\n2',''],['','','']]),'| A | B |\n| --- | --- |\n| x\\|y | 1<br>2 |');
+  assert.equal(C.tableText([['','']]),'');
+  assert.deepEqual(C.tsvRows('A\tB\r\n1\t2\r\n'),[['A','B'],['1','2']]);
+  for(const t of ['one\ttwo','a\nb','a\tb\nc','\tx\n\ty']) assert.equal(C.tsvRows(t),null);
+  assert.equal(C.noteRenderer.html('<br>'),'<br>'); assert.equal(C.noteRenderer.html('<br onclick=x>'),'&lt;br onclick=x&gt;');
+});
 test('safeDiagram: tags become text, diagram syntax stays',()=>{
   assert.equal(C.safeDiagram('A["<img src=x>a<br/>b</b>"]'),'A["#lt;img src=x>a<br/>b#lt;/b>"]');
   assert.equal(C.safeDiagram('<<<img src=x>'),'<<#lt;img src=x>');
@@ -159,12 +166,27 @@ const NotesCore=(()=>{
   }
   const escHtml=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const safeUrl=u=>/^(https?:\/\/|mailto:|#)/i.test(u||'');
+  // rows of cell texts -> Markdown table; empty rows and empty columns on the right are dropped
+  function tableText(rows){
+    rows=rows.map(r=>r.map(c=>c.trim())).filter(r=>r.some(Boolean));
+    const width=Math.max(0,...rows.map(r=>r.reduce((n,c,i)=>c?i+1:n,0)));
+    if(!width) return '';
+    const line=cells=>'| '+cells.join(' | ')+' |';
+    const out=rows.map(r=>line(Array.from({length:width},(_,i)=>(r[i]||'').replace(/\|/g,'\\|').replace(/\s*\n\s*/g,'<br>'))));
+    out.splice(1,0,line(Array(width).fill('---')));
+    return out.join('\n');
+  }
+  // Tab-separated text (2+ lines with the same number of tabs) -> rows, otherwise null
+  function tsvRows(text){
+    const rows=text.replace(/\r\n?/g,'\n').replace(/\n+$/,'').split('\n').map(l=>l.split('\t'));
+    return rows.length>1 && rows[0].length>1 && rows[0][0].trim() && rows.every(r=>r.length===rows[0].length) ? rows : null;
+  }
   // Mermaid keeps tags such as <img> in labels; turn them into text, except <br> and class diagram <<stereotypes>>
   const safeDiagram=code=>code.replace(/<<\w+>>|<br\s*\/?>|<(?=[a-z/!])/gi,m=>m==='<'?'#lt;':m);
   // Renderer overrides for marked 12 (positional arguments). text of link/heading is already rendered HTML.
   const noteRenderer={
     code(text,lang){ return (lang||'').trim()==='mermaid' ? '<div class="mermaid">'+escHtml(text)+'</div>' : false; },  // false = default
-    html(raw){ return escHtml(raw); },
+    html(raw){ return /^<br\s*\/?>$/i.test(raw.trim()) ? '<br>' : escHtml(raw); },
     link(href,title,text){
       if(!safeUrl(href)) return text;
       return '<a href="'+escHtml(href)+'"'+(href[0]==='#'?'':' target="_blank" rel="noopener noreferrer"')+'>'+text+'</a>';
@@ -172,14 +194,14 @@ const NotesCore=(()=>{
     image(href,title,text){ return escHtml(text||''); },
     heading(text){ return '<p class="note-h"><strong>'+text+'</strong></p>'; }  // not h2/h3: those are the page's sections
   };
-  return {META_FILE,SEP,keyOf,headingPaths,merge,fileName,encodeFile,decodeFile,safeDiagram,noteRenderer};
+  return {META_FILE,SEP,keyOf,headingPaths,merge,fileName,encodeFile,decodeFile,tableText,tsvRows,safeDiagram,noteRenderer};
 })();
 ````
 
 - [ ] **Step 4: Run the tests**
 
 Run: `node --test tests/notes.test.js`
-Expected: `pass 7`, `fail 0`
+Expected: `pass 8`, `fail 0`
 
 - [ ] **Step 5: Commit**
 
@@ -278,7 +300,7 @@ function createNotesStore(storage,now=()=>new Date().toISOString()){
 - [ ] **Step 4: Run the tests**
 
 Run: `node --test tests/notes.test.js`
-Expected: `pass 10`, `fail 0`
+Expected: `pass 11`, `fail 0`
 
 - [ ] **Step 5: Commit**
 
@@ -412,7 +434,7 @@ function createGistClient(token,fetchFn=(...a)=>fetch(...a),now=()=>Date.now()){
 - [ ] **Step 4: Run the tests**
 
 Run: `node --test tests/notes.test.js`
-Expected: `pass 13`, `fail 0`
+Expected: `pass 14`, `fail 0`
 
 - [ ] **Step 5: Commit**
 
@@ -640,7 +662,7 @@ function createNotesSync({store,makeClient,isEditing=()=>false,onStatus=()=>{},o
 - [ ] **Step 4: Run the tests**
 
 Run: `node --test tests/notes.test.js`
-Expected: `pass 25`, `fail 0`
+Expected: `pass 26`, `fail 0`
 
 - [ ] **Step 5: Commit**
 
@@ -764,6 +786,23 @@ const DOC='03_agentic_ai/03_amazon_bedrock_agentcore.md';
   ok(h2.includes('図の書き方に誤り') && !(await a.$('body > [id^=dnm]')),'broken diagram shows its code');
   await go(a,''); await go(a,D2); await S(2500);
   ok(await a.evaluate(()=>{ const l=[...document.querySelectorAll('#doc .mermaid')].filter(n=>!n.closest('.note')); return l.length>0 && l.every(n=>n.querySelector('svg') && !/Syntax error/.test(n.textContent)); }),'page diagrams still drawn');
+  // pasting tables
+  const paste=async (html,plain)=>{
+    await a.keyboard.press('Escape'); await a.evaluate(d=>{ notes.setText(d,[],''); refreshNotes(); },D2); await a.click('article h1 .note-btn');
+    const used=await a.evaluate((html,plain)=>{ const d=new DataTransfer(); if(html) d.setData('text/html',html); d.setData('text/plain',plain);
+      return !document.querySelector('.note textarea').dispatchEvent(new ClipboardEvent('paste',{clipboardData:d,bubbles:true,cancelable:true})); },html,plain);
+    const text=await a.$eval('.note textarea',t=>t.value.trim()); return {used,text};
+  };
+  const xl='<html><head><style>td{color:red}</style></head><body><table><col width=64><tr><td colspan=2>Title</td><td>C</td></tr><tr><td rowspan=2>r</td><td><b>1</b></td><td>a<br>b</td></tr><tr><td>2</td><td>x|y</td></tr></table></body></html>';
+  let r=await paste(xl,'x'); ok(r.used && r.text==='| Title |  | C |\n| --- | --- | --- |\n| r | **1** | a<br>b |\n|  | 2 | x\\|y |','paste from Excel, merged cells: '+JSON.stringify(r.text));
+  await a.keyboard.press('Escape'); await S(100); ok((await a.$$('article h1 + .note tr')).length===3 && !!(await a.$('article h1 + .note td br')),'pasted table is drawn');
+  await a.screenshot({path:path.join(shots,'paste.png')});
+  r=await paste('<p>Intro</p><table><tr><th>A</th><th>B</th></tr><tr><td><img src=x onerror=window.pwn=4>1</td><td>2</td></tr></table><p>End</p>','x'); ok(r.text==='Intro\n\n| A | B |\n| --- | --- |\n| 1 | 2 |\n\nEnd','paste from a web page keeps the text around'); 
+  r=await paste('','A\tB\n1\t2'); ok(r.used && r.text.startsWith('| A | B |'),'paste tab-separated text');
+  await a.keyboard.down('Control'); await a.keyboard.press('z'); await a.keyboard.up('Control'); ok((await a.$eval('.note textarea',t=>t.value))==='','Ctrl+Z undoes the paste');
+  r=await paste('<table><tr><td>only</td></tr></table>','only'); ok(!r.used,'single cell: normal paste');
+  r=await paste('<p>plain <b>text</b></p>','plain text'); ok(!r.used,'no table: normal paste');
+  await a.keyboard.press('Escape');
   const errs=[...a.errs,...m.errs].filter(e=>!/ERR_FAILED/.test(e)); ok(!errs.length,'no console errors '+errs);
   await b.close(); console.log(bad?bad+' FAILED':'ALL OK'); process.exit(bad?1:0);
 })().catch(e=>{ console.error(e); process.exit(1); });
@@ -918,6 +957,46 @@ const NOTE_SNIPPETS={
   '表':'| 項目 | 内容 |\n|---|---|\n| A | 説明 |\n| B | 説明 |',
   '図':'```mermaid\nflowchart LR\n  A["開始"] --> B["処理"]\n  B --> C["終了"]\n```'
 };
+// Pasted HTML (Excel, Word, Google Sheets, web pages) -> note text, or null when it holds no real table
+function pastedTables(html){
+  const body=new DOMParser().parseFromString(html,'text/html').body;  // inert: runs and loads nothing
+  body.querySelectorAll('style,script,title').forEach(e=>e.remove());
+  const squeeze=t=>t.replace(/[\s\u00a0]+/g,' ');
+  const cell=n=>[...n.childNodes].map(c=>{
+    if(c.nodeType===3) return squeeze(c.data);
+    if(c.nodeType!==1) return '';
+    if(c.tagName==='BR') return '\n';
+    const t=cell(c);
+    if(/^(B|STRONG)$/.test(c.tagName) && t.trim() && !/[\n*]/.test(t)) return t.replace(/^(\s*)(.*?)(\s*)$/,'$1**$2**$3');
+    return /^(P|DIV|LI|TR)$/.test(c.tagName) ? '\n'+t+'\n' : t;
+  }).join('');
+  let found=false;
+  const table=el=>{
+    const grid=[];
+    [...el.rows].forEach((tr,y)=>{
+      const row=grid[y]||=[]; let x=0;
+      [...tr.cells].forEach(td=>{
+        while(row[x]!==undefined) x++;
+        const w=Math.min(td.colSpan,50), h=Math.min(td.rowSpan||1,el.rows.length-y);
+        for(let j=0;j<h;j++) for(let i=0;i<w;i++) (grid[y+j]||=[])[x+i]='';  // merged cells: text in the first one only
+        row[x]=cell(td); x+=w;
+      });
+    });
+    const rows=grid.map(r=>Array.from(r,c=>c||''));
+    if(rows.flat().filter(c=>c.trim()).length>1) found=true;
+    return NotesCore.tableText(rows);
+  };
+  const walk=n=>[...n.childNodes].map(c=>{
+    if(c.nodeType===3) return squeeze(c.data);
+    if(c.nodeType!==1) return '';
+    if(c.tagName==='TABLE') return '\n\n'+table(c)+'\n\n';
+    if(c.tagName==='BR') return '\n';
+    if(c.tagName==='LI') return '\n- '+walk(c).trim();
+    return /^(P|DIV|H[1-6]|UL|OL|SECTION|ARTICLE|BLOCKQUOTE|PRE)$/.test(c.tagName) ? '\n\n'+walk(c)+'\n\n' : walk(c);
+  }).join('');
+  const text=walk(body).replace(/[ \t]*\n[ \t]*/g,'\n').replace(/\n{3,}/g,'\n\n').trim();
+  return found ? text : null;
+}
 let noteDiagram=0;
 function drawNoteDiagrams(view){
   view.querySelectorAll('.mermaid').forEach(async el=>{
@@ -965,15 +1044,22 @@ function noteBox(doc,path){
       if(!err.hidden && !save()) return;  // keep unsaved text on the screen
       noteEdit=null; draw(); notesSync.schedule(300);  // merges what was held back while typing
     });
+    const insertBlock=text=>{  // on its own lines at the cursor; execCommand keeps Ctrl+Z working and fires "input"
+      const before=ta.value.slice(0,ta.selectionStart), after=ta.value.slice(ta.selectionEnd);
+      const pre=!before||before.endsWith('\n\n') ? '' : before.endsWith('\n') ? '\n' : '\n\n', post=after.startsWith('\n') ? '\n' : '\n\n';
+      ta.focus();
+      if(!document.execCommand('insertText',false,pre+text+post)){ ta.setRangeText(pre+text+post,ta.selectionStart,ta.selectionEnd,'end'); fit(); save(); }
+    };
+    ta.addEventListener('paste',e=>{
+      const d=e.clipboardData, html=d.getData('text/html'), rows=NotesCore.tsvRows(d.getData('text/plain'));
+      const text=(html && pastedTables(html)) || (rows && NotesCore.tableText(rows));
+      if(text){ e.preventDefault(); insertBlock(text); }  // anything else: normal paste
+    });
     const bar=document.createElement('div'); bar.className='note-bar';
     bar.addEventListener('mousedown',e=>e.preventDefault());  // keep the cursor in the text
     Object.entries(NOTE_SNIPPETS).forEach(([name,text])=>{
       const b=document.createElement('button'); b.type='button'; b.textContent='＋ '+name; b.title=name+'のひな形を挿入';
-      b.addEventListener('click',()=>{
-        const a=ta.selectionEnd, before=ta.value.slice(0,a), after=ta.value.slice(a);
-        const pre=!before||before.endsWith('\n\n') ? '' : before.endsWith('\n') ? '\n' : '\n\n', post=after.startsWith('\n') ? '\n' : '\n\n';
-        ta.setRangeText(pre+text+post,a,a,'end'); ta.focus(); fit(); save();
-      });
+      b.addEventListener('click',()=>{ ta.selectionStart=ta.selectionEnd; insertBlock(text); });
       bar.append(b);
     });
     el.hidden=false; el.replaceChildren(bar,ta,err); noteEdit={doc,key,box}; fit(); ta.focus();
@@ -1116,9 +1202,9 @@ nav a.has-note::after,.toc-doc a.has-note::after{content:"📝";flex:none;margin
 - [ ] **Step 6: Run both checks**
 
 Run: `python scripts/build_index.py`, the `e2e.js` command from Step 2, and `node --test tests/notes.test.js`.
-Expected: `18 chapters, 123 pages`; `ALL OK`; `pass 25`, `fail 0`.
+Expected: `18 chapters, 123 pages`; `ALL OK`; `pass 26`, `fail 0`.
 
-- [ ] **Step 7: Look at the screenshots** `pc.png`, `dialog.png`, `table_diagram.png`, `phone.png`, `phone_dialog.png` (light mode) and `dark.png`.
+- [ ] **Step 7: Look at the screenshots** `pc.png`, `dialog.png`, `table_diagram.png`, `paste.png`, `phone.png`, `phone_dialog.png` (light mode) and `dark.png`.
 
 - [ ] **Step 8: Commit**
 
@@ -1138,7 +1224,8 @@ git commit -m "Add notes on pages and sections with gist sync" -m "Co-Authored-B
 ## Notes
 
 Click 📝 next to a page title or heading to write a note (Markdown, saved as you type).
-The **＋ 表** and **＋ 図** buttons insert a table or a Mermaid diagram to edit. Notes are stored in the browser and are not part of this repository.
+The **＋ 表** and **＋ 図** buttons insert a table or a Mermaid diagram to edit, and
+tables pasted from Excel, Word, Google Sheets or a web page are converted automatically. Notes are stored in the browser and are not part of this repository.
 
 To sync between devices, press **ノート同期** in the sidebar on each device:
 

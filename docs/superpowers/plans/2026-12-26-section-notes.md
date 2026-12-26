@@ -43,7 +43,7 @@
 
 **Interfaces:**
 - Consumes: nothing
-- Produces: `NotesCore` = `{META_FILE, SEP, keyOf(path) → string, headingPaths([[level,text]]) → string[][], merge(base,local,remote) → string, fileName(doc) → string, encodeFile(doc,notes) → string, decodeFile(name,content) → {v,doc,notes} (throws), noteRenderer}`
+- Produces: `NotesCore` = `{META_FILE, SEP, keyOf(path) → string, headingPaths([[level,text]]) → string[][], merge(base,local,remote) → string, fileName(doc) → string, encodeFile(doc,notes) → string, decodeFile(name,content) → {v,doc,notes} (throws), safeDiagram(code) → string, noteRenderer}`
 
 - [ ] **Step 0: Free the file names 10–14.** The JS files are joined in name order and `10_main.js` starts the site, so it must stay last.
 
@@ -102,6 +102,14 @@ test('noteRenderer: raw HTML, unsafe links and images are neutralised',()=>{
   assert.equal(r.link('#a:1',null,'t'),'<a href="#a:1">t</a>');
   assert.equal(r.image('https://a.example/x.png',null,'<b>'),'&lt;b&gt;');
   assert.doesNotMatch(r.heading('t'),/<h\d/);
+  assert.equal(r.code('A-->B<b>','mermaid'),'<div class="mermaid">A--&gt;B&lt;b&gt;</div>');
+  assert.equal(r.code('x','js'),false);
+});
+
+test('safeDiagram: tags become text, diagram syntax stays',()=>{
+  assert.equal(C.safeDiagram('A["<img src=x>a<br/>b</b>"]'),'A["#lt;img src=x>a<br/>b#lt;/b>"]');
+  assert.equal(C.safeDiagram('<<<img src=x>'),'<<#lt;img src=x>');
+  for(const s of ['A <--> B','Animal <|-- Duck','class A{\n <<interface>>\n}']) assert.equal(C.safeDiagram(s),s);
 });
 ````
 
@@ -151,8 +159,11 @@ const NotesCore=(()=>{
   }
   const escHtml=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const safeUrl=u=>/^(https?:\/\/|mailto:|#)/i.test(u||'');
+  // Mermaid keeps tags such as <img> in labels; turn them into text, except <br> and class diagram <<stereotypes>>
+  const safeDiagram=code=>code.replace(/<<\w+>>|<br\s*\/?>|<(?=[a-z/!])/gi,m=>m==='<'?'#lt;':m);
   // Renderer overrides for marked 12 (positional arguments). text of link/heading is already rendered HTML.
   const noteRenderer={
+    code(text,lang){ return (lang||'').trim()==='mermaid' ? '<div class="mermaid">'+escHtml(text)+'</div>' : false; },  // false = default
     html(raw){ return escHtml(raw); },
     link(href,title,text){
       if(!safeUrl(href)) return text;
@@ -161,14 +172,14 @@ const NotesCore=(()=>{
     image(href,title,text){ return escHtml(text||''); },
     heading(text){ return '<p class="note-h"><strong>'+text+'</strong></p>'; }  // not h2/h3: those are the page's sections
   };
-  return {META_FILE,SEP,keyOf,headingPaths,merge,fileName,encodeFile,decodeFile,noteRenderer};
+  return {META_FILE,SEP,keyOf,headingPaths,merge,fileName,encodeFile,decodeFile,safeDiagram,noteRenderer};
 })();
 ````
 
 - [ ] **Step 4: Run the tests**
 
 Run: `node --test tests/notes.test.js`
-Expected: `pass 6`, `fail 0`
+Expected: `pass 7`, `fail 0`
 
 - [ ] **Step 5: Commit**
 
@@ -267,7 +278,7 @@ function createNotesStore(storage,now=()=>new Date().toISOString()){
 - [ ] **Step 4: Run the tests**
 
 Run: `node --test tests/notes.test.js`
-Expected: `pass 9`, `fail 0`
+Expected: `pass 10`, `fail 0`
 
 - [ ] **Step 5: Commit**
 
@@ -401,7 +412,7 @@ function createGistClient(token,fetchFn=(...a)=>fetch(...a),now=()=>Date.now()){
 - [ ] **Step 4: Run the tests**
 
 Run: `node --test tests/notes.test.js`
-Expected: `pass 12`, `fail 0`
+Expected: `pass 13`, `fail 0`
 
 - [ ] **Step 5: Commit**
 
@@ -629,7 +640,7 @@ function createNotesSync({store,makeClient,isEditing=()=>false,onStatus=()=>{},o
 - [ ] **Step 4: Run the tests**
 
 Run: `node --test tests/notes.test.js`
-Expected: `pass 24`, `fail 0`
+Expected: `pass 25`, `fail 0`
 
 - [ ] **Step 5: Commit**
 
@@ -664,6 +675,7 @@ async function dev(b,w,h){
   p.on('pageerror',e=>p.errs.push(e.message));
   p.on('console',m=>{ if(m.type()==='error') p.errs.push(m.text()); });
   await p.emulateMediaFeatures([{name:'prefers-color-scheme',value:'light'}]);
+  p.on('requestfailed',r=>{ if(r.url().startsWith('file:')) p.errs.push('missing '+r.url()); });
   await p.setRequestInterception(true);
   p.on('request',r=>{
     const u=r.url(); if(!u.startsWith('https://api.github.com')) return r.continue();
@@ -736,6 +748,22 @@ const DOC='03_agentic_ai/03_amazon_bedrock_agentcore.md';
   ok(await a.$$eval('.note-btn',l=>l.every(e=>getComputedStyle(e).display==='none')) && await a.$eval('article h1 + .note',e=>getComputedStyle(e).display!=='none'),'print: buttons hidden, notes kept');
   await a.emulateMediaType('screen');
   await a.emulateMediaFeatures([{name:'prefers-color-scheme',value:'dark'}]); await a.click('article h1 .note-btn'); await S(100); await shot(a,'dark.png');
+  // tables and diagrams
+  await a.keyboard.press('Escape'); await a.emulateMediaFeatures([{name:'prefers-color-scheme',value:'light'}]); await a.evaluate(()=>{ document.getElementById('q').value=''; runSearch(''); });
+  const D2='04_operational_efficiency_and_optimization/01_token_efficiency.md'; await go(a,D2); await a.click('article h1 .note-btn');
+  await a.keyboard.type('memo');
+  for(const n of [1,2]) await a.click('.note-bar button:nth-child('+n+')');
+  await S(100); await a.keyboard.press('Escape'); await S(1200);
+  ok(await a.$eval('article h1 + .note',e=>e.querySelectorAll('tr').length===3 && !!e.querySelector('.mermaid svg')),'table and diagram buttons');
+  await shot(a,'table_diagram.png');
+  await a.click('article h1 + .note .mermaid svg'); await S(200); ok(await a.evaluate(()=>zoom.open && !noteEdit),'click on a diagram zooms it'); await a.evaluate(()=>zoom.close());
+  await a.evaluate(d=>{ notes.setText(d,[],'```mermaid\nflowchart LR\n A["<img src=x onerror=window.pwn=2>x"] --> B\n click B href "javascript:window.pwn=3"\n```\n\n```mermaid\nflowchart LR\n A[[[\n```'); refreshNotes(); },D2); await S(1200);
+  const h2=await a.$eval('article h1 + .note',e=>e.innerHTML);
+  const unsafe=await a.$eval('article h1 + .note',e=>[...e.querySelectorAll('*')].filter(x=>/^(img|script|iframe)$/i.test(x.tagName) || [...x.attributes].some(t=>/^on/i.test(t.name) || /javascript:/i.test(t.value))).map(x=>x.outerHTML.slice(0,120)));
+  ok(!unsafe.length && !(await a.evaluate(()=>window.pwn)),'diagram is sanitised '+unsafe);
+  ok(h2.includes('図の書き方に誤り') && !(await a.$('body > [id^=dnm]')),'broken diagram shows its code');
+  await go(a,''); await go(a,D2); await S(2500);
+  ok(await a.evaluate(()=>{ const l=[...document.querySelectorAll('#doc .mermaid')].filter(n=>!n.closest('.note')); return l.length>0 && l.every(n=>n.querySelector('svg') && !/Syntax error/.test(n.textContent)); }),'page diagrams still drawn');
   const errs=[...a.errs,...m.errs].filter(e=>!/ERR_FAILED/.test(e)); ok(!errs.length,'no console errors '+errs);
   await b.close(); console.log(bad?bad+' FAILED':'ALL OK'); process.exit(bad?1:0);
 })().catch(e=>{ console.error(e); process.exit(1); });
@@ -751,9 +779,16 @@ Expected: an error, because `notePaths` is not defined.
 ````diff
 --- a/scripts/template/js/01_setup.js
 +++ b/scripts/template/js/01_setup.js
-@@ -5,14 +5,15 @@ DATA.chapters.forEach((c,ci)=>c.docs.forEach((d,k)=>PAGES.push(Object.assign({ch
+@@ -4,15 +4,22 @@ const PAGES = [Object.assign({ch:-1}, DATA.top)];
+ DATA.chapters.forEach((c,ci)=>c.docs.forEach((d,k)=>PAGES.push(Object.assign({ch:ci, no:(ci+1)+'.'+(k+1)}, d))));
  const byId = Object.fromEntries(PAGES.map((p,i)=>[p.id,i]));
  mermaid.initialize({startOnLoad:false, theme:'default', securityLevel:'loose'});
++// Notes are drawn with 'strict'. The setting is global, so drawing jobs run one after another.
++let mermaidQueue=Promise.resolve();
++function mermaidJob(securityLevel,fn){
++  const job=mermaidQueue.then(()=>{ mermaid.initialize({startOnLoad:false, theme:'default', securityLevel}); return fn(); });
++  mermaidQueue=job.catch(()=>{}); return job;
++}
  // Workaround: CommonMark fails to close **bold** next to Japanese punctuation such as ）」
 -marked.use({extensions:[{name:'cjkStrong',level:'inline',
 +const CJK_STRONG={extensions:[{name:'cjkStrong',level:'inline',
@@ -789,6 +824,20 @@ Expected: an error, because `notePaths` is not defined.
    art.querySelectorAll('a[href]').forEach(a=>{
      const h=a.getAttribute('href');
      if(/^https?:/.test(h)){ a.target='_blank'; a.rel='noopener'; return; }
+@@ -35,10 +36,10 @@ async function show(i,sec){
+   markActive();
+   scrollToSec(sec);
+   document.getElementById('side').classList.remove('open'); scrim.classList.remove('show');
+-  const nodes=art.querySelectorAll('.mermaid');
++  const nodes=[...art.querySelectorAll('.mermaid')].filter(n=>!n.closest('.note'));  // notes draw their own
+   nodes.forEach(n=>{ n.textContent = n.textContent; n.id='m'+(mid++); });
+-  try{ await mermaid.run({nodes}); }catch(e){ console.warn(e); }
+-  art.querySelectorAll('img,.mermaid').forEach(n=>{ n.tabIndex=0; n.title='クリックで拡大'; });
++  try{ await mermaidJob('loose',()=>mermaid.run({nodes})); }catch(e){ console.warn(e); }
++  [...art.querySelectorAll('img'),...nodes].forEach(n=>{ n.tabIndex=0; n.title='クリックで拡大'; });
+   if(sec==null) return;
+   // Diagrams and images shift the layout, so scroll again after each, unless the reader has moved on
+   const stay=()=>run===showRun && !userMoved;
 --- a/scripts/template/js/20_main.js
 +++ b/scripts/template/js/20_main.js
 @@ -9,9 +9,9 @@ nav.addEventListener('click',e=>{  // clicking the current result again changes
@@ -865,6 +914,24 @@ const notePaths=(()=>{  // doc id -> path of every h2/h3, in page order
   return m;
 })();
 
+const NOTE_SNIPPETS={
+  '表':'| 項目 | 内容 |\n|---|---|\n| A | 説明 |\n| B | 説明 |',
+  '図':'```mermaid\nflowchart LR\n  A["開始"] --> B["処理"]\n  B --> C["終了"]\n```'
+};
+let noteDiagram=0;
+function drawNoteDiagrams(view){
+  view.querySelectorAll('.mermaid').forEach(async el=>{
+    const code=el.textContent, id='nm'+(noteDiagram++);
+    try{
+      const {svg}=await mermaidJob('strict',()=>mermaid.render(id,NotesCore.safeDiagram(code)));
+      el.innerHTML=svg; el.tabIndex=0; el.title='クリックで拡大';
+    }catch(e){
+      document.getElementById('d'+id)?.remove();  // mermaid leaves its error drawing behind
+      const pre=document.createElement('pre'), msg=document.createElement('p');
+      pre.textContent=code; msg.className='note-err'; msg.textContent='図の書き方に誤りがあります。'; el.replaceWith(msg,pre);
+    }
+  });
+}
 function noteBox(doc,path){
   const key=NotesCore.keyOf(path), el=document.createElement('div'), btn=document.createElement('button');
   el.className='note'; btn.type='button'; btn.className='note-btn'; btn.textContent='📝';
@@ -877,9 +944,9 @@ function noteBox(doc,path){
     if(!text) return;
     const view=document.createElement('div'); view.className='note-view'; view.tabIndex=0; view.title='クリックで編集';
     view.innerHTML=noteMd.parse(text);
-    view.addEventListener('click',e=>{ if(!e.target.closest('a') && !String(getSelection())) open(); });
+    view.addEventListener('click',e=>{ if(!e.target.closest('a,.mermaid') && !String(getSelection())) open(); });
     view.addEventListener('keydown',e=>{ if(e.key==='Enter' && e.target===view){ e.preventDefault(); open(); } });
-    el.append(view);
+    el.append(view); drawNoteDiagrams(view);
   }
   function open(){
     if(noteEdit && noteEdit.box===box){ el.querySelector('textarea').focus(); return; }
@@ -898,7 +965,18 @@ function noteBox(doc,path){
       if(!err.hidden && !save()) return;  // keep unsaved text on the screen
       noteEdit=null; draw(); notesSync.schedule(300);  // merges what was held back while typing
     });
-    el.hidden=false; el.replaceChildren(ta,err); noteEdit={doc,key,box}; fit(); ta.focus();
+    const bar=document.createElement('div'); bar.className='note-bar';
+    bar.addEventListener('mousedown',e=>e.preventDefault());  // keep the cursor in the text
+    Object.entries(NOTE_SNIPPETS).forEach(([name,text])=>{
+      const b=document.createElement('button'); b.type='button'; b.textContent='＋ '+name; b.title=name+'のひな形を挿入';
+      b.addEventListener('click',()=>{
+        const a=ta.selectionEnd, before=ta.value.slice(0,a), after=ta.value.slice(a);
+        const pre=!before||before.endsWith('\n\n') ? '' : before.endsWith('\n') ? '\n' : '\n\n', post=after.startsWith('\n') ? '\n' : '\n\n';
+        ta.setRangeText(pre+text+post,a,a,'end'); ta.focus(); fit(); save();
+      });
+      bar.append(b);
+    });
+    el.hidden=false; el.replaceChildren(bar,ta,err); noteEdit={doc,key,box}; fit(); ta.focus();
   }
   btn.addEventListener('mousedown',e=>{ if(noteEdit && noteEdit.box===box) e.preventDefault(); });
   btn.addEventListener('click',()=>{ if(noteEdit && noteEdit.box===box) el.querySelector('textarea').blur(); else open(); });
@@ -1008,6 +1086,10 @@ window.addEventListener('storage',e=>{
 .note-view>:last-child{margin-bottom:0}
 .note textarea{display:block;width:100%;min-height:84px;padding:8px 14px;border:none;border-radius:0 8px 8px 0;resize:none;overflow:hidden;
   background:var(--panel);color:var(--ink);font:inherit;font-size:16px;line-height:1.6;outline:2px solid var(--accent)}  /* 16px: no zoom on iOS */
+.note-bar{display:flex;gap:6px;padding:6px 14px}
+.note-bar button{padding:3px 10px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--ink);font:inherit;font-size:12px;cursor:pointer}
+.note-bar button:hover{border-color:var(--accent)}
+.note-view table{background:var(--panel)}
 .note-err{margin:6px 14px;color:var(--strong);font-size:13px}
 nav a.has-note::after,.toc-doc a.has-note::after{content:"📝";flex:none;margin-left:auto;font-size:11px}
 .toc-doc a.has-note::after{margin-left:.4em}
@@ -1034,9 +1116,9 @@ nav a.has-note::after,.toc-doc a.has-note::after{content:"📝";flex:none;margin
 - [ ] **Step 6: Run both checks**
 
 Run: `python scripts/build_index.py`, the `e2e.js` command from Step 2, and `node --test tests/notes.test.js`.
-Expected: `18 chapters, 123 pages`; `ALL OK`; `pass 24`, `fail 0`.
+Expected: `18 chapters, 123 pages`; `ALL OK`; `pass 25`, `fail 0`.
 
-- [ ] **Step 7: Look at the screenshots** `pc.png`, `dialog.png`, `phone.png`, `phone_dialog.png` (light mode) and `dark.png`.
+- [ ] **Step 7: Look at the screenshots** `pc.png`, `dialog.png`, `table_diagram.png`, `phone.png`, `phone_dialog.png` (light mode) and `dark.png`.
 
 - [ ] **Step 8: Commit**
 
@@ -1056,7 +1138,7 @@ git commit -m "Add notes on pages and sections with gist sync" -m "Co-Authored-B
 ## Notes
 
 Click 📝 next to a page title or heading to write a note (Markdown, saved as you type).
-Notes are stored in the browser and are not part of this repository.
+The **＋ 表** and **＋ 図** buttons insert a table or a Mermaid diagram to edit. Notes are stored in the browser and are not part of this repository.
 
 To sync between devices, press **ノート同期** in the sidebar on each device:
 

@@ -40,6 +40,8 @@ scripts/
   template/          page.html, css/ and js/ of the site; build_index.py puts them inline
                      in file name order
   package_zip.py     builds index.html, converts images to WebP and zips the site
+tests/
+  notes.test.js      tests for the notes feature (Node, no dependencies)
 .github/workflows/
   pages.yml          deploys the site to GitHub Pages on every push to main
 ```
@@ -68,6 +70,26 @@ To build the same package that is deployed:
 pip install pillow
 python scripts/package_zip.py --lossless   # -> dist/study_notes_YYYYMMDD.zip (lossless WebP)
 ```
+
+## Notes
+
+Point at a page title or heading and click 📝 to write a note (Markdown with live preview, saved as you type).
+A note can be folded, deleted with undo, and marked 重要 / 要復習 / 理解済み; the mark also shows in the tables of contents.
+The **＋ 表** and **＋ 図** buttons insert a table or a Mermaid diagram to edit, and
+tables pasted from Excel, Word, Google Sheets or a web page are converted automatically. Notes are stored in the browser and are not part of this repository.
+
+To sync between devices, press **ノート同期** in the sidebar on each device:
+
+1. Create a [classic token](https://github.com/settings/tokens/new?scopes=gist&description=aip-c01-notes) with only the `gist` scope.
+2. Paste it and press **接続**. The first device creates a secret gist; the others find it.
+
+- The token is stored in the browser. Do not enter it on a shared device; revoke it on GitHub if a device is lost.
+- A secret gist is unlisted, not private: anyone with its link can read it.
+- Notes are attached to the file name and heading text. After a heading is renamed, its note moves
+  to the end of the page. After a file is renamed, its notes stay in the gist but are not shown.
+- If two devices edit the same note before syncing, both versions are kept in it.
+
+Tests: `node --test tests/notes.test.js`
 
 ## Writing rules
 

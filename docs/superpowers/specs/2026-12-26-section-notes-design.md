@@ -6,7 +6,7 @@ Ngày: 2026-12-26 · Trạng thái: đã duyệt
 
 Người học ghi chú riêng ngay trên trang web, ở cấp trang, `##` và `###`, và thấy cùng nội dung trên PC lẫn điện thoại. Web vẫn là trang tĩnh trên GitHub Pages, không có server riêng và không tốn phí.
 
-Ngoài phạm vi phiên bản đầu: dán ảnh, xuất/nhập file, chia sẻ ghi chú, nhiều người dùng chung một gist.
+Ngoài phạm vi phiên bản đầu: trang danh sách ghi chú, tìm kiếm trong ghi chú, dán ảnh, xuất/nhập file, chia sẻ ghi chú, nhiều người dùng chung một gist.
 
 ## 2. Giao diện
 
@@ -17,11 +17,10 @@ Nhãn giao diện viết bằng tiếng Nhật.
 | Nút 📝 | Có ở `h1`, `h2`, `h3` của trang tài liệu. Mờ khi chưa có ghi chú, đậm khi đã có |
 | Ô ghi chú | Nằm ngay dưới tiêu đề. Có ghi chú thì hiện sẵn dạng Markdown đã định dạng; bấm vào (trừ link) để sửa. Lưu trên máy khi gõ. Xóa hết chữ là xóa ghi chú |
 | Đánh dấu mục lục | 📝 ở cột trái (cấp trang), cột phải (cấp mục) và 全体目次 (cả hai). Trang được đánh dấu khi chính nó hoặc bất kỳ mục nào bên trong có ghi chú |
-| ノート一覧 | Mở từ cột trái, địa chỉ `#notes`. Gom theo chương và trang, tìm theo nội dung ghi chú và tên mục, có link về mục gốc |
-| Ghi chú mất mục gốc | Hiện trong nhóm riêng ở ノート一覧, kèm tên file và tiêu đề cũ; đọc, sửa và xóa được |
-| Cài đặt đồng bộ | Nằm trong ノート一覧: ô nhập token, nút kết nối, nút ngắt kết nối, trạng thái và lỗi gần nhất |
+| Ghi chú mất mục gốc | Tiêu đề bị đổi tên hoặc xóa: hiện ở cuối trang đó kèm tiêu đề cũ; đọc, sửa và xóa được. File bị đổi tên: ghi chú vẫn được lưu và đồng bộ nhưng không hiện trên web |
+| Đồng bộ | Nút "ノート同期" ở cột trái hiện trạng thái; bấm vào mở hộp thoại có ô nhập token, nút kết nối, nút ngắt kết nối và lỗi gần nhất |
 
-- Phím ← → không chuyển trang khi con trỏ đang ở `input`, `textarea` hoặc vùng sửa được.
+- Phím ← → không chuyển trang khi con trỏ đang ở `input`, `textarea`, vùng sửa được, hoặc khi hộp thoại đang mở.
 - Ghi chú không được làm thay đổi số thứ tự tiêu đề, mục lục phải hay địa chỉ `#<trang>:<số>`. Tiêu đề viết trong ghi chú không được tính là mục của trang.
 - Khi in, ẩn nút 📝 và ô đang trống; ghi chú đã có vẫn được in.
 
@@ -33,7 +32,7 @@ Một ghi chú được xác định bởi:
 - `path`: mảng tiêu đề Markdown gốc: `[]` cho cả trang, `[h2]` hoặc `[h2, h3]` cho mục. `###` đứng trước `##` đầu tiên dùng `["", h3]`.
 - Nếu một `path` xuất hiện nhiều lần trong trang, từ lần thứ hai thêm ` ~2`, ` ~3`... vào phần tử cuối. Mục con của `##` bị trùng dùng tên `##` đã thêm hậu tố.
 
-Tiêu đề lấy từ dữ liệu mục lục mà `build_index.py` đã sinh (`top.toc`), vốn cùng thứ tự với `h2`/`h3` hiển thị. Chèn hoặc đổi chỗ mục không làm lệch ghi chú, trừ các tiêu đề trùng tên trong cùng phạm vi. Đổi tên tiêu đề hoặc file đưa ghi chú vào nhóm mất mục gốc.
+Tiêu đề lấy từ dữ liệu mục lục mà `build_index.py` đã sinh (`top.toc`), vốn cùng thứ tự với `h2`/`h3` hiển thị. Chèn hoặc đổi chỗ mục không làm lệch ghi chú, trừ các tiêu đề trùng tên trong cùng phạm vi. Đổi tên tiêu đề hoặc file làm ghi chú mất mục gốc (xem phần 2).
 
 ## 4. Dữ liệu
 
@@ -122,7 +121,7 @@ Tự động:
 - Client với API giả lập: tạo gist, tìm gist nhiều trang kết quả, từng loại lỗi, gõ tiếp trong lúc gửi, file hỏng không bị ghi đè.
 - Hiển thị: HTML thô, link `javascript:` và khối `mermaid`.
 
-Trên trình duyệt, cỡ PC và điện thoại: thêm, sửa, xóa, tải lại trang; phím ← →; đánh dấu mục lục; ノート一覧; chế độ sáng và tối; số thứ tự và link mục không đổi.
+Trên trình duyệt, cỡ PC và điện thoại: thêm, sửa, xóa, tải lại trang; phím ← →; đánh dấu mục lục; ghi chú mất mục gốc; hộp thoại đồng bộ; bản in; chế độ sáng và tối; số thứ tự và link mục không đổi.
 
 Đồng bộ thật giữa hai thiết bị do chủ repo tự thử bằng token của mình.
 

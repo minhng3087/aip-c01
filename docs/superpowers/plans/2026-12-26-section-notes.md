@@ -27,7 +27,7 @@
 | `scripts/template/js/11_notes_store.js` | Notes in `localStorage` |
 | `scripts/template/js/12_notes_gist.js` | GitHub Gist API client and error kinds |
 | `scripts/template/js/13_notes_sync.js` | Pull, merge, push, status |
-| `scripts/template/js/14_notes_ui.js` | Buttons, boxes, marks, ノート一覧 page, sync triggers |
+| `scripts/template/js/14_notes_ui.js` | Buttons, boxes, marks, sync dialog, sync triggers |
 | `scripts/template/js/20_main.js` | Was `10_main.js`; must be loaded last |
 | `scripts/template/css/06_notes.css` | Styles (sorts before `06_print.css`) |
 | `tests/notes.test.js` | Node tests for files 10–13 |
@@ -642,11 +642,11 @@ git commit -m "Add gist sync with three-way merge for section notes" -m "Co-Auth
 
 **Files:**
 - Create: `scripts/template/js/14_notes_ui.js`, `scripts/template/css/06_notes.css`
-- Modify: `scripts/template/page.html`, `scripts/template/js/01_setup.js`, `04_nav.js`, `07_page.js`, `08_outline.js`, `20_main.js`
+- Modify: `scripts/template/page.html`, `scripts/template/js/01_setup.js`, `04_nav.js`, `07_page.js`, `20_main.js`
 
 **Interfaces:**
-- Consumes: Tasks 1–4; existing globals `DATA`, `PAGES`, `byId`, `cur`, `heads`, `nav`, `onQuery`, `parseQuery`, `fold`, `has`
-- Produces: `attachNotes(art,p)`, `renderNotesPage(art)`, `markNotes()`, `drawNoteStatus()`, `notesSync`, used by the edits in Step 3
+- Consumes: Tasks 1–4; existing globals `DATA`, `PAGES`, `cur`, `heads`
+- Produces: `attachNotes(art,p)`, `markNotes()`, `drawNoteStatus()`, `notesSync`, used by the edits in Step 3
 
 - [ ] **Step 1: Write the browser check** as `e2e.js` in a temporary folder outside the repo. It replaces api.github.com with a fake, so no token is needed:
 
@@ -663,6 +663,7 @@ async function dev(b,w,h){
   await p.setViewport({width:w,height:h}); p.errs=[];
   p.on('pageerror',e=>p.errs.push(e.message));
   p.on('console',m=>{ if(m.type()==='error') p.errs.push(m.text()); });
+  await p.emulateMediaFeatures([{name:'prefers-color-scheme',value:'light'}]);
   await p.setRequestInterception(true);
   p.on('request',r=>{
     const u=r.url(); if(!u.startsWith('https://api.github.com')) return r.continue();
@@ -703,13 +704,15 @@ const DOC='03_agentic_ai/03_amazon_bedrock_agentcore.md';
   if(!(await a.$('article h1 + .note textarea'))) await a.click('article h1 .note-btn');
   await a.keyboard.type('page note'); await a.reload({waitUntil:'networkidle2'}); await S(500);
   ok((await a.$$('.note:not([hidden])')).length===2,'both notes survive reload (without blur)');
-  await go(a,'notes'); ok((await a.$$('.note-row')).length===2,'list shows 2');
-  await a.type('#nq','強調'); await S(100); ok((await a.$$('.note-row')).length===1,'search');
-  const conn=async p=>{ await p.$eval('.note-sync',d=>{ d.open=true; }); await p.type('.note-sync input','tok'); await p.click('.note-sync [type=submit]'); await S(500); return p.$eval('.st',e=>e.textContent); };
-  ok((await conn(a)).startsWith('同期済み'),'connected'); await shot(a,'list.png');
-  await go(m,'notes'); ok((await conn(m)).startsWith('同期済み'),'phone connected');
-  ok((await m.$$('.note-row')).length===2,'phone received notes'); await shot(m,'phone_list.png');
-  await go(m,DOC); await shot(m,'phone.png');
+  const conn=async p=>{
+    await p.evaluate(()=>document.getElementById('nsync').click()); await p.type('#nsdlg input','tok'); await p.click('#nsdlg [type=submit]'); await S(500);
+    await shot(p,p===a?'dialog.png':'phone_dialog.png');
+    const t=await p.$eval('#nsdlg .st',e=>e.textContent); await p.click('#nsdlg .close'); return t;
+  };
+  ok((await conn(a)).includes('同期済み'),'connected');
+  ok((await a.$eval('#nsync',e=>e.textContent)).includes('同期済み'),'sidebar status');
+  ok((await conn(m)).includes('同期済み'),'phone connected');
+  await go(m,DOC); ok((await m.$$('.note:not([hidden])')).length===2,'phone received notes'); await shot(m,'phone.png');
   ok(await m.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'phone: no sideways scroll');
   a.offline=true; await go(a,DOC);
   await a.click('article h1 .note-btn'); await a.keyboard.press('End'); await a.keyboard.type(' A'); await a.keyboard.press('Escape');
@@ -720,13 +723,18 @@ const DOC='03_agentic_ai/03_amazon_bedrock_agentcore.md';
   ok(/page note B[\s\S]*競合[\s\S]*page note A/.test(conf),'conflict keeps both: '+conf);
   await a.click('#s0 .note-btn'); await a.$eval('#s0 + .note textarea',t=>t.select()); await a.keyboard.press('Backspace'); await a.keyboard.press('Escape'); await S(100);
   ok(await a.$eval('#s0 + .note',e=>e.hidden),'emptied note is gone');
-  await a.evaluate(()=>{ notes.setText('99_x/01_gone.md',['Old'],'lost one'); }); await go(a,'notes');
-  ok((await a.$eval('#nlist',e=>e.textContent)).includes('元の項目が見つからないノート'),'orphan group');
-  ok((await a.$$('#pager a')).length===0,'no pager on list');
-  await a.keyboard.press('ArrowLeft'); await S(100); ok(await a.evaluate(()=>location.hash==='#notes'),'arrows idle on list');
+  await a.evaluate(d=>{ notes.setText(d,['Old'],'lost one'); },DOC); await go(a,''); await go(a,DOC);
+  ok(/見つからない[\s\S]*Old[\s\S]*lost one/.test(await a.$eval('#nlost',e=>e.textContent)),'note of a renamed heading is shown at the end of the page');
+  await a.evaluate(()=>document.querySelector('#nlost .note-btn').click()); await a.keyboard.type('!'); await a.keyboard.press('Escape'); await S(100);
+  ok((await a.$eval('#nlost',e=>e.textContent)).includes('!'),'and can be edited');
+  await a.evaluate(()=>document.getElementById('nsync').click()); await a.keyboard.press('Tab'); await a.keyboard.press('ArrowRight'); await S(100);
+  ok(decodeURIComponent(await a.evaluate(()=>location.hash)).includes(DOC),'arrows idle while the dialog is open'); await a.keyboard.press('Escape');
   await go(a,''); ok((await a.$$('.toc-doc a.has-note')).length>=1,'global toc mark');
-  const last=await a.evaluate(()=>PAGES[PAGES.length-2].id); await go(a,last); ok((await a.$$('#pager a.next')).length===0,'last doc has no next');
+  const last=await a.evaluate(()=>PAGES[PAGES.length-1].id); await go(a,last); ok((await a.$$('#pager a.next')).length===0,'last doc has no next');
   await go(a,DOC); await a.type('#q','agent'); await S(400); ok((await a.$$('#doc mark')).length>0,'site search works with notes');
+  await a.emulateMediaType('print');
+  ok(await a.$$eval('.note-btn',l=>l.every(e=>getComputedStyle(e).display==='none')) && await a.$eval('article h1 + .note',e=>getComputedStyle(e).display!=='none'),'print: buttons hidden, notes kept');
+  await a.emulateMediaType('screen');
   await a.emulateMediaFeatures([{name:'prefers-color-scheme',value:'dark'}]); await a.click('article h1 .note-btn'); await S(100); await shot(a,'dark.png');
   const errs=[...a.errs,...m.errs].filter(e=>!/ERR_FAILED/.test(e)); ok(!errs.length,'no console errors '+errs);
   await b.close(); console.log(bad?bad+' FAILED':'ALL OK'); process.exit(bad?1:0);
@@ -743,11 +751,7 @@ Expected: an error, because `notePaths` is not defined.
 ````diff
 --- a/scripts/template/js/01_setup.js
 +++ b/scripts/template/js/01_setup.js
-@@ -2,17 +2,19 @@ const DATA = JSON.parse(document.getElementById('data').textContent);
- // Flatten all pages into one list (global TOC, then each chapter's files)
- const PAGES = [Object.assign({ch:-1}, DATA.top)];
- DATA.chapters.forEach((c,ci)=>c.docs.forEach((d,k)=>PAGES.push(Object.assign({ch:ci, no:(ci+1)+'.'+(k+1)}, d))));
-+PAGES.push({ch:-2, id:'notes', title:'ノート一覧', md:''});  // not part of the reading order
+@@ -5,14 +5,15 @@ DATA.chapters.forEach((c,ci)=>c.docs.forEach((d,k)=>PAGES.push(Object.assign({ch
  const byId = Object.fromEntries(PAGES.map((p,i)=>[p.id,i]));
  mermaid.initialize({startOnLoad:false, theme:'default', securityLevel:'loose'});
  // Workaround: CommonMark fails to close **bold** next to Japanese punctuation such as ）」
@@ -767,60 +771,24 @@ Expected: an error, because `notePaths` is not defined.
    const lang = typeof token==='object'?token.lang:arguments[1];
 --- a/scripts/template/js/04_nav.js
 +++ b/scripts/template/js/04_nav.js
-@@ -2,6 +2,8 @@ function buildNav(){
-   nav.innerHTML='';
-   const home=document.createElement('a'); home.href='#'; home.className='home'; home.dataset.i=0; home.textContent='全体目次';
-   nav.appendChild(home);
-+  const nl=document.createElement('a'); nl.href='#notes'; nl.className='notes-link'; nl.dataset.i=byId.notes; nl.textContent='ノート一覧';
-+  nav.appendChild(nl);
-   DATA.chapters.forEach((c,ci)=>{
-     const items = PAGES.map((p,i)=>[p,i]).filter(([p])=>p.ch===ci);
-     const det=document.createElement('details');
-@@ -31,6 +33,7 @@ function markActive(){
+@@ -31,6 +31,7 @@ function markActive(){
      d.classList.toggle('cur', on);
      if(on) d.open = true;
    });
-+  markNotes(); drawNoteStatus();
++  markNotes();
    const act = nav.querySelector('a.active');
    if(act && !terms.length) act.scrollIntoView({block:'nearest'});  // keep the result list where it is
  }
 --- a/scripts/template/js/07_page.js
 +++ b/scripts/template/js/07_page.js
-@@ -5,9 +5,10 @@ async function show(i,sec){
-   cur=i; const p=PAGES[i];
-   const dir = p.ch>=0 ? DATA.chapters[p.ch].dir : '';
-   const art=document.getElementById('doc');
--  art.className = p.ch<0 ? 'toc' : '';
--  if(p.ch<0) renderToc(art); else { art.innerHTML = marked.parse(p.md); numberHeadings(art,p); lastDoc=p.id; }
-+  art.className = p.id==='' ? 'toc' : '';
-+  if(p.id==='') renderToc(art); else if(p.ch<0) renderNotesPage(art); else { art.innerHTML = marked.parse(p.md); numberHeadings(art,p); lastDoc=p.id; }
+@@ -8,6 +8,7 @@ async function show(i,sec){
+   art.className = p.ch<0 ? 'toc' : '';
+   if(p.ch<0) renderToc(art); else { art.innerHTML = marked.parse(p.md); numberHeadings(art,p); lastDoc=p.id; }
    buildOutline(art,p);
 +  attachNotes(art,p);
    art.querySelectorAll('a[href]').forEach(a=>{
      const h=a.getAttribute('href');
      if(/^https?:/.test(h)){ a.target='_blank'; a.rel='noopener'; return; }
-@@ -30,8 +31,8 @@ async function show(i,sec){
-   const pg=document.getElementById('pager'); pg.innerHTML='';
-   const link=(j,cls,label)=>{ const a=document.createElement('a'); if(cls)a.className=cls; a.href='#'+PAGES[j].id;
-     a.innerHTML='<small>'+label+'</small>'; a.append(PAGES[j].title); return a; };
--  pg.append(i>0 ? link(i-1,'','← 前へ') : document.createElement('span'));
--  if(i<PAGES.length-1) pg.append(link(i+1,'next','次へ →'));
-+  pg.append(p.ch>=0 ? link(i-1,'','← 前へ') : document.createElement('span'));
-+  if(PAGES[i+1] && PAGES[i+1].ch>=0) pg.append(link(i+1,'next','次へ →'));
-   markActive();
-   scrollToSec(sec);
-   document.getElementById('side').classList.remove('open'); scrim.classList.remove('show');
---- a/scripts/template/js/08_outline.js
-+++ b/scripts/template/js/08_outline.js
-@@ -7,7 +7,7 @@ let heads=[], links=[], grpOf=[], otlOn=null, otlLock=null, pageTitle='';
- function buildOutline(art,p){
-   heads = p.ch<0 ? [] : [...art.querySelectorAll('h2,h3')];
-   links=[]; grpOf=[]; otlOn=null; otl.innerHTML='';
--  pageTitle = p.ch<0 ? '全体目次' : p.no+'  '+p.title;
-+  pageTitle = p.ch<0 ? p.title : p.no+'  '+p.title;
-   closeSheet();
-   if(heads.length<2){ otl.hidden=true; here.disabled=true; setHere(-1); return; }
-   otl.hidden=false; here.disabled=false;
 --- a/scripts/template/js/20_main.js
 +++ b/scripts/template/js/20_main.js
 @@ -9,9 +9,9 @@ nav.addEventListener('click',e=>{  // clicking the current result again changes
@@ -828,15 +796,13 @@ Expected: an error, because `notePaths` is not defined.
  document.getElementById('menu').addEventListener('click',()=>{ const o=document.getElementById('side').classList.toggle('open'); scrim.classList.toggle('show',o); });
  document.addEventListener('keydown',e=>{
 -  if(e.target.tagName==='INPUT' || zoom.open) return;
--  if(e.key==='ArrowRight' && cur<PAGES.length-1) location.hash=PAGES[cur+1].id;
--  if(e.key==='ArrowLeft' && cur>0) location.hash=PAGES[cur-1].id || '';
-+  if(e.target.closest?.('input,textarea,[contenteditable]') || zoom.open) return;
-+  if(e.key==='ArrowRight' && PAGES[cur+1] && PAGES[cur+1].ch>=0) location.hash=PAGES[cur+1].id;
-+  if(e.key==='ArrowLeft' && PAGES[cur].ch>=0) location.hash=PAGES[cur-1].id || '';
++  if(e.target.closest?.('input,textarea,[contenteditable]') || document.querySelector('dialog[open]')) return;
+   if(e.key==='ArrowRight' && cur<PAGES.length-1) location.hash=PAGES[cur+1].id;
+   if(e.key==='ArrowLeft' && cur>0) location.hash=PAGES[cur-1].id || '';
  });
  window.addEventListener('hashchange',route);
 -route(); buildNav();
-+route(); buildNav(); notesSync.run();
++route(); buildNav(); drawNoteStatus(); notesSync.run();
 --- a/scripts/template/page.html
 +++ b/scripts/template/page.html
 @@ -4,8 +4,8 @@
@@ -850,13 +816,40 @@ Expected: an error, because `notePaths` is not defined.
  <style>
  __CSS__</style>
  </head>
+@@ -14,6 +14,7 @@ __CSS__</style>
+ <aside id="side">
+   <h1><a href="#">__TITLE__</a></h1>
+   <input id="q" type="search" placeholder="検索（タイトル・本文）">
++  <button id="nsync" type="button">ノート同期：<span class="st"></span></button>
+   <nav id="nav"></nav>
+ </aside>
+ <main>
+@@ -32,6 +33,19 @@ __CSS__</style>
+   <div class="bar"><button type="button" data-z="out" aria-label="縮小">−</button><button type="button" data-z="in" aria-label="拡大">＋</button><button type="button" data-z="fit">全体</button><button type="button" data-z="close" aria-label="閉じる">✕</button></div>
+   <div class="pic"></div>
+ </dialog>
++<dialog id="nsdlg" aria-labelledby="nsttl">
++  <h2 id="nsttl">ノートの同期（GitHub Gist）</h2>
++  <p class="st" role="status"></p>
++  <p>GitHub のトークンを入力すると、この端末のノートを自分の Gist（リンクを知っている人だけが見られる secret gist）と同期します。</p>
++  <ul>
++    <li><a href="https://github.com/settings/tokens/new?scopes=gist&amp;description=aip-c01-notes" target="_blank" rel="noopener noreferrer">トークンを作成</a>（classic）：権限は <code>gist</code> だけにしてください。</li>
++    <li>トークンはこのブラウザーに保存されます。共用の端末では入力しないでください。</li>
++  </ul>
++  <form><input type="password" autocomplete="off" spellcheck="false" placeholder="ghp_..." aria-label="GitHub トークン">
++    <button type="submit">接続</button><button type="button" class="off">切断</button></form>
++  <p class="note-err" hidden></p>
++  <button type="button" class="close">閉じる</button>
++</dialog>
+ <script id="data" type="application/json">__DATA__</script>
+ <script>
+ __JS__</script>
 ````
 
 - [ ] **Step 4: Write `scripts/template/js/14_notes_ui.js`**
 
 ````js
-// ---- Notes, UI: buttons and boxes under the headings, marks in the TOCs, the ノート一覧 page ----
-const NOTES_ID='notes';
+// ---- Notes, UI: buttons and boxes under the headings, marks in the TOCs, the sync dialog ----
 const noteStorage=(()=>{ try{ localStorage.getItem('x'); return localStorage; }catch(e){  // storage blocked by the browser
   return {length:0,key:()=>null,getItem:()=>null,removeItem(){},setItem(){ throw e; }}; } })();
 const notes=createNotesStore(noteStorage);
@@ -915,14 +908,27 @@ function noteBox(doc,path){
 
 // Called by show() after the page has been drawn
 function attachNotes(art,p){
+  noteBoxes=[];
   if(noteEdit){ noteEdit=null; notesSync.schedule(300); }  // the box went away with the old page
-  if(p.ch>=0){
-    noteBoxes=[];
-    const paths=notePaths.get(p.id), put=(h,path)=>{ const b=noteBox(p.id,path); h.append(b.btn); h.after(b.el); };
-    const h1=art.querySelector('h1'); if(h1) put(h1,[]);
-    heads.forEach((h,k)=>{ if(paths[k]) put(h,paths[k]); });
-  }
-  markNotes();
+  if(p.ch<0) return;
+  const paths=notePaths.get(p.id), put=(h,path)=>{ const b=noteBox(p.id,path); h.append(b.btn); h.after(b.el); };
+  const h1=art.querySelector('h1'); if(h1) put(h1,[]);
+  heads.forEach((h,k)=>{ if(paths[k]) put(h,paths[k]); });
+  const lost=document.createElement('section'); lost.id='nlost'; art.append(lost);
+  drawLostNotes();
+}
+// Notes whose heading was renamed or removed: shown at the end of their page
+function drawLostNotes(){
+  const el=document.getElementById('nlost'), p=PAGES[cur]; if(!el || p.ch<0) return;
+  const known=new Set([[],...notePaths.get(p.id)].map(NotesCore.keyOf));
+  noteBoxes=noteBoxes.filter(b=>known.has(b.key)); el.replaceChildren();
+  const lost=notes.read(p.id).filter(n=>n.text && !known.has(NotesCore.keyOf(n.path)));
+  if(!lost.length) return;
+  const t=document.createElement('p'); t.className='note-lost'; t.textContent='元の見出しが見つからないノート'; el.append(t);
+  lost.forEach(n=>{
+    const h=document.createElement('p'), b=noteBox(p.id,n.path);
+    h.className='note-src'; h.textContent=n.path.filter(Boolean).join(' › '); h.append(b.btn); el.append(h,b.el);
+  });
 }
 
 // 📝 marks in the sidebar, the on-page TOC and the global TOC (drawn by CSS on .has-note)
@@ -938,66 +944,25 @@ function markNotes(){
     a.classList.toggle('has-note', secs.has(decodeURIComponent(a.hash.slice(1)))));
 }
 function refreshNotes(){
-  if(PAGES[cur].id===NOTES_ID && !noteEdit) drawNoteList(); else noteBoxes.forEach(b=>b.draw());
+  noteBoxes.forEach(b=>b.draw());
+  if(!noteEdit || !noteEdit.box.el.closest('#nlost')) drawLostNotes();
   markNotes();
 }
 
-// ---- ノート一覧 ----
-function renderNotesPage(art){
-  noteBoxes=[];
-  art.innerHTML='<h1>ノート一覧</h1><details class="note-sync"><summary>GitHub Gist 同期：<span class="st"></span></summary>'
-    +'<p>GitHub のトークンを入力すると、この端末のノートを自分の Gist（リンクを知っている人だけが見られる secret gist）と同期します。</p>'
-    +'<ul><li><a href="https://github.com/settings/tokens/new?scopes=gist&description=aip-c01-notes" target="_blank" rel="noopener noreferrer">トークンを作成</a>（classic）：権限は <code>gist</code> だけにしてください。</li>'
-    +'<li>トークンはこのブラウザーに保存されます。共用の端末では入力しないでください。</li></ul>'
-    +'<form><input type="password" autocomplete="off" spellcheck="false" placeholder="ghp_..." aria-label="GitHub トークン">'
-    +'<button type="submit">接続</button><button type="button" class="off">切断</button></form><p class="note-err" hidden></p></details>'
-    +'<div class="toc-bar"><input id="nq" type="search" placeholder="ノートを検索"><span class="hit"></span></div><div id="nlist"></div>';
-  const form=art.querySelector('form'), input=form.querySelector('input'), go=form.querySelector('[type=submit]'), err=art.querySelector('.note-sync .note-err');
-  form.addEventListener('submit',async e=>{
-    e.preventDefault();
-    const token=input.value.trim()||notes.getMeta('token'); if(!token) return;
-    go.disabled=true; err.hidden=true;
-    try{ await notesSync.connect(token); input.value=''; }
-    catch(x){ err.textContent=noteErrText(x.kind); err.hidden=false; }
-    go.disabled=false;
-  });
-  form.querySelector('.off').addEventListener('click',()=>notesSync.disconnect());
-  onQuery(art.querySelector('#nq'),drawNoteList);
-  drawNoteList(); drawNoteStatus();
-}
-function drawNoteList(){
-  const list=document.getElementById('nlist'); if(!list) return;
-  const ts=parseQuery(document.getElementById('nq').value); let cnt=0;
-  noteBoxes=[]; list.replaceChildren();
-  const add=(title,rows)=>{  // rows = [{label, href, doc, path}]
-    const hit=rows.filter(r=>{ const N=fold(title+' '+r.label+' '+notes.get(r.doc,r.path)); return ts.every(t=>has(N,t)); });
-    if(!hit.length) return;
-    const h=document.createElement('h2'); h.textContent=title; list.append(h);
-    hit.forEach(r=>{
-      const row=document.createElement('div'), head=document.createElement(r.href?'a':'span'), b=noteBox(r.doc,r.path);
-      row.className='note-row'; head.className='note-src'; head.innerHTML=noteMd.parseInline(r.label.replace(/\n/g,' '));
-      head.querySelectorAll('a').forEach(a=>a.replaceWith(...a.childNodes));
-      if(r.href) head.href=r.href;
-      row.append(head,b.btn,b.el); list.append(row); cnt++;
-    });
-  };
-  const lost=[];
-  const byDoc=new Map(notes.docs().map(d=>[d,notes.read(d).filter(n=>n.text)]));
-  PAGES.filter(p=>p.ch>=0).forEach(p=>{
-    const all=byDoc.get(p.id); if(!all) return; byDoc.delete(p.id);
-    const paths=notePaths.get(p.id).map(NotesCore.keyOf), rows=[];
-    all.forEach(n=>{
-      const k=n.path.length ? paths.indexOf(NotesCore.keyOf(n.path)) : -1;
-      if(n.path.length && k<0){ lost.push([p.id,n]); return; }
-      rows.push({k,doc:p.id,path:n.path,label:n.path.length?n.path.filter(Boolean).join(' › '):'ページ全体',href:'#'+p.id+(k<0?'':':'+k)});
-    });
-    rows.sort((a,b)=>a.k-b.k); add(p.no+' '+p.title,rows);
-  });
-  byDoc.forEach((all,doc)=>all.forEach(n=>lost.push([doc,n])));
-  add('元の項目が見つからないノート',lost.map(([doc,n])=>({doc,path:n.path,label:[doc,...n.path.filter(Boolean)].join(' › ')})));
-  document.querySelector('#doc .toc-bar .hit').textContent=cnt+' 件';
-  if(!cnt){ const p=document.createElement('p'); p.textContent=ts.length?'一致するノートはありません。':'ノートはまだありません。各見出しの 📝 から追加できます。'; list.append(p); }
-}
+// ---- Sync dialog, opened from the sidebar ----
+const nsync=document.getElementById('nsync'), nsdlg=document.getElementById('nsdlg');
+nsync.addEventListener('click',()=>nsdlg.showModal());
+nsdlg.querySelector('.close').addEventListener('click',()=>nsdlg.close());
+nsdlg.querySelector('.off').addEventListener('click',()=>notesSync.disconnect());
+nsdlg.querySelector('form').addEventListener('submit',async e=>{
+  e.preventDefault();
+  const input=nsdlg.querySelector('input'), go=nsdlg.querySelector('[type=submit]'), err=nsdlg.querySelector('.note-err');
+  const token=input.value.trim()||notes.getMeta('token'); if(!token) return;
+  go.disabled=true; err.hidden=true;
+  try{ await notesSync.connect(token); input.value=''; }
+  catch(x){ err.textContent=noteErrText(x.kind); err.hidden=false; }
+  go.disabled=false;
+});
 const noteErrText=k=>({
   auth:'トークンが無効か期限切れです。新しいトークンを入力してください。', scope:'トークンに gist の権限がありません。',
   missing:'Gist が見つかりません。もう一度「接続」を押すと作り直します（この端末のノートは残っています）。',
@@ -1012,12 +977,11 @@ function noteStatusText(s){
   return 'エラー：'+noteErrText(s.kind);
 }
 function drawNoteStatus(){
-  const s=notesSync.status, link=document.querySelector('#nav .notes-link'), box=document.querySelector('.note-sync');
-  if(link) link.classList.toggle('err',s.state==='error');
-  if(!box) return;
-  box.querySelector('.st').textContent=noteStatusText(s);
-  box.classList.toggle('err',s.state==='error'); if(s.state==='error') box.open=true;
-  box.querySelector('.off').hidden=!notes.getMeta('token');
+  const s=notesSync.status;
+  nsync.querySelector('.st').textContent=s.state==='error'?'エラー ⚠':noteStatusText({state:s.state});
+  nsync.classList.toggle('err',s.state==='error');
+  nsdlg.querySelector('.st').textContent='状態：'+noteStatusText(s); nsdlg.classList.toggle('err',s.state==='error');
+  nsdlg.querySelector('.off').hidden=!notes.getMeta('token');
 }
 
 // ---- When to sync, and changes made in another tab ----
@@ -1047,16 +1011,24 @@ window.addEventListener('storage',e=>{
 .note-err{margin:6px 14px;color:var(--strong);font-size:13px}
 nav a.has-note::after,.toc-doc a.has-note::after{content:"📝";flex:none;margin-left:auto;font-size:11px}
 .toc-doc a.has-note::after{margin-left:.4em}
-nav a.notes-link{padding-left:8px;font-weight:600}
-nav a.notes-link.err::after{content:"⚠";margin-left:auto;color:var(--strong)}
-.note-sync{border:1px solid var(--line);border-radius:8px;padding:2px 12px;font-size:13px}
-.note-sync.err{border-color:var(--strong)}
-.note-sync form{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
-.note-sync input{flex:1;min-width:180px;padding:7px 10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);font:inherit;font-size:16px}
-.note-sync button{padding:6px 14px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--ink);font:inherit;cursor:pointer}
-.note-row{margin:12px 0}
-.note-src{font-size:14px;font-weight:600}
-@media print{ .note-btn,.note:has(textarea),.note-sync{display:none!important} }
+#nsync{display:block;width:100%;margin-bottom:10px;padding:6px 10px;border:1px solid var(--line);border-radius:6px;background:none;
+  color:var(--muted);font:inherit;font-size:12px;text-align:left;cursor:pointer}
+#nsync:hover{border-color:var(--accent);color:var(--ink)}
+#nsync.err,#nsdlg.err .st{color:var(--strong)}
+#nsdlg{width:min(480px,calc(100vw - 32px));padding:18px 20px;border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--ink);font-size:14px}
+#nsdlg::backdrop{background:rgba(0,0,0,.4)}
+#nsdlg h2{margin:0 0 8px;font-size:16px}
+#nsdlg a{color:var(--accent)}
+#nsdlg .st{font-weight:600}
+#nsdlg form{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+#nsdlg input{flex:1;min-width:180px;padding:7px 10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);font:inherit;font-size:16px}
+#nsdlg button{padding:6px 14px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--ink);font:inherit;cursor:pointer}
+#nsdlg button.close{display:block;margin-left:auto}
+#nlost{margin-top:40px;padding-top:8px;border-top:1px solid var(--line)}
+#nlost:empty{display:none}
+.note-lost{color:var(--muted);font-size:13px}
+.note-src{margin:10px 0 0;font-size:14px;font-weight:600}
+@media print{ .note-btn,.note:has(textarea),#nsdlg{display:none!important} }
 ````
 
 - [ ] **Step 6: Run both checks**
@@ -1064,7 +1036,7 @@ nav a.notes-link.err::after{content:"⚠";margin-left:auto;color:var(--strong)}
 Run: `python scripts/build_index.py`, the `e2e.js` command from Step 2, and `node --test tests/notes.test.js`.
 Expected: `18 chapters, 123 pages`; `ALL OK`; `pass 24`, `fail 0`.
 
-- [ ] **Step 7: Look at the screenshots** `pc.png`, `list.png`, `phone.png`, `phone_list.png`, `dark.png`. Headless Chrome may follow the system's dark mode: set `prefers-color-scheme` to `light` in `dev()` and run once more to check light mode too. Also open the print preview: no 📝 buttons, written notes still there.
+- [ ] **Step 7: Look at the screenshots** `pc.png`, `dialog.png`, `phone.png`, `phone_dialog.png` (light mode) and `dark.png`.
 
 - [ ] **Step 8: Commit**
 
@@ -1083,18 +1055,18 @@ git commit -m "Add notes on pages and sections with gist sync" -m "Co-Authored-B
 ````markdown
 ## Notes
 
-Click 📝 next to a page title or heading to write a note (Markdown, saved as you type). **ノート一覧** in the
-sidebar lists and searches all notes. Notes are stored in the browser and are not part of this repository.
+Click 📝 next to a page title or heading to write a note (Markdown, saved as you type).
+Notes are stored in the browser and are not part of this repository.
 
-To sync between devices, open **ノート一覧 → GitHub Gist 同期** on each device:
+To sync between devices, press **ノート同期** in the sidebar on each device:
 
 1. Create a [classic token](https://github.com/settings/tokens/new?scopes=gist&description=aip-c01-notes) with only the `gist` scope.
 2. Paste it and press **接続**. The first device creates a secret gist; the others find it.
 
 - The token is stored in the browser. Do not enter it on a shared device; revoke it on GitHub if a device is lost.
 - A secret gist is unlisted, not private: anyone with its link can read it.
-- Notes are attached to the file name and heading text. After renaming either, the note is listed under
-  「元の項目が見つからないノート」.
+- Notes are attached to the file name and heading text. After a heading is renamed, its note moves
+  to the end of the page. After a file is renamed, its notes stay in the gist but are not shown.
 - If two devices edit the same note before syncing, both versions are kept in it.
 
 Tests: `node --test tests/notes.test.js`

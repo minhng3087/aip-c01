@@ -43,7 +43,7 @@
 
 **Interfaces:**
 - Consumes: nothing
-- Produces: `NotesCore` = `{META_FILE, SEP, keyOf(path) → string, headingPaths([[level,text]]) → string[][], merge(base,local,remote) → string, fileName(doc) → string, encodeFile(doc,notes) → string, decodeFile(name,content) → {v,doc,notes} (throws), tableText(rows) → string, tsvRows(text) → string[][]|null, safeDiagram(code) → string, noteRenderer}`
+- Produces: `NotesCore` = `{META_FILE, SEP, keyOf(path) → string, headingPaths([[level,text]]) → string[][], splitTag(text) → {tag,body}, joinTag(tag,body) → string, merge(base,local,remote) → string, fileName(doc) → string, encodeFile(doc,notes) → string, decodeFile(name,content) → {v,doc,notes} (throws), tableText(rows) → string, tsvRows(text) → string[][]|null, safeDiagram(code) → string, noteRenderer}`
 
 - [ ] **Step 0: Free the file names 10–14.** The JS files are joined in name order and `10_main.js` starts the site, so it must stay last.
 
@@ -85,6 +85,15 @@ test('merge: every row of the table',()=>{
   assert.equal(C.merge('b','','r'),'r');
   assert.equal(C.merge('b','l',''),'l');
   assert.equal(C.merge('b','l','r'),'r\n\n'+C.SEP+'\n\nl');
+});
+test('tags: split, join, and merge apart from the text',()=>{
+  const t=(tag,b)=>C.joinTag(tag,b);
+  assert.deepEqual(C.splitTag(t('review','x\ny')),{tag:'review',body:'x\ny'}); assert.deepEqual(C.splitTag('<!--tag:evil-->x'),{tag:'',body:'<!--tag:evil-->x'});
+  assert.equal(t('done','  '),''); assert.equal(t('','x'),'x');
+  assert.equal(C.merge('x',t('done','x'),'y'),t('done','y'));           // tag here, text there
+  assert.equal(C.merge(t('done','x'),t('done','y'),'x'),'y');           // tag removed there
+  assert.equal(C.merge('x',t('done','x'),t('review','x')),t('done','x'));  // both changed: this device
+  assert.equal(C.merge('x','',t('done','x')),'');                       // only the tag changed: the deletion stays
 });
 test('file format: round trip, empty notes dropped, foreign files rejected',()=>{
   const doc='03_a/05_b.md', name=C.fileName(doc);
@@ -144,12 +153,22 @@ const NotesCore=(()=>{
       const p=uniq([text]); h2=p[0]; return p;
     });
   }
+  // The category of a note is a comment on its first line, so it is stored and synced with the text
+  function splitTag(text){
+    const m=/^<!--tag:(important|review|done)-->\n?/.exec(text);
+    return m ? {tag:m[1],body:text.slice(m[0].length)} : {tag:'',body:text};
+  }
+  const joinTag=(tag,body)=>!body.trim() ? '' : tag ? '<!--tag:'+tag+'-->\n'+body : body;
   // Three-way merge. "" means "no note".
-  function merge(base,local,remote){
+  function mergeBody(base,local,remote){
     if(local===remote || remote===base) return local;
     if(local===base) return remote;
     if(!local || !remote) return local||remote;  // an edit wins over a deletion
     return remote+'\n\n'+SEP+'\n\n'+local;
+  }
+  function merge(base,local,remote){
+    const [b,l,r]=[base,local,remote].map(splitTag);
+    return joinTag(l.tag===b.tag ? r.tag : l.tag, mergeBody(b.body,l.body,r.body));
   }
   const fileName=doc=>doc.replace(/\//g,'__').replace(/\.md$/,'')+'.json';
   function encodeFile(doc,notes){
@@ -194,14 +213,14 @@ const NotesCore=(()=>{
     image(href,title,text){ return escHtml(text||''); },
     heading(text){ return '<p class="note-h"><strong>'+text+'</strong></p>'; }  // not h2/h3: those are the page's sections
   };
-  return {META_FILE,SEP,keyOf,headingPaths,merge,fileName,encodeFile,decodeFile,tableText,tsvRows,safeDiagram,noteRenderer};
+  return {META_FILE,SEP,keyOf,headingPaths,splitTag,joinTag,merge,fileName,encodeFile,decodeFile,tableText,tsvRows,safeDiagram,noteRenderer};
 })();
 ````
 
 - [ ] **Step 4: Run the tests**
 
 Run: `node --test tests/notes.test.js`
-Expected: `pass 8`, `fail 0`
+Expected: `pass 9`, `fail 0`
 
 - [ ] **Step 5: Commit**
 
@@ -300,7 +319,7 @@ function createNotesStore(storage,now=()=>new Date().toISOString()){
 - [ ] **Step 4: Run the tests**
 
 Run: `node --test tests/notes.test.js`
-Expected: `pass 11`, `fail 0`
+Expected: `pass 12`, `fail 0`
 
 - [ ] **Step 5: Commit**
 
@@ -434,7 +453,7 @@ function createGistClient(token,fetchFn=(...a)=>fetch(...a),now=()=>Date.now()){
 - [ ] **Step 4: Run the tests**
 
 Run: `node --test tests/notes.test.js`
-Expected: `pass 14`, `fail 0`
+Expected: `pass 15`, `fail 0`
 
 - [ ] **Step 5: Commit**
 
@@ -662,7 +681,7 @@ function createNotesSync({store,makeClient,isEditing=()=>false,onStatus=()=>{},o
 - [ ] **Step 4: Run the tests**
 
 Run: `node --test tests/notes.test.js`
-Expected: `pass 26`, `fail 0`
+Expected: `pass 27`, `fail 0`
 
 - [ ] **Step 5: Commit**
 
@@ -693,7 +712,7 @@ const gists=[]; let clock=0; const stamp=()=>new Date(Date.UTC(2026,0,1)+1000*cl
 const put=(x,f)=>Object.entries(f).forEach(([n,v])=>{ x.files[n]={content:v.content,truncated:false}; });
 async function dev(b,w,h){
   const ctx=await b.createBrowserContext(), p=await ctx.newPage();
-  await p.setViewport({width:w,height:h}); p.errs=[];
+  await p.setViewport(w<500 ? {width:w,height:h,isMobile:true,hasTouch:true,deviceScaleFactor:1} : {width:w,height:h}); p.errs=[];
   p.on('pageerror',e=>p.errs.push(e.message));
   p.on('console',m=>{ if(m.type()==='error') p.errs.push(m.text()); });
   await p.emulateMediaFeatures([{name:'prefers-color-scheme',value:'light'}]);
@@ -732,7 +751,7 @@ const DOC='03_agentic_ai/03_amazon_bedrock_agentcore.md';
   await a.keyboard.press('Escape'); await S(200);
   const html=await a.$eval('#s0 + .note .note-view',e=>e.innerHTML); console.log(html);
   ok(!/<img|href="javascript|<h1/.test(html) && !(await a.evaluate(()=>window.pwn)),'note is sanitised');
-  ok(await a.$eval('#otl a[data-k="0"]',e=>e.classList.contains('has-note')) && await a.$eval('#nav a.active',e=>e.classList.contains('has-note')),'toc marks');
+  ok(await a.$eval('#otl a[data-k="0"]',e=>'note' in e.dataset) && await a.$eval('#nav a.active',e=>'note' in e.dataset),'toc marks');
   await shot(a,'pc.png');
   await a.click('h1 .note-btn').catch(()=>{}); await a.click('article h1 .note-btn');
   if(!(await a.$('article h1 + .note textarea'))) await a.click('article h1 .note-btn');
@@ -753,7 +772,7 @@ const DOC='03_agentic_ai/03_amazon_bedrock_agentcore.md';
   await m.click('article h1 .note-btn'); await m.keyboard.press('End'); await m.keyboard.type(' B'); await m.keyboard.press('Escape'); await S(900);
   ok(/同期待ち/.test(await a.evaluate(()=>noteStatusText(notesSync.status))),'offline = pending');
   a.offline=false; await a.evaluate(()=>notesSync.run()); await S(200);
-  const conf=await a.$eval('article h1 + .note',e=>e.textContent);
+  const conf=await a.$eval('article h1 + .note .note-view',e=>e.textContent);
   ok(/page note B[\s\S]*競合[\s\S]*page note A/.test(conf),'conflict keeps both: '+conf);
   await a.click('#s0 .note-btn'); await a.$eval('#s0 + .note textarea',t=>t.select()); await a.keyboard.press('Backspace'); await a.keyboard.press('Escape'); await S(100);
   ok(await a.$eval('#s0 + .note',e=>e.hidden),'emptied note is gone');
@@ -763,7 +782,7 @@ const DOC='03_agentic_ai/03_amazon_bedrock_agentcore.md';
   ok((await a.$eval('#nlost',e=>e.textContent)).includes('!'),'and can be edited');
   await a.evaluate(()=>document.getElementById('nsync').click()); await a.keyboard.press('Tab'); await a.keyboard.press('ArrowRight'); await S(100);
   ok(decodeURIComponent(await a.evaluate(()=>location.hash)).includes(DOC),'arrows idle while the dialog is open'); await a.keyboard.press('Escape');
-  await go(a,''); ok((await a.$$('.toc-doc a.has-note')).length>=1,'global toc mark');
+  await go(a,''); ok((await a.$$('.toc-doc a[data-note]')).length>=1,'global toc mark');
   const last=await a.evaluate(()=>PAGES[PAGES.length-1].id); await go(a,last); ok((await a.$$('#pager a.next')).length===0,'last doc has no next');
   await go(a,DOC); await a.type('#q','agent'); await S(400); ok((await a.$$('#doc mark')).length>0,'site search works with notes');
   await a.emulateMediaType('print');
@@ -774,7 +793,7 @@ const DOC='03_agentic_ai/03_amazon_bedrock_agentcore.md';
   await a.keyboard.press('Escape'); await a.emulateMediaFeatures([{name:'prefers-color-scheme',value:'light'}]); await a.evaluate(()=>{ document.getElementById('q').value=''; runSearch(''); });
   const D2='04_operational_efficiency_and_optimization/01_token_efficiency.md'; await go(a,D2); await a.click('article h1 .note-btn');
   await a.keyboard.type('memo');
-  for(const n of [1,2]) await a.click('.note-bar button:nth-child('+n+')');
+  for(const n of [1,2]) await a.click('.note-bar button[title^='+(n===1?'表':'図')+']');
   await S(100); await a.keyboard.press('Escape'); await S(1200);
   ok(await a.$eval('article h1 + .note',e=>e.querySelectorAll('tr').length===3 && !!e.querySelector('.mermaid svg')),'table and diagram buttons');
   await shot(a,'table_diagram.png');
@@ -803,6 +822,29 @@ const DOC='03_agentic_ai/03_amazon_bedrock_agentcore.md';
   r=await paste('<table><tr><td>only</td></tr></table>','only'); ok(!r.used,'single cell: normal paste');
   r=await paste('<p>plain <b>text</b></p>','plain text'); ok(!r.used,'no table: normal paste');
   await a.keyboard.press('Escape');
+  // UX: toolbar, live preview, tag, state, fold, delete + undo, hover button
+  const set=t=>a.evaluate((d,t)=>{ notes.setText(d,[],t); refreshNotes(); },D2,t), raw=()=>a.evaluate(d=>notes.get(d,[]),D2), N='article h1 + .note ';
+  await set(''); await a.mouse.move(700,700); await S(300);
+  ok(await a.$eval('#s0 .note-btn',e=>getComputedStyle(e).opacity)==='0','button hidden until hover'); await a.hover('#s0'); await S(300);
+  ok(await a.$eval('#s0 .note-btn',e=>getComputedStyle(e).opacity)==='0.6','button shown on hover');
+  await a.click('article h1 .note-btn'); await a.keyboard.type('key'); await a.$eval(N+'textarea',t=>t.select());
+  await a.keyboard.down('Control'); await a.keyboard.press('b'); await a.keyboard.up('Control'); ok(await raw()==='**key**','Ctrl+B');
+  await a.click('.note-bar button[title^=太字]'); ok(await raw()==='key','bold off again');
+  await a.click('.note-bar button[title=マーカー]'); await a.click('.note-bar button[title=箇条書き]'); ok(await raw()==='- ==key==','marker and list: '+await raw());
+  await S(400); ok(await a.$eval(N+'.note-prev .hl',e=>e.textContent)==='key','live preview');
+  await a.focus(N+'.note-tag'); ok(await a.$(N+'textarea')!==null,'choosing a tag keeps the editor open');
+  await a.select(N+'.note-tag','review'); ok((await raw()).startsWith('<!--tag:review-->'),'tag saved');
+  ok(await a.$eval('#nav a.active',e=>e.dataset.note)==='review','tag mark in the sidebar');
+  await a.focus(N+'textarea'); await a.keyboard.down('Control'); await a.keyboard.press('End'); await a.keyboard.up('Control'); await a.click('.note-bar button[title^=図]'); await S(1200); await shot(a,'edit.png');
+  ok((await a.$eval(N+'.note-state',e=>e.textContent)).length>0,'state text');
+  await a.click('.note-bar button[title^=編集を終える]'); await S(200); ok(!(await a.$(N+'textarea')) && !!(await a.$(N+'.note-view .hl')),'done button');
+  await a.click(N+'.note-fold'); await go(a,''); await go(a,D2); ok(await a.$eval(N,e=>e.classList.contains('folded') && e.querySelector('.note-sum').textContent==='key'),'fold is remembered'); await shot(a,'folded.png');
+  await a.click(N+'.note-head button:last-child'); await S(100); ok(await raw()==='','delete'); await shot(a,'toast.png');
+  await a.click('#ntoast button'); await S(100); ok((await raw()).startsWith('<!--tag:review-->\n- ==key=='),'undo delete');
+  await set('x\n'.repeat(30)); await go(a,''); await a.evaluate(()=>notes.setMeta('fold',null)); await go(a,D2); ok(await a.$eval(N,e=>e.classList.contains('folded')),'long note starts folded');
+  await go(m,D2); ok(await m.$eval('#s0 .note-btn',e=>getComputedStyle(e).opacity)==='0.35','touch screen: button always visible');
+  await m.evaluate(d=>{ notes.setText(d,[],'<!--tag:important-->\n**RAG** ==検索==\n\n| 項目 | 内容 |\n|---|---|\n| RAG | 検索 |'); refreshNotes(); },D2); await S(300); await shot(m,'phone_view.png');
+  await m.click('article h1 .note-btn'); await S(400); await shot(m,'phone_edit.png'); ok(await m.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'phone editor: no sideways scroll');
   const errs=[...a.errs,...m.errs].filter(e=>!/ERR_FAILED/.test(e)); ok(!errs.length,'no console errors '+errs);
   await b.close(); console.log(bad?bad+' FAILED':'ALL OK'); process.exit(bad?1:0);
 })().catch(e=>{ console.error(e); process.exit(1); });
@@ -941,7 +983,13 @@ Expected: an error, because `notePaths` is not defined.
 const noteStorage=(()=>{ try{ localStorage.getItem('x'); return localStorage; }catch(e){  // storage blocked by the browser
   return {length:0,key:()=>null,getItem:()=>null,removeItem(){},setItem(){ throw e; }}; } })();
 const notes=createNotesStore(noteStorage);
-const noteMd=new marked.Marked(CJK_STRONG,{gfm:true,breaks:true,renderer:NotesCore.noteRenderer});
+// ==text== is a highlight. Not <mark>: the site search adds and removes those.
+const NOTE_HL={extensions:[{name:'noteHl',level:'inline',
+  start(src){ const i=src.indexOf('=='); return i<0?undefined:i; },
+  tokenizer(src){ const m=/^==(?=[^\s=])([^\n]*?[^\s=])==(?!=)/.exec(src); if(m) return {type:'noteHl', raw:m[0], tokens:this.lexer.inlineTokens(m[1])}; },
+  renderer(t){ return '<span class="hl">'+this.parser.parseInline(t.tokens)+'</span>'; }
+}]};
+const noteMd=new marked.Marked(CJK_STRONG,NOTE_HL,{gfm:true,breaks:true,renderer:NotesCore.noteRenderer});
 let noteEdit=null;   // {doc, key} of the box being typed in
 let noteBoxes=[];    // boxes on the current page
 const notesSync=createNotesSync({store:notes,makeClient:t=>createGistClient(t),
@@ -997,77 +1045,136 @@ function pastedTables(html){
   const text=walk(body).replace(/[ \t]*\n[ \t]*/g,'\n').replace(/\n{3,}/g,'\n\n').trim();
   return found ? text : null;
 }
-let noteDiagram=0;
-function drawNoteDiagrams(view){
+const NOTE_TAGS={important:'重要',review:'要復習',done:'理解済み'};
+const make=(tag,cls,text,props={})=>Object.assign(document.createElement(tag),{className:cls||'',textContent:text||''},tag==='button'?{type:'button'}:{},props);
+let noteDiagram=0; const noteSvgs=new Map();  // code -> svg, so that typing elsewhere in a note does not redraw its diagrams
+function drawNote(view,body){
+  view.innerHTML=noteMd.parse(body);
   view.querySelectorAll('.mermaid').forEach(async el=>{
-    const code=el.textContent, id='nm'+(noteDiagram++);
+    const code=el.textContent, put=svg=>{ el.innerHTML=svg; el.tabIndex=0; el.title='クリックで拡大'; };
+    if(noteSvgs.has(code)){ put(noteSvgs.get(code)); return; }
+    const id='nm'+(noteDiagram++);
     try{
       const {svg}=await mermaidJob('strict',()=>mermaid.render(id,NotesCore.safeDiagram(code)));
-      el.innerHTML=svg; el.tabIndex=0; el.title='クリックで拡大';
+      if(noteSvgs.size>50) noteSvgs.clear();
+      noteSvgs.set(code,svg); put(svg);
     }catch(e){
       document.getElementById('d'+id)?.remove();  // mermaid leaves its error drawing behind
-      const pre=document.createElement('pre'), msg=document.createElement('p');
-      pre.textContent=code; msg.className='note-err'; msg.textContent='図の書き方に誤りがあります。'; el.replaceWith(msg,pre);
+      el.replaceWith(make('p','note-err','図の書き方に誤りがあります。'),make('pre','',code));
     }
   });
 }
+const noteFold={  // folded or not, remembered on this device; undefined = decide by length
+  all(){ try{ return JSON.parse(notes.getMeta('fold'))||{}; }catch(e){ return {}; } },
+  set(id,v){ try{ notes.setMeta('fold',JSON.stringify({...this.all(),[id]:v})); }catch(e){} }
+};
 function noteBox(doc,path){
-  const key=NotesCore.keyOf(path), el=document.createElement('div'), btn=document.createElement('button');
-  el.className='note'; btn.type='button'; btn.className='note-btn'; btn.textContent='📝';
-  const box={doc,key,el,btn,draw,open};
+  const {keyOf,splitTag,joinTag}=NotesCore, key=keyOf(path), id=doc+'#'+key;
+  const el=make('div','note','',{tabIndex:-1}), btn=make('button','note-btn','📝');
+  const box={doc,key,el,btn,draw,open}, editing=()=>!!noteEdit && noteEdit.box===box;
+  const tagSelect=(tag,onPick)=>{
+    const sel=make('select','note-tag','',{title:'分類'}); sel.setAttribute('aria-label','分類');
+    sel.append(new Option('分類なし',''),...Object.entries(NOTE_TAGS).map(([v,t])=>new Option(t,v)));
+    sel.value=tag; sel.addEventListener('change',()=>{ el.dataset.tag=sel.value; onPick(sel.value); });
+    return sel;
+  };
+  function store(text){ notes.setText(doc,path,text); notesSync.schedule(); markNotes(); drawNoteState(); }
+
   function draw(){
-    if(noteEdit && noteEdit.box===box) return;
-    const text=notes.get(doc,path), label=text?'ノートを編集':'ノートを追加';
-    btn.classList.toggle('has',!!text); btn.title=label; btn.setAttribute('aria-label',label);
-    el.hidden=!text; el.replaceChildren();
-    if(!text) return;
-    const view=document.createElement('div'); view.className='note-view'; view.tabIndex=0; view.title='クリックで編集';
-    view.innerHTML=noteMd.parse(text);
+    if(editing()) return;
+    const raw=notes.get(doc,path), {tag,body}=splitTag(raw), label=raw?'ノートを編集':'ノートを追加';
+    btn.classList.toggle('has',!!raw); btn.title=label; btn.setAttribute('aria-label',label);
+    el.hidden=!raw; el.dataset.tag=tag; el.classList.remove('edit'); el.replaceChildren();
+    if(!raw) return;
+    const head=make('div','note-head'), fold=make('button','note-fold'), sum=make('span','note-sum'), view=make('div','note-view','',{tabIndex:0,title:'クリックで編集'});
+    const edit=make('button','','編集'), del=make('button','','削除');
+    const setFold=on=>{ el.classList.toggle('folded',on); fold.textContent=(on?'▸':'▾')+' ノート'; fold.setAttribute('aria-expanded',!on); };
+    sum.textContent=(body.split('\n').find(l=>/[^\s|`:#=*-]/.test(l) && !l.startsWith('```'))||'').replace(/\*\*|==|^[\s#>|-]+/g,'').slice(0,80);
+    setFold(noteFold.all()[id] ?? (body.length>600 || body.split('\n').length>15));
+    const toggle=()=>{ const on=!el.classList.contains('folded'); setFold(on); noteFold.set(id,on); };
+    fold.addEventListener('click',toggle); sum.addEventListener('click',toggle);
+    edit.addEventListener('click',open);
+    del.addEventListener('click',()=>{
+      try{ store(''); }catch(e){ noteToast('この端末に保存できません。'); return; }
+      refreshNotes();
+      noteToast('ノートを削除しました',()=>{ const now=notes.get(doc,path); store(now ? now+'\n\n'+body : raw); refreshNotes(); });
+    });
+    const sel=tagSelect(tag,t=>{ try{ store(joinTag(t,splitTag(notes.get(doc,path)).body)); }catch(e){ noteToast('この端末に保存できません。'); draw(); } });
+    head.append(fold,sum,make('span','note-state'),sel,edit,del);
+    drawNote(view,body);
     view.addEventListener('click',e=>{ if(!e.target.closest('a,.mermaid') && !String(getSelection())) open(); });
     view.addEventListener('keydown',e=>{ if(e.key==='Enter' && e.target===view){ e.preventDefault(); open(); } });
-    el.append(view); drawNoteDiagrams(view);
+    el.append(head,view); drawNoteState();
   }
+
   function open(){
-    if(noteEdit && noteEdit.box===box){ el.querySelector('textarea').focus(); return; }
-    const ta=document.createElement('textarea'), err=document.createElement('p');
-    ta.value=notes.get(doc,path); ta.placeholder='ノート（Markdown 可・自動保存）'; ta.setAttribute('aria-label','ノート');
-    err.className='note-err'; err.hidden=true; err.textContent='この端末に保存できません。内容をコピーして控えてください。';
+    if(editing()){ el.querySelector('textarea').focus(); return; }
+    let {tag,body}=splitTag(notes.get(doc,path)), timer=0;
+    const ta=make('textarea','','',{value:body,placeholder:'ノートを書く（自動保存）。表は Excel などから貼り付けできます'}), view=make('div','note-view note-prev');
+    const err=make('p','note-err','この端末に保存できません。内容をコピーして控えてください。',{hidden:true}), bar=make('div','note-head note-bar');
+    ta.setAttribute('aria-label','ノート'); view.setAttribute('aria-label','プレビュー');
     const fit=()=>{ ta.style.height='auto'; ta.style.height=ta.scrollHeight+2+'px'; };
-    const save=()=>{
-      try{ notes.setText(doc,path,ta.value); err.hidden=true; }catch(e){ err.hidden=false; return false; }
-      notesSync.schedule(); markNotes(); return true;
+    const preview=()=>{ if(!editing()) return; view.hidden=!ta.value.trim(); drawNote(view,ta.value); };
+    const save=()=>{ try{ store(joinTag(tag,ta.value)); err.hidden=true; }catch(e){ err.hidden=false; } return err.hidden; };
+    const insert=(text,from,to)=>{  // execCommand keeps Ctrl+Z working and fires "input"
+      ta.focus(); ta.setSelectionRange(from,to);
+      if(!document.execCommand('insertText',false,text)){ ta.setRangeText(text,from,to,'end'); ta.dispatchEvent(new Event('input')); }
     };
-    ta.addEventListener('input',()=>{ fit(); save(); });
-    ta.addEventListener('keydown',e=>{ if(e.key==='Escape') ta.blur(); });
-    ta.addEventListener('blur',()=>{
-      if(!document.hasFocus() || !noteEdit || noteEdit.box!==box) return;  // only the window lost focus
-      if(!err.hidden && !save()) return;  // keep unsaved text on the screen
-      noteEdit=null; draw(); notesSync.schedule(300);  // merges what was held back while typing
-    });
-    const insertBlock=text=>{  // on its own lines at the cursor; execCommand keeps Ctrl+Z working and fires "input"
-      const before=ta.value.slice(0,ta.selectionStart), after=ta.value.slice(ta.selectionEnd);
-      const pre=!before||before.endsWith('\n\n') ? '' : before.endsWith('\n') ? '\n' : '\n\n', post=after.startsWith('\n') ? '\n' : '\n\n';
-      ta.focus();
-      if(!document.execCommand('insertText',false,pre+text+post)){ ta.setRangeText(pre+text+post,ta.selectionStart,ta.selectionEnd,'end'); fit(); save(); }
+    const insertBlock=text=>{  // on its own lines at the cursor
+      const a=ta.selectionStart, b=ta.selectionEnd, before=ta.value.slice(0,a);
+      const pre=!before||before.endsWith('\n\n') ? '' : before.endsWith('\n') ? '\n' : '\n\n';
+      insert(pre+text+(ta.value.slice(b).startsWith('\n') ? '\n' : '\n\n'),a,b);
     };
+    const wrap=m=>{  // put m around the selection, or take it away
+      const v=ta.value, a=ta.selectionStart, b=ta.selectionEnd, n=m.length;
+      if(b>a && v.slice(a-n,a)===m && v.slice(b,b+n)===m){ insert(v.slice(a,b),a-n,b+n); ta.setSelectionRange(a-n,b-n); return; }
+      insert(m+v.slice(a,b)+m,a,b); ta.setSelectionRange(a+n,b+n);
+    };
+    const list=()=>{
+      const v=ta.value, a=v.lastIndexOf('\n',ta.selectionStart-1)+1, e=v.indexOf('\n',ta.selectionEnd), b=e<0?v.length:e;
+      const lines=v.slice(a,b).split('\n'), on=lines.every(l=>l.startsWith('- ')), t=lines.map(l=>on?l.slice(2):'- '+l).join('\n');
+      if(t) insert(t,a,b); else { ta.setSelectionRange(a,b); document.execCommand('delete'); }
+    };
+    const tool=(text,title,fn)=>{ const b=make('button','',text,{title}); b.setAttribute('aria-label',title); b.addEventListener('click',fn); return b; };
+    bar.addEventListener('mousedown',e=>{ if(e.target.closest('button')) e.preventDefault(); });  // keep the cursor in the text
+    bar.append(tool('B','太字（Ctrl+B）',()=>wrap('**')),tool('ab','マーカー',()=>wrap('==')),tool('リスト','箇条書き',list),
+      ...Object.entries(NOTE_SNIPPETS).map(([n,t])=>tool('＋ '+n,n+'のひな形を挿入',()=>{ ta.selectionStart=ta.selectionEnd; insertBlock(t); })),
+      make('span','note-state'),tagSelect(tag,t=>{ tag=t; save(); }),tool('完了','編集を終える（Esc）',close));
+    bar.children[0].style.fontWeight='700'; bar.children[1].className='hl';
+    ta.addEventListener('input',()=>{ fit(); save(); clearTimeout(timer); timer=setTimeout(preview,200); });
     ta.addEventListener('paste',e=>{
       const d=e.clipboardData, html=d.getData('text/html'), rows=NotesCore.tsvRows(d.getData('text/plain'));
       const text=(html && pastedTables(html)) || (rows && NotesCore.tableText(rows));
       if(text){ e.preventDefault(); insertBlock(text); }  // anything else: normal paste
     });
-    const bar=document.createElement('div'); bar.className='note-bar';
-    bar.addEventListener('mousedown',e=>e.preventDefault());  // keep the cursor in the text
-    Object.entries(NOTE_SNIPPETS).forEach(([name,text])=>{
-      const b=document.createElement('button'); b.type='button'; b.textContent='＋ '+name; b.title=name+'のひな形を挿入';
-      b.addEventListener('click',()=>{ ta.selectionStart=ta.selectionEnd; insertBlock(text); });
-      bar.append(b);
-    });
-    el.hidden=false; el.replaceChildren(bar,ta,err); noteEdit={doc,key,box}; fit(); ta.focus();
+    ta.addEventListener('keydown',e=>{ if((e.ctrlKey||e.metaKey) && !e.altKey && e.key.toLowerCase()==='b'){ e.preventDefault(); wrap('**'); } });
+    const body2=make('div','note-body'); body2.append(ta,view);
+    el.hidden=false; el.classList.add('edit'); el.classList.remove('folded'); el.replaceChildren(bar,body2,err);
+    noteEdit={doc,key,box,save,failed:()=>!err.hidden}; fit(); preview(); drawNoteState(); ta.focus();
   }
-  btn.addEventListener('mousedown',e=>{ if(noteEdit && noteEdit.box===box) e.preventDefault(); });
-  btn.addEventListener('click',()=>{ if(noteEdit && noteEdit.box===box) el.querySelector('textarea').blur(); else open(); });
+  function close(){
+    if(!editing() || (noteEdit.failed() && !noteEdit.save())) return;  // keep unsaved text on the screen
+    noteEdit=null; noteFold.set(id,false); draw(); notesSync.schedule(300);  // merges what was held back while typing
+  }
+  el.addEventListener('focusout',e=>{  // leaving the box ends editing; moving inside it, the zoom viewer or another window does not
+    if(editing() && !el.contains(e.relatedTarget) && !zoom.open && document.hasFocus()) close();
+  });
+  el.addEventListener('keydown',e=>{ if(e.key==='Escape' && editing()){ e.stopPropagation(); close(); btn.focus({preventScroll:true}); } });
+  btn.addEventListener('mousedown',e=>{ if(editing()) e.preventDefault(); });
+  btn.addEventListener('click',()=>{ if(editing()) close(); else open(); });
   noteBoxes.push(box); draw();
   return box;
+}
+let noteToastTimer=0;
+function noteToast(text,undo){
+  document.getElementById('ntoast')?.remove(); clearTimeout(noteToastTimer);
+  const t=make('div','',text,{id:'ntoast'}); t.setAttribute('role','status');
+  if(undo){ const b=make('button','','元に戻す'); b.addEventListener('click',()=>{ t.remove(); undo(); }); t.append(b); }
+  document.body.append(t); noteToastTimer=setTimeout(()=>t.remove(),8000);
+}
+function drawNoteState(){  // small text in every box: is it saved, is it synced
+  const s=notesSync.status.state, text=!notes.getMeta('token') ? '保存済み' : {ok:'同期済み',syncing:'同期中…',error:'保存済み・同期エラー'}[s]||'保存済み・同期待ち';
+  document.querySelectorAll('.note-state').forEach(e=>{ e.textContent = noteEdit && noteEdit.box.el.contains(e) && noteEdit.failed() ? '' : text; });
 }
 
 // Called by show() after the page has been drawn
@@ -1095,17 +1202,22 @@ function drawLostNotes(){
   });
 }
 
-// 📝 marks in the sidebar, the on-page TOC and the global TOC (drawn by CSS on .has-note)
+// Marks in the sidebar, the on-page TOC and the global TOC (drawn by CSS from data-note).
+// A page shows its most urgent category.
 function markNotes(){
-  const any=new Set(), secs=new Set();
-  notes.docs().forEach(doc=>notes.read(doc).filter(n=>n.text).forEach(n=>{
-    any.add(doc); const k=(notePaths.get(doc)||[]).findIndex(q=>NotesCore.keyOf(q)===NotesCore.keyOf(n.path));
-    if(k>=0) secs.add(doc+':'+k);
-  }));
-  document.querySelectorAll('#nav a[data-i], .toc-doc>summary a').forEach(a=>
-    a.classList.toggle('has-note', any.has(decodeURIComponent(a.hash.slice(1)))));
-  document.querySelectorAll('#otl a, .toc-h2 a').forEach(a=>
-    a.classList.toggle('has-note', secs.has(decodeURIComponent(a.hash.slice(1)))));
+  const rank=['done','none','review','important'], pages=new Map(), secs=new Map();
+  notes.docs().forEach(doc=>{
+    const keys=(notePaths.get(doc)||[]).map(NotesCore.keyOf);
+    notes.read(doc).filter(n=>n.text).forEach(n=>{
+      const t=NotesCore.splitTag(n.text).tag||'none', k=keys.indexOf(NotesCore.keyOf(n.path));
+      if(rank.indexOf(t)>rank.indexOf(pages.get(doc))) pages.set(doc,t);
+      if(k>=0) secs.set(doc+':'+k,t);
+    });
+  });
+  const mark=(sel,map)=>document.querySelectorAll(sel).forEach(a=>{
+    const t=map.get(decodeURIComponent(a.hash.slice(1))); if(t) a.dataset.note=t; else delete a.dataset.note;
+  });
+  mark('#nav a[data-i], .toc-doc>summary a',pages); mark('#otl a, .toc-h2 a',secs);
 }
 function refreshNotes(){
   noteBoxes.forEach(b=>b.draw());
@@ -1141,6 +1253,7 @@ function noteStatusText(s){
   return 'エラー：'+noteErrText(s.kind);
 }
 function drawNoteStatus(){
+  drawNoteState();
   const s=notesSync.status;
   nsync.querySelector('.st').textContent=s.state==='error'?'エラー ⚠':noteStatusText({state:s.state});
   nsync.classList.toggle('err',s.state==='error');
@@ -1162,23 +1275,57 @@ window.addEventListener('storage',e=>{
 ````css
 /* ---- Notes ---- */
 .note-btn{margin-left:.4em;padding:2px 6px;border:none;border-radius:6px;background:none;font-size:14px;line-height:1.2;
-  cursor:pointer;opacity:.3;filter:grayscale(1);vertical-align:middle;transition:opacity .15s}
+  cursor:pointer;opacity:.35;filter:grayscale(1);vertical-align:middle;transition:opacity .15s}
+@media (hover:hover){ .note-btn{opacity:0} .note-btn:not(.has){margin-right:-40px} :is(h1,h2,h3):hover>.note-btn{opacity:.6} }  /* touch screens always show it */
 .note-btn.has{opacity:1;filter:none}
-.note-btn:hover,.note-btn:focus-visible{opacity:1;background:var(--accent-soft)}
-.note{margin:8px 0 16px;border-left:3px solid var(--accent);border-radius:0 8px 8px 0;background:var(--accent-soft);font-size:14px}
-.note[hidden]{display:none}
+article .note-btn:hover,.note-btn:focus-visible{opacity:1;background:var(--accent-soft)}
+.note{--tag:var(--accent);margin:8px 0 16px;border:1px solid var(--line);border-left:3px solid var(--tag);border-radius:0 8px 8px 0;
+  background:var(--panel);font-size:14px;outline:none;container-type:inline-size}
+.note[hidden],.note-view[hidden]{display:none}
+.note[data-tag=important]{--tag:#d1242f}
+.note[data-tag=review]{--tag:#b7791f}
+.note[data-tag=done]{--tag:#1a7f4b}
+.note.edit{border-color:var(--tag);box-shadow:0 2px 12px rgba(0,0,0,.08)}
+.note-head{display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px;padding:4px 8px;font-size:12px;border-radius:0 7px 0 0;
+  background:color-mix(in srgb,var(--tag) 9%,var(--panel))}
+.note-head button,.note-tag{min-height:28px;padding:2px 8px;border:1px solid transparent;border-radius:6px;background:none;color:var(--muted);font:inherit;cursor:pointer}
+.note-head button:hover,.note-tag:hover{border-color:var(--line);background:var(--panel);color:var(--ink)}
+.note-head :focus-visible{outline:2px solid var(--accent);outline-offset:-1px}
+.note-tag{color:var(--tag)}
+.note-tag option{background:var(--panel);color:var(--ink)}
+.note-head .note-fold{color:var(--tag);font-weight:600}
+.note-sum{flex:1 1 0;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ink);cursor:pointer}
+.note:not(.folded) .note-sum{visibility:hidden}
+.note-state{color:var(--muted);font-size:11px;white-space:nowrap}
+.note-bar .note-state{margin-left:auto}
+.hl,.note-head button.hl{background:#fde68a;color:#1f2328;border-radius:3px}
 .note-view{padding:8px 14px;cursor:text;overflow-wrap:anywhere}
 .note-view>:first-child{margin-top:0}
 .note-view>:last-child{margin-bottom:0}
-.note textarea{display:block;width:100%;min-height:84px;padding:8px 14px;border:none;border-radius:0 8px 8px 0;resize:none;overflow:hidden;
-  background:var(--panel);color:var(--ink);font:inherit;font-size:16px;line-height:1.6;outline:2px solid var(--accent)}  /* 16px: no zoom on iOS */
-.note-bar{display:flex;gap:6px;padding:6px 14px}
-.note-bar button{padding:3px 10px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--ink);font:inherit;font-size:12px;cursor:pointer}
-.note-bar button:hover{border-color:var(--accent)}
-.note-view table{background:var(--panel)}
+.note-view .mermaid{padding:8px}
+.note textarea{display:block;width:100%;min-height:110px;padding:10px 14px;border:none;resize:none;overflow:hidden;outline:none;
+  background:var(--panel);color:var(--ink);font:inherit;font-size:16px;line-height:1.6}  /* 16px: no zoom on iOS */
+.note-prev{border-top:1px dashed var(--line);background:var(--bg);cursor:default}
+@container (min-width:680px){  /* wide enough: text and preview side by side */
+  .note-body:has(.note-prev:not([hidden])){display:grid;grid-template-columns:1fr 1fr}
+  .note-prev{min-width:0;border-top:none;border-left:1px dashed var(--line)}
+}
+@container (max-width:479px){ .note-head{gap:2px;padding:4px} .note-head button,.note-tag{min-height:36px;padding:2px 7px} .note-tag{max-width:92px} }
 .note-err{margin:6px 14px;color:var(--strong);font-size:13px}
-nav a.has-note::after,.toc-doc a.has-note::after{content:"📝";flex:none;margin-left:auto;font-size:11px}
-.toc-doc a.has-note::after{margin-left:.4em}
+a[data-note]::after{content:"📝";flex:none;margin-left:auto;font-size:11px;font-weight:700}
+a[data-note=important]::after{content:"★";color:var(--strong)}
+a[data-note=review]::after{content:"↻";color:#b7791f}
+a[data-note=done]::after{content:"✓";color:#1a7f4b}
+.toc-doc a[data-note]::after{margin-left:.4em}
+#ntoast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));z-index:60;transform:translateX(-50%);display:flex;align-items:center;gap:12px;
+  padding:10px 16px;border-radius:10px;background:#1f2328;color:#fff;font-size:14px;white-space:nowrap;box-shadow:0 6px 20px rgba(0,0,0,.3)}
+#ntoast button{border:none;background:none;color:#ffb077;font:inherit;font-weight:600;cursor:pointer}
+@media (prefers-color-scheme: dark){
+  .note[data-tag=important]{--tag:#ff7b72} .note[data-tag=review],a[data-note=review]::after{--tag:#e3b341;color:#e3b341}
+  .note[data-tag=done],a[data-note=done]::after{--tag:#56d38a;color:#56d38a}
+  .note[data-tag=review],.note[data-tag=done]{color:var(--ink)}
+}
+@media screen{ .note.folded .note-view{display:none} }
 #nsync{display:block;width:100%;margin-bottom:10px;padding:6px 10px;border:1px solid var(--line);border-radius:6px;background:none;
   color:var(--muted);font:inherit;font-size:12px;text-align:left;cursor:pointer}
 #nsync:hover{border-color:var(--accent);color:var(--ink)}
@@ -1196,15 +1343,15 @@ nav a.has-note::after,.toc-doc a.has-note::after{content:"📝";flex:none;margin
 #nlost:empty{display:none}
 .note-lost{color:var(--muted);font-size:13px}
 .note-src{margin:10px 0 0;font-size:14px;font-weight:600}
-@media print{ .note-btn,.note:has(textarea),#nsdlg{display:none!important} }
+@media print{ .note-btn,.note-head,.note:has(textarea),#nsdlg,#nsync,#ntoast{display:none!important} }
 ````
 
 - [ ] **Step 6: Run both checks**
 
 Run: `python scripts/build_index.py`, the `e2e.js` command from Step 2, and `node --test tests/notes.test.js`.
-Expected: `18 chapters, 123 pages`; `ALL OK`; `pass 26`, `fail 0`.
+Expected: `18 chapters, 123 pages`; `ALL OK`; `pass 27`, `fail 0`.
 
-- [ ] **Step 7: Look at the screenshots** `pc.png`, `dialog.png`, `table_diagram.png`, `paste.png`, `phone.png`, `phone_dialog.png` (light mode) and `dark.png`.
+- [ ] **Step 7: Look at the screenshots** `pc.png`, `dialog.png`, `table_diagram.png`, `paste.png`, `edit.png`, `folded.png`, `toast.png`, `phone_view.png`, `phone_edit.png`, `phone.png`, `phone_dialog.png` (light mode) and `dark.png`.
 
 - [ ] **Step 8: Commit**
 
@@ -1223,7 +1370,8 @@ git commit -m "Add notes on pages and sections with gist sync" -m "Co-Authored-B
 ````markdown
 ## Notes
 
-Click 📝 next to a page title or heading to write a note (Markdown, saved as you type).
+Point at a page title or heading and click 📝 to write a note (Markdown with live preview, saved as you type).
+A note can be folded, deleted with undo, and marked 重要 / 要復習 / 理解済み; the mark also shows in the tables of contents.
 The **＋ 表** and **＋ 図** buttons insert a table or a Mermaid diagram to edit, and
 tables pasted from Excel, Word, Google Sheets or a web page are converted automatically. Notes are stored in the browser and are not part of this repository.
 

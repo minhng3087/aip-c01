@@ -14,11 +14,16 @@ Nhãn giao diện viết bằng tiếng Nhật.
 
 | Thành phần | Hành vi |
 |---|---|
-| Nút 📝 | Có ở `h1`, `h2`, `h3` của trang tài liệu. Mờ khi chưa có ghi chú, đậm khi đã có |
+| Nút 📝 | Có ở `h1`, `h2`, `h3` của trang tài liệu. Chưa có ghi chú: chỉ hiện khi rê chuột vào tiêu đề, còn màn hình cảm ứng thì luôn hiện mờ. Đã có ghi chú: luôn hiện đậm |
 | Ô ghi chú | Nằm ngay dưới tiêu đề. Có ghi chú thì hiện sẵn dạng Markdown đã định dạng; bấm vào (trừ link) để sửa. Lưu trên máy khi gõ. Xóa hết chữ là xóa ghi chú |
+| Thu gọn | Mỗi ghi chú có nút thu gọn; khi gọn hiện dòng đầu tiên. Ghi chú dài hơn 600 ký tự hoặc 15 dòng mặc định thu gọn. Trạng thái được nhớ trên từng máy, không đồng bộ. Khi in luôn hiện đủ |
+| Soạn thảo | Thanh công cụ: in đậm (Ctrl+B), tô sáng (`==chữ==`), danh sách, bảng, sơ đồ. Bản xem trước cập nhật khi gõ, nằm bên dưới hoặc bên cạnh nếu ô rộng từ 680px. Kết thúc bằng 完了, Esc hoặc bấm ra ngoài |
+| Trạng thái lưu | Hiện trong ô: 保存済み khi chưa kết nối Gist; 同期中…, 同期済み, 保存済み・同期待ち hoặc 保存済み・同期エラー khi đã kết nối |
+| Xóa | Nút 削除 xóa ngay và hiện 元に戻す trong 8 giây |
+| Phân loại | 分類なし, 重要, 要復習, 理解済み; đổi màu khung ghi chú |
 | Bảng và sơ đồ | Bảng Markdown và khối `mermaid` được hiển thị; bấm vào sơ đồ để phóng to. Khi sửa có nút "＋ 表" và "＋ 図" chèn mẫu tại con trỏ. Sơ đồ sai cú pháp thì hiện code kèm báo lỗi |
 | Dán bảng | Dán nội dung có bảng (Excel, Word, Google Sheets, trang web) hoặc chữ phân cách bằng tab thì tự đổi thành bảng Markdown. Ô gộp: chữ nằm ở ô đầu, các ô còn lại trống. Giữ xuống dòng và in đậm trong ô; bỏ màu, công thức và ảnh. Một ô đơn hoặc nội dung không có bảng thì dán như thường. Ctrl+Z hoàn tác được |
-| Đánh dấu mục lục | 📝 ở cột trái (cấp trang), cột phải (cấp mục) và 全体目次 (cả hai). Trang được đánh dấu khi chính nó hoặc bất kỳ mục nào bên trong có ghi chú |
+| Đánh dấu mục lục | 📝 ở cột trái (cấp trang), cột phải (cấp mục) và 全体目次 (cả hai). Trang được đánh dấu khi chính nó hoặc bất kỳ mục nào bên trong có ghi chú. Có phân loại thì thay 📝 bằng ★ (重要), ↻ (要復習), ✓ (理解済み); trang lấy loại cần chú ý nhất theo thứ tự 重要, 要復習, không phân loại, 理解済み |
 | Ghi chú mất mục gốc | Tiêu đề bị đổi tên hoặc xóa: hiện ở cuối trang đó kèm tiêu đề cũ; đọc, sửa và xóa được. File bị đổi tên: ghi chú vẫn được lưu và đồng bộ nhưng không hiện trên web |
 | Đồng bộ | Nút "ノート同期" ở cột trái hiện trạng thái; bấm vào mở hộp thoại có ô nhập token, nút kết nối, nút ngắt kết nối và lỗi gần nhất |
 
@@ -43,6 +48,8 @@ Tiêu đề lấy từ dữ liệu mục lục mà `build_index.py` đã sinh (`
 Mọi khóa có tiền tố `aipc01.notes.`:
 
 - `doc.<doc>`: danh sách `{path, text, base, updatedAt}`. `base` là nội dung trên gist mà máy này đã gộp hoặc gửi thành công gần nhất, rỗng nếu chưa có.
+- Phân loại nằm trong dòng đầu của `text`, dạng `<!--tag:review-->`, nên được lưu và đồng bộ cùng ghi chú.
+- `fold`: trạng thái thu gọn, chỉ trên máy.
 - `token`, `gistId`, `lastSync`, `remoteAt` (thời điểm cập nhật của bản gist mới nhất đã thấy).
 
 Ghi chú đã xóa được giữ với `text` rỗng cho đến khi việc xóa đồng bộ xong. Khi ghi, đọc lại khóa của trang rồi chỉ thay đúng ghi chú đó, để hai tab không đè nhau; tab khác cập nhật qua sự kiện `storage`. Nếu trình duyệt từ chối lưu (đầy hoặc bị chặn), phải báo lỗi và giữ chữ trong ô.
@@ -71,6 +78,8 @@ Ghi chú đã xóa được giữ với `text` rỗng cho đến khi việc xóa
 | R = B | Lấy L |
 | L rỗng hoặc R rỗng | Lấy bản không rỗng: nội dung vừa sửa thắng thao tác xóa |
 | Còn lại | Giữ cả hai: R, vạch ngăn `--- 競合：この端末の内容 ---`, rồi L |
+
+Phân loại được tách ra gộp riêng: máy nào đổi thì lấy bản đó, cả hai cùng đổi thì lấy bản trên máy đang gộp. Nhờ vậy chỉ đổi phân loại không gây xung đột nội dung.
 
 Web không bao giờ xóa file trên gist, nên file của một trang bị thiếu được coi là mất ngoài ý muốn (B = rỗng) và được gửi lại, không phải là xóa ghi chú.
 

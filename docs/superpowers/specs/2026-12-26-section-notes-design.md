@@ -17,6 +17,7 @@ Nhãn giao diện viết bằng tiếng Nhật.
 | Nút 📝 | Có ở `h1`, `h2`, `h3` của trang tài liệu. Mờ khi chưa có ghi chú, đậm khi đã có |
 | Ô ghi chú | Nằm ngay dưới tiêu đề. Có ghi chú thì hiện sẵn dạng Markdown đã định dạng; bấm vào (trừ link) để sửa. Lưu trên máy khi gõ. Xóa hết chữ là xóa ghi chú |
 | Bảng và sơ đồ | Bảng Markdown và khối `mermaid` được hiển thị; bấm vào sơ đồ để phóng to. Khi sửa có nút "＋ 表" và "＋ 図" chèn mẫu tại con trỏ. Sơ đồ sai cú pháp thì hiện code kèm báo lỗi |
+| Dán bảng | Dán nội dung có bảng (Excel, Word, Google Sheets, trang web) hoặc chữ phân cách bằng tab thì tự đổi thành bảng Markdown. Ô gộp: chữ nằm ở ô đầu, các ô còn lại trống. Giữ xuống dòng và in đậm trong ô; bỏ màu, công thức và ảnh. Một ô đơn hoặc nội dung không có bảng thì dán như thường. Ctrl+Z hoàn tác được |
 | Đánh dấu mục lục | 📝 ở cột trái (cấp trang), cột phải (cấp mục) và 全体目次 (cả hai). Trang được đánh dấu khi chính nó hoặc bất kỳ mục nào bên trong có ghi chú |
 | Ghi chú mất mục gốc | Tiêu đề bị đổi tên hoặc xóa: hiện ở cuối trang đó kèm tiêu đề cũ; đọc, sửa và xóa được. File bị đổi tên: ghi chú vẫn được lưu và đồng bộ nhưng không hiện trên web |
 | Đồng bộ | Nút "ノート同期" ở cột trái hiện trạng thái; bấm vào mở hộp thoại có ô nhập token, nút kết nối, nút ngắt kết nối và lỗi gần nhất |
@@ -95,7 +96,7 @@ Trong mọi trường hợp, ghi chú trên máy được giữ và vẫn sửa 
 
 - Token chỉ cần quyền `gist`; hướng dẫn trong giao diện nói rõ không cấp quyền khác và không nhập trên máy dùng chung.
 - Token chỉ gửi trong header tới `https://api.github.com`; không đưa vào URL, log hay thông báo lỗi.
-- Khi hiển thị ghi chú: HTML thô được escape, link chỉ nhận `http`, `https`, `mailto` và `#`, ảnh Markdown không được tải. Khối `mermaid` vẽ ở mức `strict` (sơ đồ của trang giữ mức `loose` như cũ), thẻ HTML trong nhãn được escape trừ `<br>`.
+- Khi hiển thị ghi chú: HTML thô được escape (trừ `<br>`), link chỉ nhận `http`, `https`, `mailto` và `#`, ảnh Markdown không được tải. Khối `mermaid` vẽ ở mức `strict` (sơ đồ của trang giữ mức `loose` như cũ), thẻ HTML trong nhãn được escape trừ `<br>`.
 - `marked` và `mermaid` cố định phiên bản đầy đủ, kèm `integrity` và `crossorigin`.
 - Rủi ro chấp nhận: các trang khác dưới `minhng3087.github.io` cùng origin nên đọc được token. Gist secret vẫn xem được nếu ai đó có link.
 

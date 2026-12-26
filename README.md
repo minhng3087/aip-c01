@@ -14,6 +14,19 @@ organized by topic, with Mermaid diagrams, tables and slide images.
 | 3 | Agentic AI | [03_agentic_ai](03_agentic_ai/) |
 | 4 | Operational Efficiency and Optimization | [04_operational_efficiency_and_optimization](04_operational_efficiency_and_optimization/) |
 | 5 | Managing Models with SageMaker AI | [05_managing_models_with_sagemaker_ai](05_managing_models_with_sagemaker_ai/) |
+| 6 | More Tools for Building AI Applications | [06_more_tools_for_building_ai_applications](06_more_tools_for_building_ai_applications/) |
+| 7 | Governance and QA | [07_governance_and_qa](07_governance_and_qa/) |
+| 8 | Security, Identity, and Compliance | [08_security_identity_and_compliance](08_security_identity_and_compliance/) |
+| 9 | Analytics Services You Should Know | [09_analytics_services_you_should_know](09_analytics_services_you_should_know/) |
+| 10 | Compute, Container, and Customer Engagement Services You Should Know | [10_compute_container_and_customer_engagement_services_you_should_know](10_compute_container_and_customer_engagement_services_you_should_know/) |
+| 11 | Database Services You Should Know | [11_database_services_you_should_know](11_database_services_you_should_know/) |
+| 12 | Developer Tools Services You Should Know | [12_developer_tools_services_you_should_know](12_developer_tools_services_you_should_know/) |
+| 13 | Machine Learning Services You Should Know | [13_machine_learning_services_you_should_know](13_machine_learning_services_you_should_know/) |
+| 14 | Management and Governance Services You Should Know | [14_management_and_governance_services_you_should_know](14_management_and_governance_services_you_should_know/) |
+| 15 | Migration and Transfer Services You Should Know | [15_migration_and_transfer_services_you_should_know](15_migration_and_transfer_services_you_should_know/) |
+| 16 | Networking and Content Delivery Services You Should Know | [16_networking_and_content_delivery_services_you_should_know](16_networking_and_content_delivery_services_you_should_know/) |
+| 17 | Storage Services You Should Know | [17_storage_services_you_should_know](17_storage_services_you_should_know/) |
+| 18 | Notes on GenAI Architectural Tradeoffs | [18_notes_on_genai_architectural_tradeoffs](18_notes_on_genai_architectural_tradeoffs/) |
 
 ## Repository layout
 

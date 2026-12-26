@@ -98,3 +98,53 @@ test('store: two tabs on one storage keep each other\'s notes; a full storage th
   st.setItem=()=>{ throw new Error('quota'); };
   assert.throws(()=>a.setText(D,['A'],'a3'));
 });
+
+// ---- gist client and sync against a fake GitHub ----
+function github(){
+  const g={gists:[],log:[],before:null,fail:null,clock:0,
+    stamp:()=>new Date(Date.UTC(2026,0,1)+1000*g.clock++).toISOString(),
+    add(files,extra={}){ const x={id:'g'+(g.gists.length+1),created_at:g.stamp(),updated_at:g.stamp(),files:{},...extra}; put(x,files); g.gists.push(x); return x; },
+    async fetch(url,o){
+      g.log.push({url,...o}); if(g.before) await g.before(o.method,url);
+      if(g.fail==='offline') throw new TypeError('Failed to fetch');
+      if(g.fail) return reply(g.fail.status,{message:g.fail.message||''},g.fail.headers);
+      const u=new URL(url), id=u.pathname.split('/')[2], body=o.body&&JSON.parse(o.body);
+      if(o.method==='GET' && !id){ const p=+u.searchParams.get('page'); return reply(200,g.gists.slice((p-1)*100,p*100)); }
+      if(o.method==='POST') return reply(201,g.add(body.files));
+      const x=g.gists.find(x=>x.id===id); if(!x) return reply(404,{});
+      if(o.method==='PATCH'){ put(x,body.files); x.updated_at=g.stamp(); }
+      return reply(200,x);
+    }};
+  const put=(x,files)=>Object.entries(files).forEach(([n,f])=>{ x.files[n]={content:f.content,truncated:false}; });
+  const reply=(status,data,headers={})=>new Response(JSON.stringify(data),{status,headers});
+  return g;
+}
+const META={[C.META_FILE]:{content:'{}'}};
+const kind=k=>e=>e instanceof GistError && e.kind===k;
+
+test('client: finds the oldest marked gist across pages, never puts the token in the URL',async()=>{
+  const g=github(); for(let i=0;i<130;i++) g.add({'x.txt':{content:''}});
+  g.add(META,{created_at:'2026-05-01T00:00:00Z'}); const old=g.add(META,{created_at:'2025-05-01T00:00:00Z'});
+  assert.equal(await createGistClient('SECRET',g.fetch).find(),old.id);
+  assert.equal(g.log.length,2);
+  g.log.forEach(r=>{ assert.ok(!r.url.includes('SECRET')); assert.ok(r.url.startsWith('https://api.github.com/')); assert.equal(r.headers.Authorization,'Bearer SECRET'); });
+});
+test('client: creates a secret gist',async()=>{
+  const g=github(); await createGistClient('t',g.fetch).create();
+  assert.equal(JSON.parse(g.log[0].body).public,false);
+});
+test('client: error kinds',async()=>{
+  const g=github(), c=createGistClient('SECRET',g.fetch,()=>1000);
+  const get=async f=>{ g.fail=f; try{ await c.get('g1'); }catch(e){ assert.ok(!e.message.includes('SECRET')); return e; } };
+  assert.equal((await get('offline')).kind,'network');
+  assert.equal((await get({status:502})).kind,'network');
+  assert.equal((await get({status:401})).kind,'auth');
+  assert.equal((await get({status:403})).kind,'scope');
+  assert.equal((await get({status:404})).kind,'missing');
+  assert.equal((await get({status:422})).kind,'other');
+  const r=await get({status:403,headers:{'x-ratelimit-remaining':'0','x-ratelimit-reset':'99'}});
+  assert.equal(r.kind,'rate'); assert.equal(r.retryAt,99000);
+  assert.equal((await get({status:429,headers:{'retry-after':'7'}})).retryAt,8000);
+  assert.equal((await get({status:403,message:'secondary rate limit'})).retryAt,61000);
+  g.fail={status:404}; await assert.rejects(c.create(),kind('scope'));
+});

@@ -1,0 +1,73 @@
+// Run: node --test tests/notes.test.js
+const test=require('node:test'), assert=require('node:assert/strict'), fs=require('node:fs'), path=require('node:path');
+const JS=path.join(__dirname,'..','scripts','template','js');
+// The site files share one <script> scope, so load them the same way
+const src=['10_notes_core.js','11_notes_store.js','12_notes_gist.js','13_notes_sync.js'].filter(f=>fs.existsSync(path.join(JS,f)))
+  .map(f=>fs.readFileSync(path.join(JS,f),'utf8')).join('\n');
+const pick=n=>`${n}:typeof ${n}==='undefined'?undefined:${n}`;
+const {NotesCore:C,createNotesStore,GistError,createGistClient,createNotesSync}=
+  new Function(src+`;return {${['NotesCore','createNotesStore','GistError','createGistClient','createNotesSync'].map(pick)}}`)();
+
+// ---- core ----
+test('headingPaths: h2, h3, duplicates, h3 before the first h2',()=>{
+  assert.deepEqual(C.headingPaths([[3,'x'],[2,'A'],[3,'x'],[3,'x'],[2,'A'],[3,'x']]),
+    [['','x'],['A'],['A','x'],['A','x ~2'],['A ~2'],['A ~2','x']]);
+});
+test('headingPaths: inserting a section keeps the other paths',()=>{
+  const before=C.headingPaths([[2,'A'],[3,'x'],[2,'B']]), after=C.headingPaths([[2,'New'],[2,'A'],[3,'n'],[3,'x'],[2,'B']]);
+  before.forEach(p=>assert.ok(after.some(q=>C.keyOf(q)===C.keyOf(p))));
+});
+test('headingPaths: a renamed heading no longer matches',()=>{
+  assert.notDeepEqual(C.headingPaths([[2,'A']]),C.headingPaths([[2,'A2']]));
+});
+test('merge: every row of the table',()=>{
+  assert.equal(C.merge('b','x','x'),'x');
+  assert.equal(C.merge('b','b','r'),'r');
+  assert.equal(C.merge('b','l','b'),'l');
+  assert.equal(C.merge('b','','b'),'');
+  assert.equal(C.merge('b','b',''),'');
+  assert.equal(C.merge('b','','r'),'r');
+  assert.equal(C.merge('b','l',''),'l');
+  assert.equal(C.merge('b','l','r'),'r\n\n'+C.SEP+'\n\nl');
+});
+test('tags: split, join, and merge apart from the text',()=>{
+  const t=(tag,b)=>C.joinTag(tag,b);
+  assert.deepEqual(C.splitTag(t('review','x\ny')),{tag:'review',body:'x\ny'}); assert.deepEqual(C.splitTag('<!--tag:evil-->x'),{tag:'',body:'<!--tag:evil-->x'});
+  assert.equal(t('done','  '),''); assert.equal(t('','x'),'x');
+  assert.equal(C.merge('x',t('done','x'),'y'),t('done','y'));           // tag here, text there
+  assert.equal(C.merge(t('done','x'),t('done','y'),'x'),'y');           // tag removed there
+  assert.equal(C.merge('x',t('done','x'),t('review','x')),t('done','x'));  // both changed: this device
+  assert.equal(C.merge('x','',t('done','x')),'');                       // only the tag changed: the deletion stays
+});
+test('file format: round trip, empty notes dropped, foreign files rejected',()=>{
+  const doc='03_a/05_b.md', name=C.fileName(doc);
+  assert.equal(name,'03_a__05_b.json');
+  const s=C.encodeFile(doc,[{path:['A'],text:'t',base:'z',updatedAt:'1'},{path:[],text:'',updatedAt:'1'}]);
+  assert.deepEqual(C.decodeFile(name,s),{v:1,doc,notes:[{path:['A'],text:'t',updatedAt:'1'}]});
+  for(const bad of ['{','null','{"v":2,"doc":"03_a/05_b.md","notes":[]}','{"v":1,"doc":"other.md","notes":[]}','{"v":1,"doc":"03_a/05_b.md","notes":[{"path":"A","text":"t"}]}'])
+    assert.throws(()=>C.decodeFile(name,bad));
+});
+test('noteRenderer: raw HTML, unsafe links and images are neutralised',()=>{
+  const r=C.noteRenderer;
+  assert.equal(r.html('<img src=x onerror=alert(1)>'),'&lt;img src=x onerror=alert(1)&gt;');
+  for(const u of ['javascript:alert(1)',' javascript:alert(1)','data:text/html,x','//evil.example',null]) assert.equal(r.link(u,null,'t'),'t');
+  assert.match(r.link('https://a.example/"x',null,'t'),/^<a href="https:\/\/a\.example\/&quot;x" target="_blank" rel="noopener noreferrer">t<\/a>$/);
+  assert.equal(r.link('#a:1',null,'t'),'<a href="#a:1">t</a>');
+  assert.equal(r.image('https://a.example/x.png',null,'<b>'),'&lt;b&gt;');
+  assert.doesNotMatch(r.heading('t'),/<h\d/);
+  assert.equal(r.code('A-->B<b>','mermaid'),'<div class="mermaid">A--&gt;B&lt;b&gt;</div>');
+  assert.equal(r.code('x','js'),false);
+});
+
+test('tableText and tsvRows: pasted cells become a Markdown table',()=>{
+  assert.equal(C.tableText([['A','B',''],['x|y','1\n2',''],['','','']]),'| A | B |\n| --- | --- |\n| x\\|y | 1<br>2 |');
+  assert.equal(C.tableText([['','']]),'');
+  assert.deepEqual(C.tsvRows('A\tB\r\n1\t2\r\n'),[['A','B'],['1','2']]);
+  for(const t of ['one\ttwo','a\nb','a\tb\nc','\tx\n\ty']) assert.equal(C.tsvRows(t),null);
+  assert.equal(C.noteRenderer.html('<br>'),'<br>'); assert.equal(C.noteRenderer.html('<br onclick=x>'),'&lt;br onclick=x&gt;');
+});
+test('safeDiagram: tags become text, diagram syntax stays',()=>{
+  assert.equal(C.safeDiagram('A["<img src=x>a<br/>b</b>"]'),'A["#lt;img src=x>a<br/>b#lt;/b>"]');
+  assert.equal(C.safeDiagram('<<<img src=x>'),'<<#lt;img src=x>');
+  for(const s of ['A <--> B','Animal <|-- Duck','class A{\n <<interface>>\n}']) assert.equal(C.safeDiagram(s),s);
+});

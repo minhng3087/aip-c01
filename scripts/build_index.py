@@ -121,6 +121,14 @@ nav a:hover{background:var(--accent-soft)}
 nav a.active{background:var(--accent-soft);color:var(--accent);font-weight:600}
 nav .num{flex:none;width:30px;color:var(--muted);font-variant-numeric:tabular-nums}
 nav a.active .num{color:var(--accent)}
+/* ---- Search results in the sidebar ---- */
+.sr-info{margin:4px 8px 8px;font-size:12px;color:var(--muted)}
+.sr{padding:6px 0;border-top:1px solid var(--line)}
+.sr>a{padding-left:8px;font-weight:600}
+.sr a.sec{display:block;padding:4px 8px 4px 20px;font-size:12.5px}
+.sr a.sec .num{margin-right:.5em}
+.sr a.sec small{display:block;color:var(--muted);font-size:12px;line-height:1.5;overflow-wrap:anywhere}
+.sr summary{padding:3px 8px 3px 20px;font-size:12px;font-weight:400;color:var(--muted)}
 main{flex:1;min-width:0;padding:40px 48px 80px}
 .crumb{max-width:880px;margin:0 auto 10px;font-size:12px;color:var(--muted)}
 .crumb a{color:var(--muted)}
@@ -333,21 +341,176 @@ marked.use({renderer:{code(token){
 }}});
 const nav = document.getElementById('nav');
 let cur = 0;
-function buildNav(filter){
-  const f=(filter||'').trim().toLowerCase();
+// ---- Search: shared by the sidebar box (title + body) and the filter on the global TOC ----
+// Words treated as the same term. The notes often use only one of the spellings.
+const SYN=[['ガードレール','guardrail'],['ファインチューニング','fine-tuning'],['エンベディング','埋め込み','embedding'],
+  ['ナレッジベース','knowledge base'],['ベクターストア','ベクトルストア','vector store'],['ベクター','ベクトル','vector'],
+  ['リランカー','リランク','re-rank','rerank'],['ハルシネーション','幻覚','hallucination'],['レイテンシ','latency'],
+  ['チャンキング','チャンク','chunking','chunk'],['エージェント','agent'],['プロンプト','prompt'],['トークン','token'],
+  ['オーケストレーション','orchestration'],['検索拡張生成','rag'],['ベッドロック','bedrock'],['セージメーカー','sagemaker'],['ラムダ','lambda']];
+// Fold width, case and hiragana/katakana. Keeps a map from folded positions back to the original text.
+function fold(text){
+  const m=[]; let n='', at=0;
+  for(const c of text.match(/[\uFF66-\uFF9D][\uFF9E\uFF9F]?|[\s\S]/gu)||[]){
+    const x=(c<'\x80' ? c : c.normalize('NFKC')).toLowerCase().replace(/[\u3041-\u3096]/g,h=>String.fromCharCode(h.charCodeAt(0)+0x60));
+    for(let j=0;j<x.length;j++) m.push(at);
+    n+=x; at+=c.length;
+  }
+  m.push(at);
+  return {text,n,m};
+}
+// A query is a list of terms (all required); a term is a list of accepted spellings
+function parseQuery(q){
+  return [...new Set(fold(q).n.split(/\s+/).filter(Boolean))].map(t=>{
+    const latin=/^[\x00-\x7f]/.test(t), base=latin ? t.replace(/s$/,'') : t;
+    const same=SYN.filter(g=>g.some(w=>w===base || (!latin && t.length>=3 && w.startsWith(t))));
+    return [...new Set([t,...same.flat()])];
+  });
+}
+// Latin words match only from the start of a word, so "RAG" does not hit "storage" (but does hit "GraphRAG")
+function wordStart(N,i){
+  if(!i || !/[a-z0-9]/.test(N.n[i-1])) return true;
+  const o=N.text, a=N.m[i];
+  return /[A-Z]/.test(o[a]) && (/[a-z0-9]/.test(o[a-1]) || /[a-z]/.test(o[a+1]||''));
+}
+function findTerm(N,term,max=Infinity){
+  const out=[];
+  for(const w of term) for(let i=N.n.indexOf(w); i>=0 && out.length<max; i=N.n.indexOf(w,i+w.length))
+    if(!/[a-z0-9]/.test(w[0]) || wordStart(N,i)) out.push([N.m[i],N.m[i+w.length-1]+1]);
+  return out;
+}
+const has=(N,term)=>findTerm(N,term,1).length>0;
+function ranges(N,terms){  // merged, sorted
+  const r=terms.flatMap(t=>findTerm(N,t)).sort((a,b)=>a[0]-b[0]), out=[];
+  r.forEach(([a,b])=>{ const l=out[out.length-1]; if(l && a<=l[1]) l[1]=Math.max(l[1],b); else out.push([a,b]); });
+  return out;
+}
+function markedText(N,terms,from=0,to=N.text.length){  // fragment of N.text[from,to) with the hits marked
+  const f=document.createDocumentFragment(); let at=from;
+  ranges(N,terms).forEach(([a,b])=>{
+    if(a<at || b>to) return;
+    const m=document.createElement('mark'); m.textContent=N.text.slice(a,b);
+    f.append(N.text.slice(at,a),m); at=b;
+  });
+  f.append(N.text.slice(at,to));
+  return f;
+}
+function unmark(root){ root.querySelectorAll('mark').forEach(m=>{ const p=m.parentNode; m.replaceWith(...m.childNodes); p.normalize(); }); }
+function markIn(root,terms){
+  const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT), ns=[];
+  while(w.nextNode()) if(!w.currentNode.parentElement.closest('.mermaid,.hn')) ns.push(w.currentNode);
+  ns.forEach(n=>{ const N=fold(n.data); if(terms.some(t=>has(N,t))) n.replaceWith(markedText(N,terms)); });
+}
+// Visible text of marked tokens; for Mermaid only the labels, not the diagram code
+function plain(t){
+  if(!t) return '';
+  if(Array.isArray(t)) return t.map(plain).join('');
+  const unesc=x=>x.replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&#39;/g,"'").replace(/&amp;/g,'&');
+  switch(t.type){
+    case 'code': return (t.lang==='mermaid' ? [...t.text.matchAll(/"([^"]*)"|\|([^|"]+)\|/g)].map(m=>(m[1]||m[2]||'').replace(/<[^>]*>/g,' ')).join(' ') : t.text)+' ';
+    case 'table': return [t.header,...t.rows].map(r=>r.map(c=>plain(c.tokens)).join('｜')).join(' ')+' ';
+    case 'list': return t.items.map(i=>plain(i.tokens)+' ').join('');
+    case 'image': return t.text+' ';
+    case 'html': return t.text.replace(/<[^>]*>/g,' ');
+    case 'space': case 'br': case 'hr': return ' ';
+  }
+  const x=t.tokens ? plain(t.tokens) : unesc(t.text||'');
+  return ['paragraph','heading','blockquote'].includes(t.type) ? x+' ' : x;
+}
+let INDEX=null;
+function getIndex(){  // built on first use: one entry per h2/h3 section; k is the heading index used in links
+  return INDEX ||= PAGES.map((p,i)=>{
+    if(p.ch<0) return null;
+    const secs=[{k:null,no:'',head:'',up:'',body:''}]; let k=0,h2=0,h3=0,up='';
+    marked.lexer(p.md).forEach(t=>{
+      if(t.type==='heading' && t.depth===1) return;
+      if(t.type==='heading' && t.depth<=3){
+        const head=plain(t).trim();
+        if(t.depth===2){ h2++; h3=0; up=''; } else h3++;
+        secs.push({k:k++,no:p.no+'.'+h2+(h3?'.'+h3:''),head,up,body:''});
+        if(t.depth===2) up=head;
+      } else secs[secs.length-1].body+=plain(t);
+    });
+    secs.forEach(s=>{ s.head=fold(s.head); s.up=fold(s.up); s.body=fold(s.body.replace(/\s+/g,' ').trim()); });
+    return {i,p,title:fold(p.title),secs};
+  }).filter(Boolean);
+}
+function search(terms){
+  const res=[];
+  getIndex().forEach(d=>{
+    const inTitle=terms.map(t=>has(d.title,t)), seen=[...inTitle];
+    let secs=[];
+    d.secs.forEach(s=>{
+      let score=0, own=0, all=true;
+      terms.forEach((t,j)=>{
+        const h=has(s.head,t), b=findTerm(s.body,t,5).length;
+        if(h||b){ own++; seen[j]=true; score+=(h?8:0)+b; }
+        else if(!inTitle[j] && !has(s.up,t)) all=false;
+      });
+      if(own) secs.push({s,score,all});
+    });
+    if(!seen.every(Boolean)) return;
+    if(secs.some(x=>x.all)) secs=secs.filter(x=>x.all);  // else the terms are spread over several sections
+    secs.sort((a,b)=>b.score-a.score);
+    const score=inTitle.filter(Boolean).length*30+(secs.length?secs[0].score:0)+Math.min(secs.length,10);
+    res.push({d,secs,score});
+  });
+  return res.sort((a,b)=>b.score-a.score);
+}
+let terms=[];  // current sidebar query
+function buildResults(raw){
+  const res=search(terms), info=document.createElement('p');
+  info.className='sr-info';
+  info.textContent = res.length ? res.length+' ファイル・'+res.reduce((n,r)=>n+r.secs.length,0)+' 項目' : '「'+raw.trim()+'」に一致する項目はありません';
+  const row=(d,{s})=>{
+    const a=document.createElement('a'); a.className='sec'; a.href='#'+d.p.id+(s.k!=null?':'+s.k:'');
+    if(s.no){ const n=document.createElement('span'); n.className='num'; n.textContent=s.no; a.append(n); }
+    a.append(markedText(s.head,terms));
+    const r=ranges(s.body,terms)[0];
+    if(r){
+      const from=Math.max(0,r[0]-24), to=Math.min(s.body.text.length,r[1]+60), sm=document.createElement('small');
+      sm.append(from?'…':'',markedText(s.body,terms,from,to),to<s.body.text.length?'…':''); a.append(sm);
+    }
+    return a;
+  };
+  nav.replaceChildren(info,...res.map(({d,secs})=>{
+    const box=document.createElement('div'); box.className='sr';
+    const a=document.createElement('a'); a.href='#'+d.p.id; a.dataset.i=d.i;
+    const n=document.createElement('span'), t=document.createElement('span');
+    n.className='num'; n.textContent=d.p.no; t.append(markedText(d.title,terms)); a.append(n,t);
+    box.append(a,...secs.slice(0,3).map(x=>row(d,x)));
+    if(secs.length>3){
+      const more=document.createElement('details'), sum=document.createElement('summary');
+      sum.textContent='他 '+(secs.length-3)+' 項目'; more.append(sum);
+      more.addEventListener('toggle',()=>more.append(...secs.slice(3).map(x=>row(d,x))),{once:true});
+      box.append(more);
+    }
+    return box;
+  }));
+  markActive();
+}
+function runSearch(raw){
+  terms=parseQuery(raw);
+  if(terms.length) buildResults(raw); else buildNav();
+  if(PAGES[cur].ch>=0){ const art=document.getElementById('doc'); unmark(art); if(terms.length) markIn(art,terms); }
+}
+function onQuery(input,fn){  // ignore half-typed Japanese (IME) input
+  input.addEventListener('input',e=>{ if(!e.isComposing) fn(input.value); });
+  input.addEventListener('compositionend',()=>fn(input.value));
+}
+function buildNav(){
   nav.innerHTML='';
   const home=document.createElement('a'); home.href='#'; home.className='home'; home.dataset.i=0; home.textContent='全体目次';
   nav.appendChild(home);
   DATA.chapters.forEach((c,ci)=>{
-    const items = PAGES.map((p,i)=>[p,i]).filter(([p])=>p.ch===ci && (!f || (p.title+p.md).toLowerCase().includes(f)));
-    if(f && !items.length) return;
+    const items = PAGES.map((p,i)=>[p,i]).filter(([p])=>p.ch===ci);
     const det=document.createElement('details');
     det.dataset.ch=ci;
-    det.open = !!f || PAGES[cur].ch===ci;
+    det.open = PAGES[cur].ch===ci;
     const sum=document.createElement('summary');
     sum.innerHTML='<span></span><span class="cnt"></span>';
     sum.firstChild.textContent=(ci+1)+'. '+c.name;
-    sum.lastChild.textContent=f ? items.length+'件' : c.docs.length;
+    sum.lastChild.textContent=c.docs.length;
     det.appendChild(sum);
     items.forEach(([p,i])=>{
       const a=document.createElement('a');
@@ -369,7 +532,7 @@ function markActive(){
     if(on) d.open = true;
   });
   const act = nav.querySelector('a.active');
-  if(act) act.scrollIntoView({block:'nearest'});
+  if(act && !terms.length) act.scrollIntoView({block:'nearest'});  // keep the result list where it is
 }
 let mid=0;
 function numberHeadings(art,p){
@@ -387,7 +550,13 @@ function numberHeadings(art,p){
 }
 function scrollToSec(sec){
   const el = sec!=null && document.getElementById('s'+sec);
-  if(el) el.scrollIntoView(); else window.scrollTo(0,0);
+  if(!el){ window.scrollTo(0,0); return; }
+  el.scrollIntoView();
+  if(!terms.length) return;
+  // Coming from a search: if the first hit of this section is below the screen, go to the hit itself
+  const next=document.getElementById('s'+(sec+1));
+  const hit=[...document.querySelectorAll('#doc mark')].find(m=>el.contains(m) || (el.compareDocumentPosition(m)&4 && !(next && next.compareDocumentPosition(m)&(4|16))));
+  if(hit && hit.getBoundingClientRect().bottom>innerHeight-40) hit.scrollIntoView({block:'center'});
 }
 const esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const inl=t=>marked.parseInline(t);
@@ -420,31 +589,32 @@ function renderToc(art){
   });
   art.innerHTML=h;
   art.querySelectorAll('.toc-h3:empty').forEach(e=>e.remove());
-  art.querySelectorAll('.toc-doc a,.toc-h2 a').forEach(a=>a.dataset.t=a.textContent.toLowerCase());
+  art.querySelectorAll('.toc-doc a,.toc-h2 a').forEach(a=>a.folded=fold(a.textContent));
   art.querySelectorAll('.toc-doc').forEach(d=>d.addEventListener('toggle',()=>{ if(!art.querySelector('#tq').value) tocSave(art); }));
   art.querySelectorAll('.toc-bar button').forEach(b=>b.addEventListener('click',()=>{
     art.querySelectorAll('.toc-doc').forEach(d=>{ if(d.style.display!=='none') d.open = b.dataset.act==='open'; });
     if(!art.querySelector('#tq').value) tocSave(art);
   }));
   const q=art.querySelector('#tq'), hit=art.querySelector('.hit');
-  q.addEventListener('input',()=>tocFilter(art,q.value.trim().toLowerCase(),hit));
+  onQuery(q,v=>tocFilter(art,parseQuery(v),hit));
 }
-function tocFilter(art,f,hit){
+function tocFilter(art,ts,hit){
+  const f=ts.length>0, ok=a=>ts.every(t=>has(a.folded,t));
   const open=tocOpenSet(); let cnt=0;
-  art.querySelectorAll('mark').forEach(m=>m.replaceWith(...m.childNodes));
+  unmark(art);
   art.querySelectorAll('.toc-ch').forEach(sec=>{
     let any=false;
     sec.querySelectorAll('.toc-doc').forEach(d=>{
-      const tHit = !!f && d.querySelector('summary a').dataset.t.includes(f);
+      const tHit = !!f && ok(d.querySelector('summary a'));
       let hHit=false;
       d.querySelectorAll('.toc-h2>li').forEach(li=>{
-        const a2=li.querySelector(':scope>a'); const m2 = !f || tHit || (a2 && a2.dataset.t.includes(f));
+        const a2=li.querySelector(':scope>a'); const m2 = !f || tHit || (a2 && ok(a2));
         let mc=false;
-        li.querySelectorAll('.toc-h3 a').forEach(c=>{ const m=!f || tHit || m2 || c.dataset.t.includes(f); c.style.display=m?'':'none'; if(f&&c.dataset.t.includes(f)){mc=true;cnt++;mark(c,f);} });
-        if(f && a2 && a2.dataset.t.includes(f)){ cnt++; mark(a2,f); }
+        li.querySelectorAll('.toc-h3 a').forEach(c=>{ const m=!f || tHit || m2 || ok(c); c.style.display=m?'':'none'; if(f&&ok(c)){mc=true;cnt++;markIn(c,ts);} });
+        if(f && a2 && ok(a2)){ cnt++; markIn(a2,ts); }
         li.style.display = (m2||mc)?'':'none'; if(f&&(m2||mc)) hHit=true;
       });
-      if(tHit){ cnt++; mark(d.querySelector('summary a'),f); }
+      if(tHit){ cnt++; markIn(d.querySelector('summary a'),ts); }
       const show=!f || tHit || hHit;
       d.style.display=show?'':'none';
       d.open = f ? hHit : open.has(d.dataset.id);
@@ -454,13 +624,10 @@ function tocFilter(art,f,hit){
   });
   hit.textContent = f ? cnt+' 件' : '';
 }
-function mark(a,f){
-  // Wrap matches inside text nodes with <mark>
-  const w=document.createTreeWalker(a,NodeFilter.SHOW_TEXT); const ns=[]; while(w.nextNode()) ns.push(w.currentNode);
-  ns.forEach(n=>{ const i=n.data.toLowerCase().indexOf(f); if(i<0) return;
-    const r=n.splitText(i); r.splitText(f.length); const m=document.createElement('mark'); r.replaceWith(m); m.append(r); });
-}
+let showRun=0, userMoved=false;
+['wheel','touchmove','keydown','pointerdown'].forEach(t=>window.addEventListener(t,()=>{ userMoved=true; },{passive:true}));
 async function show(i,sec){
+  const run=++showRun; userMoved=false;
   cur=i; const p=PAGES[i];
   const dir = p.ch>=0 ? DATA.chapters[p.ch].dir : '';
   const art=document.getElementById('doc');
@@ -476,6 +643,7 @@ async function show(i,sec){
     const id = (path in byId) ? path : (dir+'/'+path);
     if(id in byId) a.setAttribute('href','#'+id+(m[2]!=null?':'+m[2]:''));
   });
+  if(p.ch>=0 && terms.length) markIn(art,terms);
   const crumb=document.getElementById('crumb');
   crumb.innerHTML='';
   if(p.ch>=0){
@@ -497,7 +665,12 @@ async function show(i,sec){
   nodes.forEach(n=>{ n.textContent = n.textContent; n.id='m'+(mid++); });
   try{ await mermaid.run({nodes}); }catch(e){ console.warn(e); }
   art.querySelectorAll('img,.mermaid').forEach(n=>{ n.tabIndex=0; n.title='クリックで拡大'; });
-  if(sec!=null) scrollToSec(sec);  // diagrams shift the layout, so scroll again after rendering
+  if(sec==null) return;
+  // Diagrams and images shift the layout, so scroll again after each, unless the reader has moved on
+  const stay=()=>run===showRun && !userMoved;
+  if(stay()) scrollToSec(sec);
+  await Promise.all([...art.querySelectorAll('img')].filter(m=>!m.complete).map(m=>new Promise(r=>{ m.onload=m.onerror=r; })));
+  if(stay()) scrollToSec(sec);
 }
 // ---- On-page TOC: highlight the current section while scrolling, smooth-scroll on click ----
 // Desktop (>= 1200px): fixed right column. Narrower screens: opened as a bottom sheet from the top bar.
@@ -655,7 +828,10 @@ function route(){
   const m=decodeURIComponent(location.hash.slice(1)).match(/^(.*?)(?::(\d+))?$/);
   show(m[1] in byId ? byId[m[1]] : 0, m[2]!=null ? +m[2] : null);
 }
-document.getElementById('q').addEventListener('input',e=>buildNav(e.target.value));
+onQuery(document.getElementById('q'),runSearch);
+nav.addEventListener('click',e=>{  // clicking the current result again changes no hash, so scroll by hand
+  const a=e.target.closest('a'); if(a && terms.length && a.hash===location.hash){ e.preventDefault(); route(); }
+});
 document.getElementById('menu').addEventListener('click',()=>{ const o=document.getElementById('side').classList.toggle('open'); scrim.classList.toggle('show',o); });
 document.addEventListener('keydown',e=>{
   if(e.target.tagName==='INPUT' || zoom.open) return;

@@ -1,0 +1,1117 @@
+# Per-section Notes Implementation Plan
+
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+
+**Goal:** Let the reader keep Markdown notes on every page, `##` and `###` of the static study site, synced between devices through a secret GitHub Gist.
+
+**Architecture:** Notes live in `localStorage` first and are merged three-way with a gist, one gist file per page. Logic without DOM (core, store, gist client, sync) is in separate files tested with Node; one UI file hooks into the existing page rendering. `build_index.py` already joins every `template/js/*.js` and `template/css/*.css` in name order, so it needs no change.
+
+**Tech Stack:** Plain JavaScript (no bundler), marked 12.0.2, mermaid 11.17.2, Python 3.12 build script, `node --test`.
+
+**Spec:** `docs/superpowers/specs/2026-12-26-section-notes-design.md`
+
+## Global Constraints
+
+- No new runtime or test dependency; the site stays static on GitHub Pages; `package_zip.py`, `build_index.py` and `pages.yml` do not change.
+- UI labels are Japanese; code comments are English, like the rest of the repo.
+- All JS files share one `<script>` scope: no `import`/`export`, no duplicate top-level names, never write `</script>`, `__DATA__`, `__TITLE__`, `__CSS__` or `__JS__` in them.
+- The token goes only into the `Authorization` header of requests to `https://api.github.com`; never into a URL, log or error message.
+- Notes on the device are never lost because of a sync error.
+- Work on branch `feature/section-notes`. Do not push.
+
+## Files
+
+| File | Responsibility |
+|---|---|
+| `scripts/template/js/10_notes_core.js` | Identity, merge, gist file format, safe Markdown renderer |
+| `scripts/template/js/11_notes_store.js` | Notes in `localStorage` |
+| `scripts/template/js/12_notes_gist.js` | GitHub Gist API client and error kinds |
+| `scripts/template/js/13_notes_sync.js` | Pull, merge, push, status |
+| `scripts/template/js/14_notes_ui.js` | Buttons, boxes, marks, ノート一覧 page, sync triggers |
+| `scripts/template/js/20_main.js` | Was `10_main.js`; must be loaded last |
+| `scripts/template/css/06_notes.css` | Styles (sorts before `06_print.css`) |
+| `tests/notes.test.js` | Node tests for files 10–13 |
+
+---
+
+### Task 1: Core
+
+**Files:**
+- Create: `scripts/template/js/10_notes_core.js`
+- Test: `tests/notes.test.js`
+- Rename: `scripts/template/js/10_main.js` → `scripts/template/js/20_main.js`
+
+**Interfaces:**
+- Consumes: nothing
+- Produces: `NotesCore` = `{META_FILE, SEP, keyOf(path) → string, headingPaths([[level,text]]) → string[][], merge(base,local,remote) → string, fileName(doc) → string, encodeFile(doc,notes) → string, decodeFile(name,content) → {v,doc,notes} (throws), noteRenderer}`
+
+- [ ] **Step 0: Free the file names 10–14.** The JS files are joined in name order and `10_main.js` starts the site, so it must stay last.
+
+```bash
+git mv scripts/template/js/10_main.js scripts/template/js/20_main.js
+```
+
+- [ ] **Step 1: Write the failing tests.** Create `tests/notes.test.js`:
+
+````js
+// Run: node --test tests/notes.test.js
+const test=require('node:test'), assert=require('node:assert/strict'), fs=require('node:fs'), path=require('node:path');
+const JS=path.join(__dirname,'..','scripts','template','js');
+// The site files share one <script> scope, so load them the same way
+const src=['10_notes_core.js','11_notes_store.js','12_notes_gist.js','13_notes_sync.js'].filter(f=>fs.existsSync(path.join(JS,f)))
+  .map(f=>fs.readFileSync(path.join(JS,f),'utf8')).join('\n');
+const pick=n=>`${n}:typeof ${n}==='undefined'?undefined:${n}`;
+const {NotesCore:C,createNotesStore,GistError,createGistClient,createNotesSync}=
+  new Function(src+`;return {${['NotesCore','createNotesStore','GistError','createGistClient','createNotesSync'].map(pick)}}`)();
+
+// ---- core ----
+test('headingPaths: h2, h3, duplicates, h3 before the first h2',()=>{
+  assert.deepEqual(C.headingPaths([[3,'x'],[2,'A'],[3,'x'],[3,'x'],[2,'A'],[3,'x']]),
+    [['','x'],['A'],['A','x'],['A','x ~2'],['A ~2'],['A ~2','x']]);
+});
+test('headingPaths: inserting a section keeps the other paths',()=>{
+  const before=C.headingPaths([[2,'A'],[3,'x'],[2,'B']]), after=C.headingPaths([[2,'New'],[2,'A'],[3,'n'],[3,'x'],[2,'B']]);
+  before.forEach(p=>assert.ok(after.some(q=>C.keyOf(q)===C.keyOf(p))));
+});
+test('headingPaths: a renamed heading no longer matches',()=>{
+  assert.notDeepEqual(C.headingPaths([[2,'A']]),C.headingPaths([[2,'A2']]));
+});
+test('merge: every row of the table',()=>{
+  assert.equal(C.merge('b','x','x'),'x');
+  assert.equal(C.merge('b','b','r'),'r');
+  assert.equal(C.merge('b','l','b'),'l');
+  assert.equal(C.merge('b','','b'),'');
+  assert.equal(C.merge('b','b',''),'');
+  assert.equal(C.merge('b','','r'),'r');
+  assert.equal(C.merge('b','l',''),'l');
+  assert.equal(C.merge('b','l','r'),'r\n\n'+C.SEP+'\n\nl');
+});
+test('file format: round trip, empty notes dropped, foreign files rejected',()=>{
+  const doc='03_a/05_b.md', name=C.fileName(doc);
+  assert.equal(name,'03_a__05_b.json');
+  const s=C.encodeFile(doc,[{path:['A'],text:'t',base:'z',updatedAt:'1'},{path:[],text:'',updatedAt:'1'}]);
+  assert.deepEqual(C.decodeFile(name,s),{v:1,doc,notes:[{path:['A'],text:'t',updatedAt:'1'}]});
+  for(const bad of ['{','null','{"v":2,"doc":"03_a/05_b.md","notes":[]}','{"v":1,"doc":"other.md","notes":[]}','{"v":1,"doc":"03_a/05_b.md","notes":[{"path":"A","text":"t"}]}'])
+    assert.throws(()=>C.decodeFile(name,bad));
+});
+test('noteRenderer: raw HTML, unsafe links and images are neutralised',()=>{
+  const r=C.noteRenderer;
+  assert.equal(r.html('<img src=x onerror=alert(1)>'),'&lt;img src=x onerror=alert(1)&gt;');
+  for(const u of ['javascript:alert(1)',' javascript:alert(1)','data:text/html,x','//evil.example',null]) assert.equal(r.link(u,null,'t'),'t');
+  assert.match(r.link('https://a.example/"x',null,'t'),/^<a href="https:\/\/a\.example\/&quot;x" target="_blank" rel="noopener noreferrer">t<\/a>$/);
+  assert.equal(r.link('#a:1',null,'t'),'<a href="#a:1">t</a>');
+  assert.equal(r.image('https://a.example/x.png',null,'<b>'),'&lt;b&gt;');
+  assert.doesNotMatch(r.heading('t'),/<h\d/);
+});
+````
+
+- [ ] **Step 2: Run them and see the new ones fail**
+
+Run: `node --test tests/notes.test.js`
+Expected: FAIL (the new names are `undefined`); tests from earlier tasks still pass.
+
+- [ ] **Step 3: Write `scripts/template/js/10_notes_core.js`**
+
+````js
+// ---- Notes, pure part: identity of a note, merging, gist file format, safe Markdown. No DOM, no storage. ----
+const NotesCore=(()=>{
+  const META_FILE='aip-c01-notes.json', SEP='--- 競合：この端末の内容 ---';
+  const keyOf=path=>JSON.stringify(path);
+  // heads = [[level, raw heading text], ...] as in DATA.top.toc. A repeated path gets " ~2", " ~3", ... on its last part.
+  function headingPaths(heads){
+    const seen=new Map(); let h2='';
+    const uniq=path=>{
+      const k=keyOf(path), n=(seen.get(k)||0)+1; seen.set(k,n);
+      return n===1 ? path : [...path.slice(0,-1), path[path.length-1]+' ~'+n];
+    };
+    return heads.map(([lv,text])=>{
+      if(lv!==2) return uniq([h2,text]);
+      const p=uniq([text]); h2=p[0]; return p;
+    });
+  }
+  // Three-way merge. "" means "no note".
+  function merge(base,local,remote){
+    if(local===remote || remote===base) return local;
+    if(local===base) return remote;
+    if(!local || !remote) return local||remote;  // an edit wins over a deletion
+    return remote+'\n\n'+SEP+'\n\n'+local;
+  }
+  const fileName=doc=>doc.replace(/\//g,'__').replace(/\.md$/,'')+'.json';
+  function encodeFile(doc,notes){
+    const list=notes.filter(n=>n.text).map(({path,text,updatedAt})=>({path,text,updatedAt}))
+      .sort((a,b)=>keyOf(a.path)<keyOf(b.path)?-1:1);
+    return JSON.stringify({v:1,doc,notes:list},null,1);
+  }
+  function decodeFile(name,content){  // throws when the file is not one of ours, so that it is never overwritten
+    const d=JSON.parse(content);
+    const ok=d && d.v===1 && typeof d.doc==='string' && fileName(d.doc)===name && Array.isArray(d.notes)
+      && d.notes.every(n=>n && Array.isArray(n.path) && n.path.every(s=>typeof s==='string') && typeof n.text==='string');
+    if(!ok) throw new Error('unexpected format');
+    return d;
+  }
+  const escHtml=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const safeUrl=u=>/^(https?:\/\/|mailto:|#)/i.test(u||'');
+  // Renderer overrides for marked 12 (positional arguments). text of link/heading is already rendered HTML.
+  const noteRenderer={
+    html(raw){ return escHtml(raw); },
+    link(href,title,text){
+      if(!safeUrl(href)) return text;
+      return '<a href="'+escHtml(href)+'"'+(href[0]==='#'?'':' target="_blank" rel="noopener noreferrer"')+'>'+text+'</a>';
+    },
+    image(href,title,text){ return escHtml(text||''); },
+    heading(text){ return '<p class="note-h"><strong>'+text+'</strong></p>'; }  // not h2/h3: those are the page's sections
+  };
+  return {META_FILE,SEP,keyOf,headingPaths,merge,fileName,encodeFile,decodeFile,noteRenderer};
+})();
+````
+
+- [ ] **Step 4: Run the tests**
+
+Run: `node --test tests/notes.test.js`
+Expected: `pass 6`, `fail 0`
+
+- [ ] **Step 5: Commit**
+
+```bash
+git add tests scripts/template/js
+git commit -m "Add core logic for section notes" -m "Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>"
+```
+
+### Task 2: Local store
+
+**Files:**
+- Create: `scripts/template/js/11_notes_store.js`
+- Test: `tests/notes.test.js`
+
+**Interfaces:**
+- Consumes: `NotesCore.keyOf`
+- Produces: `createNotesStore(storage, now?)` → `{PRE, DOC, read(doc), update(doc,fn) → changed, get(doc,path) → string, setText(doc,path,text), docs() → string[], resetBases(), getMeta(k), setMeta(k,v|null)}`; a note is `{path, text, base, updatedAt}`
+
+- [ ] **Step 1: Write the failing tests.** Append to the end of `tests/notes.test.js`:
+
+````js
+// ---- store ----
+function memory(){
+  const m=new Map();
+  return {get length(){ return m.size; },key:i=>[...m.keys()][i],getItem:k=>m.has(k)?m.get(k):null,setItem:(k,v)=>{ m.set(k,String(v)); },removeItem:k=>{ m.delete(k); }};
+}
+const D='01_a/01_x.md', E='01_a/02_y.md';
+test('store: set, get, delete, list',()=>{
+  const st=memory(), s=createNotesStore(st); st.setItem('tocOpen','[]');
+  s.setText(D,['A'],'one'); s.setText(E,[],'two');
+  assert.equal(s.get(D,['A']),'one'); assert.equal(s.get(D,['B']),'');
+  assert.deepEqual(s.docs(),[D,E]);
+  s.setText(E,[],'  \n'); assert.deepEqual(s.docs(),[D]);  // never synced: nothing left to delete
+});
+test('store: a deleted note stays until its deletion is synced',()=>{
+  const s=createNotesStore(memory());
+  s.update(D,()=>[{path:[],text:'t',base:'t',updatedAt:'1'}]);
+  s.setText(D,[],'');
+  assert.equal(s.read(D).length,1); s.resetBases(); assert.equal(s.read(D).length,0);
+});
+test('store: two tabs on one storage keep each other\'s notes; a full storage throws',()=>{
+  const st=memory(), a=createNotesStore(st), b=createNotesStore(st);
+  a.setText(D,['A'],'a'); b.setText(D,['B'],'b'); a.setText(D,['A'],'a2');
+  assert.equal(b.get(D,['A']),'a2'); assert.equal(a.get(D,['B']),'b');
+  st.setItem=()=>{ throw new Error('quota'); };
+  assert.throws(()=>a.setText(D,['A'],'a3'));
+});
+````
+
+- [ ] **Step 2: Run them and see the new ones fail**
+
+Run: `node --test tests/notes.test.js`
+Expected: FAIL (the new names are `undefined`); tests from earlier tasks still pass.
+
+- [ ] **Step 3: Write `scripts/template/js/11_notes_store.js`**
+
+````js
+// ---- Notes, local copy. note = {path, text, base, updatedAt}; base = the text last seen on the gist ("" = none) ----
+function createNotesStore(storage,now=()=>new Date().toISOString()){
+  const PRE='aipc01.notes.', DOC=PRE+'doc.', {keyOf}=NotesCore;
+  function read(doc){ try{ return JSON.parse(storage.getItem(DOC+doc))||[]; }catch(e){ return []; } }
+  // Always re-reads first, so two tabs do not overwrite each other. Returns true if something changed.
+  function update(doc,fn){
+    const before=storage.getItem(DOC+doc);
+    const notes=fn(read(doc)).filter(n=>n.text || n.base);  // a deleted note stays until the deletion is synced
+    const after=notes.length ? JSON.stringify(notes) : null;
+    if(after===before) return false;
+    if(after===null) storage.removeItem(DOC+doc); else storage.setItem(DOC+doc,after);
+    return true;
+  }
+  const store={
+    PRE, DOC, read, update,
+    get(doc,path){ const n=read(doc).find(n=>keyOf(n.path)===keyOf(path)); return n ? n.text : ''; },
+    setText(doc,path,text){
+      if(!text.trim()) text='';
+      return update(doc,notes=>{
+        const n=notes.find(n=>keyOf(n.path)===keyOf(path));
+        if(!n) notes.push({path,text,base:'',updatedAt:now()});
+        else if(n.text!==text){ n.text=text; n.updatedAt=now(); }
+        return notes;
+      });
+    },
+    docs(){
+      const out=[];
+      for(let i=0;i<storage.length;i++){ const k=storage.key(i); if(k.startsWith(DOC)) out.push(k.slice(DOC.length)); }
+      return out.sort();
+    },
+    resetBases(){ store.docs().forEach(d=>update(d,notes=>notes.map(n=>({...n,base:''})))); },
+    getMeta(k){ return storage.getItem(PRE+k); },
+    setMeta(k,v){ if(v==null) storage.removeItem(PRE+k); else storage.setItem(PRE+k,v); }
+  };
+  return store;
+}
+````
+
+- [ ] **Step 4: Run the tests**
+
+Run: `node --test tests/notes.test.js`
+Expected: `pass 9`, `fail 0`
+
+- [ ] **Step 5: Commit**
+
+```bash
+git add tests scripts/template/js
+git commit -m "Add local store for section notes" -m "Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>"
+```
+
+### Task 3: Gist client
+
+**Files:**
+- Create: `scripts/template/js/12_notes_gist.js`
+- Test: `tests/notes.test.js`
+
+**Interfaces:**
+- Consumes: `NotesCore.META_FILE`
+- Produces: `GistError` with `kind` (`network|auth|scope|rate|missing|other`), `status`, `retryAt` (ms); `createGistClient(token, fetchFn?, now?)` → `{find() → id|null, create() → id, get(id) → gist, update(id, files) → gist}`
+
+- [ ] **Step 1: Write the failing tests.** Append to the end of `tests/notes.test.js`:
+
+````js
+// ---- gist client and sync against a fake GitHub ----
+function github(){
+  const g={gists:[],log:[],before:null,fail:null,clock:0,
+    stamp:()=>new Date(Date.UTC(2026,0,1)+1000*g.clock++).toISOString(),
+    add(files,extra={}){ const x={id:'g'+(g.gists.length+1),created_at:g.stamp(),updated_at:g.stamp(),files:{},...extra}; put(x,files); g.gists.push(x); return x; },
+    async fetch(url,o){
+      g.log.push({url,...o}); if(g.before) await g.before(o.method,url);
+      if(g.fail==='offline') throw new TypeError('Failed to fetch');
+      if(g.fail) return reply(g.fail.status,{message:g.fail.message||''},g.fail.headers);
+      const u=new URL(url), id=u.pathname.split('/')[2], body=o.body&&JSON.parse(o.body);
+      if(o.method==='GET' && !id){ const p=+u.searchParams.get('page'); return reply(200,g.gists.slice((p-1)*100,p*100)); }
+      if(o.method==='POST') return reply(201,g.add(body.files));
+      const x=g.gists.find(x=>x.id===id); if(!x) return reply(404,{});
+      if(o.method==='PATCH'){ put(x,body.files); x.updated_at=g.stamp(); }
+      return reply(200,x);
+    }};
+  const put=(x,files)=>Object.entries(files).forEach(([n,f])=>{ x.files[n]={content:f.content,truncated:false}; });
+  const reply=(status,data,headers={})=>new Response(JSON.stringify(data),{status,headers});
+  return g;
+}
+const META={[C.META_FILE]:{content:'{}'}};
+const kind=k=>e=>e instanceof GistError && e.kind===k;
+
+test('client: finds the oldest marked gist across pages, never puts the token in the URL',async()=>{
+  const g=github(); for(let i=0;i<130;i++) g.add({'x.txt':{content:''}});
+  g.add(META,{created_at:'2026-05-01T00:00:00Z'}); const old=g.add(META,{created_at:'2025-05-01T00:00:00Z'});
+  assert.equal(await createGistClient('SECRET',g.fetch).find(),old.id);
+  assert.equal(g.log.length,2);
+  g.log.forEach(r=>{ assert.ok(!r.url.includes('SECRET')); assert.ok(r.url.startsWith('https://api.github.com/')); assert.equal(r.headers.Authorization,'Bearer SECRET'); });
+});
+test('client: creates a secret gist',async()=>{
+  const g=github(); await createGistClient('t',g.fetch).create();
+  assert.equal(JSON.parse(g.log[0].body).public,false);
+});
+test('client: error kinds',async()=>{
+  const g=github(), c=createGistClient('SECRET',g.fetch,()=>1000);
+  const get=async f=>{ g.fail=f; try{ await c.get('g1'); }catch(e){ assert.ok(!e.message.includes('SECRET')); return e; } };
+  assert.equal((await get('offline')).kind,'network');
+  assert.equal((await get({status:502})).kind,'network');
+  assert.equal((await get({status:401})).kind,'auth');
+  assert.equal((await get({status:403})).kind,'scope');
+  assert.equal((await get({status:404})).kind,'missing');
+  assert.equal((await get({status:422})).kind,'other');
+  const r=await get({status:403,headers:{'x-ratelimit-remaining':'0','x-ratelimit-reset':'99'}});
+  assert.equal(r.kind,'rate'); assert.equal(r.retryAt,99000);
+  assert.equal((await get({status:429,headers:{'retry-after':'7'}})).retryAt,8000);
+  assert.equal((await get({status:403,message:'secondary rate limit'})).retryAt,61000);
+  g.fail={status:404}; await assert.rejects(c.create(),kind('scope'));
+});
+````
+
+- [ ] **Step 2: Run them and see the new ones fail**
+
+Run: `node --test tests/notes.test.js`
+Expected: FAIL (the new names are `undefined`); tests from earlier tasks still pass.
+
+- [ ] **Step 3: Write `scripts/template/js/12_notes_gist.js`**
+
+````js
+// ---- Notes, GitHub Gist client. The token is only ever sent in a header to api.github.com ----
+class GistError extends Error{
+  // kind: network | auth | scope | rate | missing | other
+  constructor(kind,status=0,retryAt=0){ super('gist: '+kind+(status?' ('+status+')':'')); this.kind=kind; this.status=status; this.retryAt=retryAt; }
+}
+function createGistClient(token,fetchFn=(...a)=>fetch(...a),now=()=>Date.now()){
+  const {META_FILE}=NotesCore;
+  async function call(method,path,body){
+    let res;
+    try{
+      res=await fetchFn('https://api.github.com'+path,{method,cache:'no-store',  // GitHub allows caching for 60 s
+        headers:{Authorization:'Bearer '+token,Accept:'application/vnd.github+json',...(body?{'Content-Type':'application/json'}:{})},
+        body:body?JSON.stringify(body):undefined});
+      if(res.ok) return await res.json();
+    }catch(e){ throw new GistError('network'); }
+    const s=res.status, h=n=>res.headers.get(n);
+    if(s===401) throw new GistError('auth',s);
+    if(s===403 || s===429){
+      if(h('retry-after')) throw new GistError('rate',s,now()+h('retry-after')*1000);
+      if(h('x-ratelimit-remaining')==='0') throw new GistError('rate',s,h('x-ratelimit-reset')*1000);
+      const msg=await res.text().catch(()=>'');
+      if(s===429 || /rate limit/i.test(msg)) throw new GistError('rate',s,now()+60000);
+      throw new GistError('scope',s);
+    }
+    if(s===404) throw new GistError('missing',s);
+    throw new GistError(s>=500?'network':'other',s);
+  }
+  return {
+    async find(){  // id of the oldest gist holding our marker file, or null
+      const hits=[];
+      for(let page=1;;page++){
+        const list=await call('GET','/gists?per_page=100&page='+page);
+        hits.push(...list.filter(g=>g.files && META_FILE in g.files));
+        if(list.length<100) break;
+      }
+      hits.sort((a,b)=>a.created_at<b.created_at?-1:1);
+      return hits.length ? hits[0].id : null;
+    },
+    async create(){
+      try{
+        return (await call('POST','/gists',{description:'AIP-C01 study notes (synced by the site)',public:false,
+          files:{[META_FILE]:{content:JSON.stringify({app:'aip-c01-notes',v:1})}}})).id;
+      }catch(e){ throw e.kind==='missing' ? new GistError('scope',404) : e; }  // GitHub answers 404 when the scope is missing
+    },
+    get(id){ return call('GET','/gists/'+encodeURIComponent(id)); },
+    update(id,files){ return call('PATCH','/gists/'+encodeURIComponent(id),{files}); }
+  };
+}
+````
+
+- [ ] **Step 4: Run the tests**
+
+Run: `node --test tests/notes.test.js`
+Expected: `pass 12`, `fail 0`
+
+- [ ] **Step 5: Commit**
+
+```bash
+git add tests scripts/template/js
+git commit -m "Add GitHub Gist client for section notes" -m "Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>"
+```
+
+### Task 4: Sync
+
+**Files:**
+- Create: `scripts/template/js/13_notes_sync.js`
+- Test: `tests/notes.test.js`
+
+**Interfaces:**
+- Consumes: everything from Tasks 1–3, and `github()`, `META`, `kind` from the Task 3 tests
+- Produces: `createNotesSync({store, makeClient, isEditing?, onStatus?, onChange?, now?, delay?})` → `{run(), schedule(ms?), connect(token), disconnect(), status}`; `status` is `{state: off|syncing|ok|pending|error, kind?, retryAt?, bad?}`
+
+- [ ] **Step 1: Write the failing tests.** Append to the end of `tests/notes.test.js`:
+
+````js
+function device(g,opt={}){
+  const store=createNotesStore(memory()), d={store,edit:null,seen:[]};
+  d.sync=createNotesSync({store,makeClient:t=>createGistClient(t,g.fetch),delay:5,onStatus:s=>d.seen.push(s),
+    isEditing:(doc,p)=>!!d.edit && d.edit[0]===doc && C.keyOf(d.edit[1])===C.keyOf(p),...opt});
+  return d;
+}
+test('sync: a note, an edit and a deletion travel between two devices',async()=>{
+  const g=github(), a=device(g), b=device(g);
+  a.store.setText(D,['A'],'one'); await a.sync.connect('t'); await b.sync.connect('t');
+  assert.equal(g.gists.length,1); assert.equal(b.store.get(D,['A']),'one');
+  b.store.setText(D,['A'],'two'); await b.sync.run(); await a.sync.run(); assert.equal(a.store.get(D,['A']),'two');
+  a.store.setText(D,['A'],''); await a.sync.run(); await b.sync.run(); assert.equal(b.store.get(D,['A']),'');
+  assert.deepEqual([a.store.docs(),b.store.docs()],[[],[]]); assert.equal(a.sync.status.state,'ok');
+});
+test('sync: nothing to send means no PATCH',async()=>{
+  const g=github(), a=device(g); a.store.setText(D,[],'x'); await a.sync.connect('t');
+  const n=g.log.filter(r=>r.method==='PATCH').length; await a.sync.run();
+  assert.equal(g.log.filter(r=>r.method==='PATCH').length,n);
+});
+test('sync: conflicting edits are both kept and the devices converge',async()=>{
+  const g=github(), a=device(g), b=device(g);
+  a.store.setText(D,[],'0'); await a.sync.connect('t'); await b.sync.connect('t');
+  a.store.setText(D,[],'from a'); b.store.setText(D,[],'from b');
+  await a.sync.run(); await b.sync.run(); await a.sync.run();
+  assert.equal(a.store.get(D,[]),'from a\n\n'+C.SEP+'\n\nfrom b'); assert.equal(b.store.get(D,[]),a.store.get(D,[]));
+});
+test('sync: a failed push does not merge the same conflict twice',async()=>{
+  const g=github(), a=device(g), b=device(g);
+  a.store.setText(D,[],'0'); await a.sync.connect('t'); await b.sync.connect('t');
+  a.store.setText(D,[],'A'); await a.sync.run(); b.store.setText(D,[],'B');
+  g.before=m=>{ g.fail = m==='PATCH' ? 'offline' : null; };
+  await b.sync.run(); assert.equal(b.sync.status.state,'pending'); await b.sync.run();
+  g.before=null; g.fail=null; await b.sync.run();
+  assert.equal(b.store.get(D,[]).split(C.SEP).length,2); assert.equal(b.sync.status.state,'ok');
+});
+test('sync: text typed while a push is running is sent by the next run',async()=>{
+  const g=github(), a=device(g); await a.sync.connect('t');
+  a.store.setText(D,[],'one'); g.before=m=>{ if(m==='PATCH'){ g.before=null; a.store.setText(D,[],'one two'); } };
+  await a.sync.run(); assert.equal(a.store.get(D,[]),'one two');
+  await a.sync.run(); const b=device(g); await b.sync.connect('t'); assert.equal(b.store.get(D,[]),'one two');
+});
+test('sync: a note being edited is left alone until the editor closes, other notes still sync',async()=>{
+  const g=github(), a=device(g), b=device(g);
+  a.store.setText(D,[],'0'); await a.sync.connect('t'); await b.sync.connect('t');
+  a.store.setText(D,[],'from a'); await a.sync.run();
+  b.edit=[D,[]]; b.store.setText(D,[],'from b'); b.store.setText(D,['S'],'other'); await b.sync.run(); await b.sync.run();
+  assert.equal(b.store.get(D,[]),'from b');
+  await a.sync.run(); assert.equal(a.store.get(D,[]),'from a'); assert.equal(a.store.get(D,['S']),'other');
+  b.edit=null; await b.sync.run(); assert.equal(b.store.get(D,[]),'from a\n\n'+C.SEP+'\n\nfrom b');
+});
+test('sync: broken or truncated files are reported and never overwritten',async()=>{
+  const g=github(), a=device(g), x=g.add({...META,[C.fileName(D)]:{content:'{oops'},[C.fileName(E)]:{content:'{}'}});
+  x.files[C.fileName(E)].truncated=true;
+  a.store.setText(D,[],'mine'); a.store.setText('01_a/03_z.md',[],'fine'); await a.sync.connect('t');
+  assert.equal(x.files[C.fileName(D)].content,'{oops'); assert.equal(a.store.get(D,[]),'mine');
+  assert.deepEqual(a.sync.status,{state:'error',kind:'broken',bad:[C.fileName(D),C.fileName(E)]});
+  assert.ok(x.files['01_a__03_z.json']);
+});
+test('sync: a file missing from the gist is uploaded again, not taken as a deletion',async()=>{
+  const g=github(), a=device(g); a.store.setText(D,[],'x'); await a.sync.connect('t');
+  delete g.gists[0].files[C.fileName(D)]; await a.sync.run();
+  assert.equal(a.store.get(D,[]),'x'); assert.ok(g.gists[0].files[C.fileName(D)]);
+});
+test('sync: an answer older than the last one seen is ignored',async()=>{
+  const g=github(), a=device(g); a.store.setText(D,[],'one'); await a.sync.connect('t');
+  const old=structuredClone(g.gists[0]); a.store.setText(D,[],'two'); await a.sync.run();
+  const cur=g.gists[0]; g.gists[0]=old; await a.sync.run(); assert.equal(a.store.get(D,[]),'two');
+  g.gists[0]=cur; await a.sync.run(); assert.equal(a.sync.status.state,'ok');
+});
+test('sync: a bad token or a deleted gist stops syncing and keeps the notes; connect recovers',async()=>{
+  const g=github(), a=device(g); a.store.setText(D,[],'x'); await a.sync.connect('t');
+  g.fail={status:401}; await a.sync.run(); const n=g.log.length; await a.sync.run();
+  assert.equal(g.log.length,n); assert.equal(a.sync.status.kind,'auth'); assert.equal(a.store.get(D,[]),'x');
+  g.fail=null; g.gists=[]; await a.sync.connect('t2');
+  assert.equal(a.sync.status.state,'ok'); assert.ok(g.gists[0].files[C.fileName(D)]);
+});
+test('sync: waits for the rate limit; failed connect changes nothing; disconnect keeps notes and gist id',async()=>{
+  const g=github(); let t=0; const a=device(g,{now:()=>t}); a.store.setText(D,[],'x');
+  g.fail={status:401}; await assert.rejects(a.sync.connect('bad'),kind('auth')); assert.equal(a.store.getMeta('token'),null);
+  g.fail=null; await a.sync.connect('t');
+  g.fail={status:403,headers:{'x-ratelimit-remaining':'0','x-ratelimit-reset':'60'}}; await a.sync.run();
+  g.fail=null; const n=g.log.length; await a.sync.run(); assert.equal(g.log.length,n);
+  t=61000; await a.sync.run(); assert.equal(a.sync.status.state,'ok');
+  a.sync.disconnect(); assert.equal(a.store.getMeta('token'),null); assert.ok(a.store.getMeta('gistId')); assert.equal(a.store.get(D,[]),'x');
+});
+test('sync: schedule sends once after typing stops; without a token it does nothing',async()=>{
+  const g=github(), a=device(g); a.sync.schedule(); await new Promise(r=>setTimeout(r,20)); assert.equal(g.log.length,0);
+  await a.sync.connect('t'); a.store.setText(D,[],'x'); a.sync.schedule(); a.sync.schedule(); assert.equal(a.sync.status.state,'pending');
+  await new Promise(r=>setTimeout(r,60)); assert.equal(g.log.filter(r=>r.method==='PATCH').length,1); assert.equal(a.sync.status.state,'ok');
+});
+````
+
+- [ ] **Step 2: Run them and see the new ones fail**
+
+Run: `node --test tests/notes.test.js`
+Expected: FAIL (the new names are `undefined`); tests from earlier tasks still pass.
+
+- [ ] **Step 3: Write `scripts/template/js/13_notes_sync.js`**
+
+````js
+// ---- Notes, sync: pull the gist, merge note by note, push the changed files ----
+// status = {state: off | syncing | ok | pending | error, kind, retryAt, bad: [file names left alone]}
+function createNotesSync({store,makeClient,isEditing=()=>false,onStatus=()=>{},onChange=()=>{},now=()=>Date.now(),delay=3000}){
+  const {keyOf,merge,fileName,encodeFile,decodeFile}=NotesCore;
+  let timer=0, running=null, again=false, blocked=null, retryAt=0, status={state:'off'};
+  const setStatus=s=>{ status=s; onStatus(s); };
+  function fail(e){
+    if(!(e instanceof GistError)){ console.error(e); setStatus({state:'error',kind:'local'}); return; }
+    if(e.kind==='network'){ setStatus({state:'pending',kind:'network'}); return; }
+    if(e.kind==='rate'){ retryAt=e.retryAt; setStatus({state:'pending',kind:'rate',retryAt}); return; }
+    blocked=e.kind; setStatus({state:'error',kind:e.kind});  // needs the user: stop until connect()
+  }
+  function mergeDoc(doc,remoteNotes,fileMissing){
+    const remote=new Map(remoteNotes.map(n=>[keyOf(n.path),n])), out=[], settled=new Map(); let push=false;
+    const changed=store.update(doc,notes=>{
+      const local=new Map(notes.map(n=>[keyOf(n.path),n]));
+      new Set([...local.keys(),...remote.keys()]).forEach(k=>{
+        const r=remote.get(k), R=r?r.text:'', path=JSON.parse(k);
+        let n=local.get(k);
+        if(!n){ n={path,text:'',base:'',updatedAt:r.updatedAt}; notes.push(n); }
+        // The site never removes files, so a missing file is not a deletion: upload again
+        const m=merge(fileMissing?'':n.base,n.text,R);
+        if(m!==n.text && isEditing(doc,path)){ if(r) out.push(r); return; }  // do not touch the box being typed in
+        if(m!==n.text) n.updatedAt = m===R && r ? r.updatedAt : new Date(now()).toISOString();
+        settled.set(k,m);
+        n.text=m; n.base=R;  // R is now merged in; a failed push must not merge it a second time
+        if(m!==R) push=true;
+        if(m) out.push({path,text:m,updatedAt:n.updatedAt});
+      });
+      return notes;
+    });
+    return {changed,push,out,settled};
+  }
+  async function once(){
+    const token=store.getMeta('token'), id=store.getMeta('gistId');
+    if(!token || !id){ setStatus({state:'off'}); return; }
+    if(blocked) return;
+    if(now()<retryAt){ setStatus({state:'pending',kind:'rate',retryAt}); return; }
+    setStatus({state:'syncing'});
+    const same=()=>store.getMeta('token')===token && store.getMeta('gistId')===id;
+    const client=makeClient(token), gist=await client.get(id);
+    if(!same()) return;
+    if(gist.truncated){ setStatus({state:'error',kind:'broken',bad:[]}); return; }
+    // A lagging replica may answer with a version older than the one already merged: ignore it
+    if(gist.updated_at<(store.getMeta('remoteAt')||'')){ setStatus({state:'pending',kind:'network'}); return; }
+    const bad=[], remote=new Map();
+    Object.entries(gist.files).forEach(([name,f])=>{
+      if(name===NotesCore.META_FILE) return;
+      try{ if(f.truncated) throw new Error('truncated'); const d=decodeFile(name,f.content); remote.set(d.doc,d.notes); }
+      catch(e){ bad.push(name); }
+    });
+    const files={}, sent=[], changed=[];
+    new Set([...store.docs(),...remote.keys()]).forEach(doc=>{
+      if(bad.includes(fileName(doc))) return;
+      const r=mergeDoc(doc,remote.get(doc)||[],!remote.has(doc));
+      if(r.changed) changed.push(doc);
+      if(r.push){ files[fileName(doc)]={content:encodeFile(doc,r.out)}; sent.push([doc,r.settled]); }
+    });
+    store.setMeta('remoteAt',gist.updated_at);
+    if(changed.length) onChange(changed);
+    if(sent.length){
+      const res=await client.update(id,files);
+      if(store.getMeta('gistId')!==id) return;
+      // Text typed while the request was running differs from base, so it goes out next time.
+      // Notes skipped because they are being edited are not in settled and keep their old base.
+      sent.forEach(([doc,settled])=>store.update(doc,notes=>notes.map(n=>{
+        const k=keyOf(n.path); return settled.has(k) ? {...n,base:settled.get(k)} : n;
+      })));
+      store.setMeta('remoteAt',res.updated_at);
+    }
+    if(!same()) return;
+    store.setMeta('lastSync',new Date(now()).toISOString());
+    setStatus(bad.length ? {state:'error',kind:'broken',bad} : {state:'ok'});
+  }
+  function run(){
+    clearTimeout(timer); timer=0;
+    if(running){ again=true; return running; }
+    running=(async()=>{
+      do{ again=false; try{ await once(); }catch(e){ fail(e); } }while(again);
+      running=null;
+    })();
+    return running;
+  }
+  return {
+    run,
+    schedule(ms=delay){
+      if(!store.getMeta('token')) return;
+      if(status.state==='ok') setStatus({state:'pending'});
+      clearTimeout(timer); timer=setTimeout(run,ms);
+    },
+    async connect(token){  // rejects with GistError; the stored connection is changed only on success
+      if(running) await running;
+      const client=makeClient(token), id=await client.find()||await client.create();
+      if(id!==store.getMeta('gistId')){ store.resetBases(); store.setMeta('remoteAt',null); store.setMeta('gistId',id); }
+      store.setMeta('token',token); blocked=null; retryAt=0;
+      return run();
+    },
+    disconnect(){ clearTimeout(timer); store.setMeta('token',null); blocked=null; setStatus({state:'off'}); },
+    get status(){ return status; }
+  };
+}
+````
+
+- [ ] **Step 4: Run the tests**
+
+Run: `node --test tests/notes.test.js`
+Expected: `pass 24`, `fail 0`
+
+- [ ] **Step 5: Commit**
+
+```bash
+git add tests scripts/template/js
+git commit -m "Add gist sync with three-way merge for section notes" -m "Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>"
+```
+
+### Task 5: UI and wiring
+
+**Files:**
+- Create: `scripts/template/js/14_notes_ui.js`, `scripts/template/css/06_notes.css`
+- Modify: `scripts/template/page.html`, `scripts/template/js/01_setup.js`, `04_nav.js`, `07_page.js`, `08_outline.js`, `20_main.js`
+
+**Interfaces:**
+- Consumes: Tasks 1–4; existing globals `DATA`, `PAGES`, `byId`, `cur`, `heads`, `nav`, `onQuery`, `parseQuery`, `fold`, `has`
+- Produces: `attachNotes(art,p)`, `renderNotesPage(art)`, `markNotes()`, `drawNoteStatus()`, `notesSync`, used by the edits in Step 3
+
+- [ ] **Step 1: Write the browser check** as `e2e.js` in a temporary folder outside the repo. It replaces api.github.com with a fake, so no token is needed:
+
+````js
+// usage: node e2e.js <puppeteer-core dir> <project root> <screenshot dir>
+const pp=require(process.argv[2]), path=require('path'), {pathToFileURL}=require('url');
+const root=path.resolve(process.argv[3]), shots=path.resolve(process.argv[4]);
+const URL0=pathToFileURL(path.join(root,'index.html')).href, S=ms=>new Promise(r=>setTimeout(r,ms));
+let bad=0; const ok=(c,m)=>{ console.log((c?'ok   ':'FAIL ')+m); if(!c) bad++; };
+const gists=[]; let clock=0; const stamp=()=>new Date(Date.UTC(2026,0,1)+1000*clock++).toISOString();
+const put=(x,f)=>Object.entries(f).forEach(([n,v])=>{ x.files[n]={content:v.content,truncated:false}; });
+async function dev(b,w,h){
+  const ctx=await b.createBrowserContext(), p=await ctx.newPage();
+  await p.setViewport({width:w,height:h}); p.errs=[];
+  p.on('pageerror',e=>p.errs.push(e.message));
+  p.on('console',m=>{ if(m.type()==='error') p.errs.push(m.text()); });
+  await p.setRequestInterception(true);
+  p.on('request',r=>{
+    const u=r.url(); if(!u.startsWith('https://api.github.com')) return r.continue();
+    const cors={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'authorization,content-type','Access-Control-Allow-Methods':'GET,POST,PATCH'};
+    const rep=(status,d)=>r.respond({status,headers:cors,contentType:'application/json',body:JSON.stringify(d)});
+    if(r.method()==='OPTIONS') return rep(200,{});
+    if(p.offline) return r.abort();
+    const id=new URL(u).pathname.split('/')[2], body=r.postData()&&JSON.parse(r.postData());
+    if(r.method()==='POST'){ const x={id:'g1',created_at:stamp(),updated_at:stamp(),files:{}}; put(x,body.files); gists.push(x); return rep(201,x); }
+    if(!id) return rep(200,gists);
+    const x=gists.find(g=>g.id===id); if(!x) return rep(404,{});
+    if(r.method()==='PATCH'){ put(x,body.files); x.updated_at=stamp(); }
+    return rep(200,x);
+  });
+  await p.goto(URL0,{waitUntil:'networkidle2'}); return p;
+}
+const go=async(p,h)=>{ await p.evaluate(h=>{ location.hash=h; },h); await S(700); };
+const shot=(p,n)=>p.screenshot({path:path.join(shots,n)});
+const DOC='03_agentic_ai/03_amazon_bedrock_agentcore.md';
+(async()=>{
+  const b=await pp.launch({executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe',headless:true});
+  const a=await dev(b,1400,900), m=await dev(b,390,844);
+  const mis=await a.evaluate(()=>PAGES.filter(p=>p.ch>=0).filter(p=>{ const d=document.createElement('div'); d.innerHTML=marked.parse(p.md); return d.querySelectorAll('h2,h3').length!==notePaths.get(p.id).length; }).map(p=>p.id));
+  ok(mis.length===0,'heading/path count equal on all pages '+mis);
+  await go(a,DOC);
+  const o0=await a.$$eval('#otl a',l=>l.map(x=>x.textContent).join('|'));
+  ok(o0.length>0 && !o0.includes('📝'),'outline text clean');
+  await a.click('#s0 .note-btn');
+  await a.keyboard.type('# big\n**強調**です <img src=x onerror=window.pwn=1> [bad](javascript:alert(1)) [g](https://example.com)\n- x');
+  await a.keyboard.press('ArrowLeft'); await a.keyboard.press('ArrowRight'); await S(200);
+  ok(decodeURIComponent(await a.evaluate(()=>location.hash)).includes(DOC),'arrow keys stay on page while typing');
+  await a.keyboard.press('Escape'); await S(200);
+  const html=await a.$eval('#s0 + .note .note-view',e=>e.innerHTML); console.log(html);
+  ok(!/<img|href="javascript|<h1/.test(html) && !(await a.evaluate(()=>window.pwn)),'note is sanitised');
+  ok(await a.$eval('#otl a[data-k="0"]',e=>e.classList.contains('has-note')) && await a.$eval('#nav a.active',e=>e.classList.contains('has-note')),'toc marks');
+  await shot(a,'pc.png');
+  await a.click('h1 .note-btn').catch(()=>{}); await a.click('article h1 .note-btn');
+  if(!(await a.$('article h1 + .note textarea'))) await a.click('article h1 .note-btn');
+  await a.keyboard.type('page note'); await a.reload({waitUntil:'networkidle2'}); await S(500);
+  ok((await a.$$('.note:not([hidden])')).length===2,'both notes survive reload (without blur)');
+  await go(a,'notes'); ok((await a.$$('.note-row')).length===2,'list shows 2');
+  await a.type('#nq','強調'); await S(100); ok((await a.$$('.note-row')).length===1,'search');
+  const conn=async p=>{ await p.$eval('.note-sync',d=>{ d.open=true; }); await p.type('.note-sync input','tok'); await p.click('.note-sync [type=submit]'); await S(500); return p.$eval('.st',e=>e.textContent); };
+  ok((await conn(a)).startsWith('同期済み'),'connected'); await shot(a,'list.png');
+  await go(m,'notes'); ok((await conn(m)).startsWith('同期済み'),'phone connected');
+  ok((await m.$$('.note-row')).length===2,'phone received notes'); await shot(m,'phone_list.png');
+  await go(m,DOC); await shot(m,'phone.png');
+  ok(await m.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'phone: no sideways scroll');
+  a.offline=true; await go(a,DOC);
+  await a.click('article h1 .note-btn'); await a.keyboard.press('End'); await a.keyboard.type(' A'); await a.keyboard.press('Escape');
+  await m.click('article h1 .note-btn'); await m.keyboard.press('End'); await m.keyboard.type(' B'); await m.keyboard.press('Escape'); await S(900);
+  ok(/同期待ち/.test(await a.evaluate(()=>noteStatusText(notesSync.status))),'offline = pending');
+  a.offline=false; await a.evaluate(()=>notesSync.run()); await S(200);
+  const conf=await a.$eval('article h1 + .note',e=>e.textContent);
+  ok(/page note B[\s\S]*競合[\s\S]*page note A/.test(conf),'conflict keeps both: '+conf);
+  await a.click('#s0 .note-btn'); await a.$eval('#s0 + .note textarea',t=>t.select()); await a.keyboard.press('Backspace'); await a.keyboard.press('Escape'); await S(100);
+  ok(await a.$eval('#s0 + .note',e=>e.hidden),'emptied note is gone');
+  await a.evaluate(()=>{ notes.setText('99_x/01_gone.md',['Old'],'lost one'); }); await go(a,'notes');
+  ok((await a.$eval('#nlist',e=>e.textContent)).includes('元の項目が見つからないノート'),'orphan group');
+  ok((await a.$$('#pager a')).length===0,'no pager on list');
+  await a.keyboard.press('ArrowLeft'); await S(100); ok(await a.evaluate(()=>location.hash==='#notes'),'arrows idle on list');
+  await go(a,''); ok((await a.$$('.toc-doc a.has-note')).length>=1,'global toc mark');
+  const last=await a.evaluate(()=>PAGES[PAGES.length-2].id); await go(a,last); ok((await a.$$('#pager a.next')).length===0,'last doc has no next');
+  await go(a,DOC); await a.type('#q','agent'); await S(400); ok((await a.$$('#doc mark')).length>0,'site search works with notes');
+  await a.emulateMediaFeatures([{name:'prefers-color-scheme',value:'dark'}]); await a.click('article h1 .note-btn'); await S(100); await shot(a,'dark.png');
+  const errs=[...a.errs,...m.errs].filter(e=>!/ERR_FAILED/.test(e)); ok(!errs.length,'no console errors '+errs);
+  await b.close(); console.log(bad?bad+' FAILED':'ALL OK'); process.exit(bad?1:0);
+})().catch(e=>{ console.error(e); process.exit(1); });
+````
+
+- [ ] **Step 2: Run it and see it fail**
+
+Run `python scripts/build_index.py`, then `node <tmp>/e2e.js <puppeteer-core folder> . <tmp>`. `puppeteer-core` comes with a global `@mermaid-js/mermaid-cli`; look under `npm root -g`.
+Expected: an error, because `notePaths` is not defined.
+
+- [ ] **Step 3: Apply these edits** (the CDN hashes were computed from the pinned files):
+
+````diff
+--- a/scripts/template/js/01_setup.js
++++ b/scripts/template/js/01_setup.js
+@@ -2,17 +2,19 @@ const DATA = JSON.parse(document.getElementById('data').textContent);
+ // Flatten all pages into one list (global TOC, then each chapter's files)
+ const PAGES = [Object.assign({ch:-1}, DATA.top)];
+ DATA.chapters.forEach((c,ci)=>c.docs.forEach((d,k)=>PAGES.push(Object.assign({ch:ci, no:(ci+1)+'.'+(k+1)}, d))));
++PAGES.push({ch:-2, id:'notes', title:'ノート一覧', md:''});  // not part of the reading order
+ const byId = Object.fromEntries(PAGES.map((p,i)=>[p.id,i]));
+ mermaid.initialize({startOnLoad:false, theme:'default', securityLevel:'loose'});
+ // Workaround: CommonMark fails to close **bold** next to Japanese punctuation such as ）」
+-marked.use({extensions:[{name:'cjkStrong',level:'inline',
++const CJK_STRONG={extensions:[{name:'cjkStrong',level:'inline',
+   start(src){ const i=src.indexOf('**'); return i<0?undefined:i; },
+   tokenizer(src){
+     const m=/^\*\*(?!\s)((?:\\.|`[^`]*`|[^*\\`]|\*(?!\*))+?)(?<!\s)\*\*(?!\*)/.exec(src);
+     if(m) return {type:'cjkStrong', raw:m[0], tokens:this.lexer.inlineTokens(m[1])};
+   },
+   renderer(t){ return '<strong>'+this.parser.parseInline(t.tokens)+'</strong>'; }
+-}]});
++}]};
++marked.use(CJK_STRONG);
+ marked.use({renderer:{code(token){
+   const text = typeof token==='object'?token.text:token;
+   const lang = typeof token==='object'?token.lang:arguments[1];
+--- a/scripts/template/js/04_nav.js
++++ b/scripts/template/js/04_nav.js
+@@ -2,6 +2,8 @@ function buildNav(){
+   nav.innerHTML='';
+   const home=document.createElement('a'); home.href='#'; home.className='home'; home.dataset.i=0; home.textContent='全体目次';
+   nav.appendChild(home);
++  const nl=document.createElement('a'); nl.href='#notes'; nl.className='notes-link'; nl.dataset.i=byId.notes; nl.textContent='ノート一覧';
++  nav.appendChild(nl);
+   DATA.chapters.forEach((c,ci)=>{
+     const items = PAGES.map((p,i)=>[p,i]).filter(([p])=>p.ch===ci);
+     const det=document.createElement('details');
+@@ -31,6 +33,7 @@ function markActive(){
+     d.classList.toggle('cur', on);
+     if(on) d.open = true;
+   });
++  markNotes(); drawNoteStatus();
+   const act = nav.querySelector('a.active');
+   if(act && !terms.length) act.scrollIntoView({block:'nearest'});  // keep the result list where it is
+ }
+--- a/scripts/template/js/07_page.js
++++ b/scripts/template/js/07_page.js
+@@ -5,9 +5,10 @@ async function show(i,sec){
+   cur=i; const p=PAGES[i];
+   const dir = p.ch>=0 ? DATA.chapters[p.ch].dir : '';
+   const art=document.getElementById('doc');
+-  art.className = p.ch<0 ? 'toc' : '';
+-  if(p.ch<0) renderToc(art); else { art.innerHTML = marked.parse(p.md); numberHeadings(art,p); lastDoc=p.id; }
++  art.className = p.id==='' ? 'toc' : '';
++  if(p.id==='') renderToc(art); else if(p.ch<0) renderNotesPage(art); else { art.innerHTML = marked.parse(p.md); numberHeadings(art,p); lastDoc=p.id; }
+   buildOutline(art,p);
++  attachNotes(art,p);
+   art.querySelectorAll('a[href]').forEach(a=>{
+     const h=a.getAttribute('href');
+     if(/^https?:/.test(h)){ a.target='_blank'; a.rel='noopener'; return; }
+@@ -30,8 +31,8 @@ async function show(i,sec){
+   const pg=document.getElementById('pager'); pg.innerHTML='';
+   const link=(j,cls,label)=>{ const a=document.createElement('a'); if(cls)a.className=cls; a.href='#'+PAGES[j].id;
+     a.innerHTML='<small>'+label+'</small>'; a.append(PAGES[j].title); return a; };
+-  pg.append(i>0 ? link(i-1,'','← 前へ') : document.createElement('span'));
+-  if(i<PAGES.length-1) pg.append(link(i+1,'next','次へ →'));
++  pg.append(p.ch>=0 ? link(i-1,'','← 前へ') : document.createElement('span'));
++  if(PAGES[i+1] && PAGES[i+1].ch>=0) pg.append(link(i+1,'next','次へ →'));
+   markActive();
+   scrollToSec(sec);
+   document.getElementById('side').classList.remove('open'); scrim.classList.remove('show');
+--- a/scripts/template/js/08_outline.js
++++ b/scripts/template/js/08_outline.js
+@@ -7,7 +7,7 @@ let heads=[], links=[], grpOf=[], otlOn=null, otlLock=null, pageTitle='';
+ function buildOutline(art,p){
+   heads = p.ch<0 ? [] : [...art.querySelectorAll('h2,h3')];
+   links=[]; grpOf=[]; otlOn=null; otl.innerHTML='';
+-  pageTitle = p.ch<0 ? '全体目次' : p.no+'  '+p.title;
++  pageTitle = p.ch<0 ? p.title : p.no+'  '+p.title;
+   closeSheet();
+   if(heads.length<2){ otl.hidden=true; here.disabled=true; setHere(-1); return; }
+   otl.hidden=false; here.disabled=false;
+--- a/scripts/template/js/20_main.js
++++ b/scripts/template/js/20_main.js
+@@ -9,9 +9,9 @@ nav.addEventListener('click',e=>{  // clicking the current result again changes
+ });
+ document.getElementById('menu').addEventListener('click',()=>{ const o=document.getElementById('side').classList.toggle('open'); scrim.classList.toggle('show',o); });
+ document.addEventListener('keydown',e=>{
+-  if(e.target.tagName==='INPUT' || zoom.open) return;
+-  if(e.key==='ArrowRight' && cur<PAGES.length-1) location.hash=PAGES[cur+1].id;
+-  if(e.key==='ArrowLeft' && cur>0) location.hash=PAGES[cur-1].id || '';
++  if(e.target.closest?.('input,textarea,[contenteditable]') || zoom.open) return;
++  if(e.key==='ArrowRight' && PAGES[cur+1] && PAGES[cur+1].ch>=0) location.hash=PAGES[cur+1].id;
++  if(e.key==='ArrowLeft' && PAGES[cur].ch>=0) location.hash=PAGES[cur-1].id || '';
+ });
+ window.addEventListener('hashchange',route);
+-route(); buildNav();
++route(); buildNav(); notesSync.run();
+--- a/scripts/template/page.html
++++ b/scripts/template/page.html
+@@ -4,8 +4,8 @@
+ <meta charset="utf-8">
+ <meta name="viewport" content="width=device-width, initial-scale=1">
+ <title>__TITLE__</title>
+-<script src="https://cdn.jsdelivr.net/npm/marked@12/marked.min.js"></script>
+-<script src="https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js"></script>
++<script src="https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js" integrity="sha384-/TQbtLCAerC3jgaim+N78RZSDYV7ryeoBCVqTuzRrFec2akfBkHS7ACQ3PQhvMVi" crossorigin="anonymous"></script>
++<script src="https://cdn.jsdelivr.net/npm/mermaid@11.17.2/dist/mermaid.min.js" integrity="sha384-EOXBFmc3gx5mb+vn0vPvvGqACToJD24hhacX5Yx+8NUUQrHIle/Qi5Bg9o3zKwW2" crossorigin="anonymous"></script>
+ <style>
+ __CSS__</style>
+ </head>
+````
+
+- [ ] **Step 4: Write `scripts/template/js/14_notes_ui.js`**
+
+````js
+// ---- Notes, UI: buttons and boxes under the headings, marks in the TOCs, the ノート一覧 page ----
+const NOTES_ID='notes';
+const noteStorage=(()=>{ try{ localStorage.getItem('x'); return localStorage; }catch(e){  // storage blocked by the browser
+  return {length:0,key:()=>null,getItem:()=>null,removeItem(){},setItem(){ throw e; }}; } })();
+const notes=createNotesStore(noteStorage);
+const noteMd=new marked.Marked(CJK_STRONG,{gfm:true,breaks:true,renderer:NotesCore.noteRenderer});
+let noteEdit=null;   // {doc, key} of the box being typed in
+let noteBoxes=[];    // boxes on the current page
+const notesSync=createNotesSync({store:notes,makeClient:t=>createGistClient(t),
+  isEditing:(doc,path)=>!!noteEdit && noteEdit.doc===doc && noteEdit.key===NotesCore.keyOf(path),
+  onStatus:()=>drawNoteStatus(), onChange:()=>refreshNotes()});
+const notePaths=(()=>{  // doc id -> path of every h2/h3, in page order
+  const m=new Map();
+  DATA.top.toc.forEach(c=>c.docs.forEach(d=>m.set(d.id,NotesCore.headingPaths(d.heads))));
+  return m;
+})();
+
+function noteBox(doc,path){
+  const key=NotesCore.keyOf(path), el=document.createElement('div'), btn=document.createElement('button');
+  el.className='note'; btn.type='button'; btn.className='note-btn'; btn.textContent='📝';
+  const box={doc,key,el,btn,draw,open};
+  function draw(){
+    if(noteEdit && noteEdit.box===box) return;
+    const text=notes.get(doc,path), label=text?'ノートを編集':'ノートを追加';
+    btn.classList.toggle('has',!!text); btn.title=label; btn.setAttribute('aria-label',label);
+    el.hidden=!text; el.replaceChildren();
+    if(!text) return;
+    const view=document.createElement('div'); view.className='note-view'; view.tabIndex=0; view.title='クリックで編集';
+    view.innerHTML=noteMd.parse(text);
+    view.addEventListener('click',e=>{ if(!e.target.closest('a') && !String(getSelection())) open(); });
+    view.addEventListener('keydown',e=>{ if(e.key==='Enter' && e.target===view){ e.preventDefault(); open(); } });
+    el.append(view);
+  }
+  function open(){
+    if(noteEdit && noteEdit.box===box){ el.querySelector('textarea').focus(); return; }
+    const ta=document.createElement('textarea'), err=document.createElement('p');
+    ta.value=notes.get(doc,path); ta.placeholder='ノート（Markdown 可・自動保存）'; ta.setAttribute('aria-label','ノート');
+    err.className='note-err'; err.hidden=true; err.textContent='この端末に保存できません。内容をコピーして控えてください。';
+    const fit=()=>{ ta.style.height='auto'; ta.style.height=ta.scrollHeight+2+'px'; };
+    const save=()=>{
+      try{ notes.setText(doc,path,ta.value); err.hidden=true; }catch(e){ err.hidden=false; return false; }
+      notesSync.schedule(); markNotes(); return true;
+    };
+    ta.addEventListener('input',()=>{ fit(); save(); });
+    ta.addEventListener('keydown',e=>{ if(e.key==='Escape') ta.blur(); });
+    ta.addEventListener('blur',()=>{
+      if(!document.hasFocus() || !noteEdit || noteEdit.box!==box) return;  // only the window lost focus
+      if(!err.hidden && !save()) return;  // keep unsaved text on the screen
+      noteEdit=null; draw(); notesSync.schedule(300);  // merges what was held back while typing
+    });
+    el.hidden=false; el.replaceChildren(ta,err); noteEdit={doc,key,box}; fit(); ta.focus();
+  }
+  btn.addEventListener('mousedown',e=>{ if(noteEdit && noteEdit.box===box) e.preventDefault(); });
+  btn.addEventListener('click',()=>{ if(noteEdit && noteEdit.box===box) el.querySelector('textarea').blur(); else open(); });
+  noteBoxes.push(box); draw();
+  return box;
+}
+
+// Called by show() after the page has been drawn
+function attachNotes(art,p){
+  if(noteEdit){ noteEdit=null; notesSync.schedule(300); }  // the box went away with the old page
+  if(p.ch>=0){
+    noteBoxes=[];
+    const paths=notePaths.get(p.id), put=(h,path)=>{ const b=noteBox(p.id,path); h.append(b.btn); h.after(b.el); };
+    const h1=art.querySelector('h1'); if(h1) put(h1,[]);
+    heads.forEach((h,k)=>{ if(paths[k]) put(h,paths[k]); });
+  }
+  markNotes();
+}
+
+// 📝 marks in the sidebar, the on-page TOC and the global TOC (drawn by CSS on .has-note)
+function markNotes(){
+  const any=new Set(), secs=new Set();
+  notes.docs().forEach(doc=>notes.read(doc).filter(n=>n.text).forEach(n=>{
+    any.add(doc); const k=(notePaths.get(doc)||[]).findIndex(q=>NotesCore.keyOf(q)===NotesCore.keyOf(n.path));
+    if(k>=0) secs.add(doc+':'+k);
+  }));
+  document.querySelectorAll('#nav a[data-i], .toc-doc>summary a').forEach(a=>
+    a.classList.toggle('has-note', any.has(decodeURIComponent(a.hash.slice(1)))));
+  document.querySelectorAll('#otl a, .toc-h2 a').forEach(a=>
+    a.classList.toggle('has-note', secs.has(decodeURIComponent(a.hash.slice(1)))));
+}
+function refreshNotes(){
+  if(PAGES[cur].id===NOTES_ID && !noteEdit) drawNoteList(); else noteBoxes.forEach(b=>b.draw());
+  markNotes();
+}
+
+// ---- ノート一覧 ----
+function renderNotesPage(art){
+  noteBoxes=[];
+  art.innerHTML='<h1>ノート一覧</h1><details class="note-sync"><summary>GitHub Gist 同期：<span class="st"></span></summary>'
+    +'<p>GitHub のトークンを入力すると、この端末のノートを自分の Gist（リンクを知っている人だけが見られる secret gist）と同期します。</p>'
+    +'<ul><li><a href="https://github.com/settings/tokens/new?scopes=gist&description=aip-c01-notes" target="_blank" rel="noopener noreferrer">トークンを作成</a>（classic）：権限は <code>gist</code> だけにしてください。</li>'
+    +'<li>トークンはこのブラウザーに保存されます。共用の端末では入力しないでください。</li></ul>'
+    +'<form><input type="password" autocomplete="off" spellcheck="false" placeholder="ghp_..." aria-label="GitHub トークン">'
+    +'<button type="submit">接続</button><button type="button" class="off">切断</button></form><p class="note-err" hidden></p></details>'
+    +'<div class="toc-bar"><input id="nq" type="search" placeholder="ノートを検索"><span class="hit"></span></div><div id="nlist"></div>';
+  const form=art.querySelector('form'), input=form.querySelector('input'), go=form.querySelector('[type=submit]'), err=art.querySelector('.note-sync .note-err');
+  form.addEventListener('submit',async e=>{
+    e.preventDefault();
+    const token=input.value.trim()||notes.getMeta('token'); if(!token) return;
+    go.disabled=true; err.hidden=true;
+    try{ await notesSync.connect(token); input.value=''; }
+    catch(x){ err.textContent=noteErrText(x.kind); err.hidden=false; }
+    go.disabled=false;
+  });
+  form.querySelector('.off').addEventListener('click',()=>notesSync.disconnect());
+  onQuery(art.querySelector('#nq'),drawNoteList);
+  drawNoteList(); drawNoteStatus();
+}
+function drawNoteList(){
+  const list=document.getElementById('nlist'); if(!list) return;
+  const ts=parseQuery(document.getElementById('nq').value); let cnt=0;
+  noteBoxes=[]; list.replaceChildren();
+  const add=(title,rows)=>{  // rows = [{label, href, doc, path}]
+    const hit=rows.filter(r=>{ const N=fold(title+' '+r.label+' '+notes.get(r.doc,r.path)); return ts.every(t=>has(N,t)); });
+    if(!hit.length) return;
+    const h=document.createElement('h2'); h.textContent=title; list.append(h);
+    hit.forEach(r=>{
+      const row=document.createElement('div'), head=document.createElement(r.href?'a':'span'), b=noteBox(r.doc,r.path);
+      row.className='note-row'; head.className='note-src'; head.innerHTML=noteMd.parseInline(r.label.replace(/\n/g,' '));
+      head.querySelectorAll('a').forEach(a=>a.replaceWith(...a.childNodes));
+      if(r.href) head.href=r.href;
+      row.append(head,b.btn,b.el); list.append(row); cnt++;
+    });
+  };
+  const lost=[];
+  const byDoc=new Map(notes.docs().map(d=>[d,notes.read(d).filter(n=>n.text)]));
+  PAGES.filter(p=>p.ch>=0).forEach(p=>{
+    const all=byDoc.get(p.id); if(!all) return; byDoc.delete(p.id);
+    const paths=notePaths.get(p.id).map(NotesCore.keyOf), rows=[];
+    all.forEach(n=>{
+      const k=n.path.length ? paths.indexOf(NotesCore.keyOf(n.path)) : -1;
+      if(n.path.length && k<0){ lost.push([p.id,n]); return; }
+      rows.push({k,doc:p.id,path:n.path,label:n.path.length?n.path.filter(Boolean).join(' › '):'ページ全体',href:'#'+p.id+(k<0?'':':'+k)});
+    });
+    rows.sort((a,b)=>a.k-b.k); add(p.no+' '+p.title,rows);
+  });
+  byDoc.forEach((all,doc)=>all.forEach(n=>lost.push([doc,n])));
+  add('元の項目が見つからないノート',lost.map(([doc,n])=>({doc,path:n.path,label:[doc,...n.path.filter(Boolean)].join(' › ')})));
+  document.querySelector('#doc .toc-bar .hit').textContent=cnt+' 件';
+  if(!cnt){ const p=document.createElement('p'); p.textContent=ts.length?'一致するノートはありません。':'ノートはまだありません。各見出しの 📝 から追加できます。'; list.append(p); }
+}
+const noteErrText=k=>({
+  auth:'トークンが無効か期限切れです。新しいトークンを入力してください。', scope:'トークンに gist の権限がありません。',
+  missing:'Gist が見つかりません。もう一度「接続」を押すと作り直します（この端末のノートは残っています）。',
+  network:'GitHub に接続できません。', rate:'GitHub の利用回数の上限に達しました。しばらくしてから再試行します。',
+  local:'この端末に保存できません。ブラウザーの空き容量や設定を確認してください。'}[k]||'GitHub でエラーが発生しました。');
+function noteStatusText(s){
+  if(s.state==='off') return '未接続';
+  if(s.state==='syncing') return '同期中…';
+  if(s.state==='ok') return '同期済み（'+new Date(notes.getMeta('lastSync')).toLocaleString('ja-JP',{dateStyle:'short',timeStyle:'short'})+'）';
+  if(s.state==='pending') return '同期待ち'+(s.kind?'：'+noteErrText(s.kind):'');
+  if(s.kind==='broken') return 'エラー：読めないファイルがあるため上書きしていません'+(s.bad.length?'（'+s.bad.join('、')+'）':'');
+  return 'エラー：'+noteErrText(s.kind);
+}
+function drawNoteStatus(){
+  const s=notesSync.status, link=document.querySelector('#nav .notes-link'), box=document.querySelector('.note-sync');
+  if(link) link.classList.toggle('err',s.state==='error');
+  if(!box) return;
+  box.querySelector('.st').textContent=noteStatusText(s);
+  box.classList.toggle('err',s.state==='error'); if(s.state==='error') box.open=true;
+  box.querySelector('.off').hidden=!notes.getMeta('token');
+}
+
+// ---- When to sync, and changes made in another tab ----
+document.addEventListener('visibilitychange',()=>notesSync.run());  // also when leaving: do not wait for the timer
+window.addEventListener('online',()=>notesSync.run());
+window.addEventListener('storage',e=>{
+  if(e.key===null || e.key.startsWith(notes.DOC)) refreshNotes();
+  else if(e.key===notes.PRE+'token') notesSync.run();
+});
+````
+
+- [ ] **Step 5: Write `scripts/template/css/06_notes.css`**
+
+````css
+/* ---- Notes ---- */
+.note-btn{margin-left:.4em;padding:2px 6px;border:none;border-radius:6px;background:none;font-size:14px;line-height:1.2;
+  cursor:pointer;opacity:.3;filter:grayscale(1);vertical-align:middle;transition:opacity .15s}
+.note-btn.has{opacity:1;filter:none}
+.note-btn:hover,.note-btn:focus-visible{opacity:1;background:var(--accent-soft)}
+.note{margin:8px 0 16px;border-left:3px solid var(--accent);border-radius:0 8px 8px 0;background:var(--accent-soft);font-size:14px}
+.note[hidden]{display:none}
+.note-view{padding:8px 14px;cursor:text;overflow-wrap:anywhere}
+.note-view>:first-child{margin-top:0}
+.note-view>:last-child{margin-bottom:0}
+.note textarea{display:block;width:100%;min-height:84px;padding:8px 14px;border:none;border-radius:0 8px 8px 0;resize:none;overflow:hidden;
+  background:var(--panel);color:var(--ink);font:inherit;font-size:16px;line-height:1.6;outline:2px solid var(--accent)}  /* 16px: no zoom on iOS */
+.note-err{margin:6px 14px;color:var(--strong);font-size:13px}
+nav a.has-note::after,.toc-doc a.has-note::after{content:"📝";flex:none;margin-left:auto;font-size:11px}
+.toc-doc a.has-note::after{margin-left:.4em}
+nav a.notes-link{padding-left:8px;font-weight:600}
+nav a.notes-link.err::after{content:"⚠";margin-left:auto;color:var(--strong)}
+.note-sync{border:1px solid var(--line);border-radius:8px;padding:2px 12px;font-size:13px}
+.note-sync.err{border-color:var(--strong)}
+.note-sync form{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.note-sync input{flex:1;min-width:180px;padding:7px 10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);font:inherit;font-size:16px}
+.note-sync button{padding:6px 14px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--ink);font:inherit;cursor:pointer}
+.note-row{margin:12px 0}
+.note-src{font-size:14px;font-weight:600}
+@media print{ .note-btn,.note:has(textarea),.note-sync{display:none!important} }
+````
+
+- [ ] **Step 6: Run both checks**
+
+Run: `python scripts/build_index.py`, the `e2e.js` command from Step 2, and `node --test tests/notes.test.js`.
+Expected: `18 chapters, 123 pages`; `ALL OK`; `pass 24`, `fail 0`.
+
+- [ ] **Step 7: Look at the screenshots** `pc.png`, `list.png`, `phone.png`, `phone_list.png`, `dark.png`. Headless Chrome may follow the system's dark mode: set `prefers-color-scheme` to `light` in `dev()` and run once more to check light mode too. Also open the print preview: no 📝 buttons, written notes still there.
+
+- [ ] **Step 8: Commit**
+
+```bash
+git add scripts/template
+git commit -m "Add notes on pages and sections with gist sync" -m "Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>"
+```
+
+### Task 6: README and package check
+
+**Files:**
+- Modify: `README.md`, `.gitignore` (comment only)
+
+- [ ] **Step 1: Add this section to `README.md`** before `## Writing rules`:
+
+````markdown
+## Notes
+
+Click 📝 next to a page title or heading to write a note (Markdown, saved as you type). **ノート一覧** in the
+sidebar lists and searches all notes. Notes are stored in the browser and are not part of this repository.
+
+To sync between devices, open **ノート一覧 → GitHub Gist 同期** on each device:
+
+1. Create a [classic token](https://github.com/settings/tokens/new?scopes=gist&description=aip-c01-notes) with only the `gist` scope.
+2. Paste it and press **接続**. The first device creates a secret gist; the others find it.
+
+- The token is stored in the browser. Do not enter it on a shared device; revoke it on GitHub if a device is lost.
+- A secret gist is unlisted, not private: anyone with its link can read it.
+- Notes are attached to the file name and heading text. After renaming either, the note is listed under
+  「元の項目が見つからないノート」.
+- If two devices edit the same note before syncing, both versions are kept in it.
+
+Tests: `node --test tests/notes.test.js`
+````
+
+- [ ] **Step 2: Update the layout block in `README.md`**: add `tests/` with the text `notes.test.js      tests for the notes feature (Node, no dependencies)` after the `scripts/` entries. In `.gitignore`, extend the comment that lists committed files with `tests/ and docs/`.
+
+- [ ] **Step 3: Build the deployed package**
+
+Run: `python scripts/package_zip.py --lossless --out _dist --name site.zip`
+Expected: it finishes without error; `index.html` in the zip contains `createNotesSync`, and the zip contains no `tests/` or `docs/` files. `_dist/` is ignored by git.
+
+- [ ] **Step 4: Commit**
+
+```bash
+git add README.md .gitignore
+git commit -m "Document section notes" -m "Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>"
+```
+
+- [ ] **Step 5: Hand over to the repo owner** for the one check that needs a real token: connect a PC and a phone, write a note on one, reopen the tab on the other.

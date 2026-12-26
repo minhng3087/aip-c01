@@ -1,0 +1,71 @@
+/* ---- Notes ---- */
+.note-btn{margin-left:.4em;padding:2px 6px;border:none;border-radius:6px;background:none;font-size:14px;line-height:1.2;
+  cursor:pointer;opacity:.35;filter:grayscale(1);vertical-align:middle;transition:opacity .15s}
+@media (hover:hover){ .note-btn{opacity:0} .note-btn:not(.has){margin-right:-40px} :is(h1,h2,h3):hover>.note-btn{opacity:.6} }  /* touch screens always show it */
+.note-btn.has{opacity:1;filter:none}
+article .note-btn:hover,.note-btn:focus-visible{opacity:1;background:var(--accent-soft)}
+.note{--tag:var(--accent);margin:8px 0 16px;border:1px solid var(--line);border-left:3px solid var(--tag);border-radius:0 8px 8px 0;
+  background:var(--panel);font-size:14px;outline:none;container-type:inline-size}
+.note[hidden],.note-view[hidden]{display:none}
+.note[data-tag=important]{--tag:#d1242f}
+.note[data-tag=review]{--tag:#b7791f}
+.note[data-tag=done]{--tag:#1a7f4b}
+.note.edit{border-color:var(--tag);box-shadow:0 2px 12px rgba(0,0,0,.08)}
+.note-head{display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px;padding:4px 8px;font-size:12px;border-radius:0 7px 0 0;
+  background:color-mix(in srgb,var(--tag) 9%,var(--panel))}
+.note-head button,.note-tag{min-height:28px;padding:2px 8px;border:1px solid transparent;border-radius:6px;background:none;color:var(--muted);font:inherit;cursor:pointer}
+.note-head button:hover,.note-tag:hover{border-color:var(--line);background:var(--panel);color:var(--ink)}
+.note-head :focus-visible{outline:2px solid var(--accent);outline-offset:-1px}
+.note-tag{color:var(--tag)}
+.note-tag option{background:var(--panel);color:var(--ink)}
+.note-head .note-fold{color:var(--tag);font-weight:600}
+.note-sum{flex:1 1 0;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ink);cursor:pointer}
+.note:not(.folded) .note-sum{visibility:hidden}
+.note-state{color:var(--muted);font-size:11px;white-space:nowrap}
+.note-bar .note-state{margin-left:auto}
+.hl,.note-head button.hl{background:#fde68a;color:#1f2328;border-radius:3px}
+.note-view{padding:8px 14px;cursor:text;overflow-wrap:anywhere}
+.note-view>:first-child{margin-top:0}
+.note-view>:last-child{margin-bottom:0}
+.note-view .mermaid{padding:8px}
+.note textarea{display:block;width:100%;min-height:110px;padding:10px 14px;border:none;resize:none;overflow:hidden;outline:none;
+  background:var(--panel);color:var(--ink);font:inherit;font-size:16px;line-height:1.6}  /* 16px: no zoom on iOS */
+.note-prev{border-top:1px dashed var(--line);background:var(--bg);cursor:default}
+@container (min-width:680px){  /* wide enough: text and preview side by side */
+  .note-body:has(.note-prev:not([hidden])){display:grid;grid-template-columns:1fr 1fr}
+  .note-prev{min-width:0;border-top:none;border-left:1px dashed var(--line)}
+}
+@container (max-width:479px){ .note-head{gap:2px;padding:4px} .note-head button,.note-tag{min-height:36px;padding:2px 7px} .note-tag{max-width:92px} }
+.note-err{margin:6px 14px;color:var(--strong);font-size:13px}
+a[data-note]::after{content:"📝";flex:none;margin-left:auto;font-size:11px;font-weight:700}
+a[data-note=important]::after{content:"★";color:var(--strong)}
+a[data-note=review]::after{content:"↻";color:#b7791f}
+a[data-note=done]::after{content:"✓";color:#1a7f4b}
+.toc-doc a[data-note]::after{margin-left:.4em}
+#ntoast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));z-index:60;transform:translateX(-50%);display:flex;align-items:center;gap:12px;
+  padding:10px 16px;border-radius:10px;background:#1f2328;color:#fff;font-size:14px;white-space:nowrap;box-shadow:0 6px 20px rgba(0,0,0,.3)}
+#ntoast button{border:none;background:none;color:#ffb077;font:inherit;font-weight:600;cursor:pointer}
+@media (prefers-color-scheme: dark){
+  .note[data-tag=important]{--tag:#ff7b72} .note[data-tag=review],a[data-note=review]::after{--tag:#e3b341;color:#e3b341}
+  .note[data-tag=done],a[data-note=done]::after{--tag:#56d38a;color:#56d38a}
+  .note[data-tag=review],.note[data-tag=done]{color:var(--ink)}
+}
+@media screen{ .note.folded .note-view{display:none} }
+#nsync{display:block;width:100%;margin-bottom:10px;padding:6px 10px;border:1px solid var(--line);border-radius:6px;background:none;
+  color:var(--muted);font:inherit;font-size:12px;text-align:left;cursor:pointer}
+#nsync:hover{border-color:var(--accent);color:var(--ink)}
+#nsync.err,#nsdlg.err .st{color:var(--strong)}
+#nsdlg{width:min(480px,calc(100vw - 32px));padding:18px 20px;border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--ink);font-size:14px}
+#nsdlg::backdrop{background:rgba(0,0,0,.4)}
+#nsdlg h2{margin:0 0 8px;font-size:16px}
+#nsdlg a{color:var(--accent)}
+#nsdlg .st{font-weight:600}
+#nsdlg form{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+#nsdlg input{flex:1;min-width:180px;padding:7px 10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);font:inherit;font-size:16px}
+#nsdlg button{padding:6px 14px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--ink);font:inherit;cursor:pointer}
+#nsdlg button.close{display:block;margin-left:auto}
+#nlost{margin-top:40px;padding-top:8px;border-top:1px solid var(--line)}
+#nlost:empty{display:none}
+.note-lost{color:var(--muted);font-size:13px}
+.note-src{margin:10px 0 0;font-size:14px;font-weight:600}
+@media print{ .note-btn,.note-head,.note:has(textarea),#nsdlg,#nsync,#ntoast{display:none!important} }

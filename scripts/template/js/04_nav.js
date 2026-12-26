@@ -31,6 +31,7 @@ function markActive(){
     d.classList.toggle('cur', on);
     if(on) d.open = true;
   });
+  markNotes();
   const act = nav.querySelector('a.active');
   if(act && !terms.length) act.scrollIntoView({block:'nearest'});  // keep the result list where it is
 }

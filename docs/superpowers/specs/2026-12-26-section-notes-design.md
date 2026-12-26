@@ -1,0 +1,128 @@
+# Thiết kế: ghi chú theo từng mục
+
+Ngày: 2026-12-26 · Trạng thái: chờ duyệt bản viết
+
+## 1. Mục tiêu
+
+Người học ghi chú riêng ngay trên trang web, ở cấp trang, `##` và `###`, và thấy cùng nội dung trên PC lẫn điện thoại. Web vẫn là trang tĩnh trên GitHub Pages, không có server riêng và không tốn phí.
+
+Ngoài phạm vi phiên bản đầu: dán ảnh, xuất/nhập file, chia sẻ ghi chú, nhiều người dùng chung một gist.
+
+## 2. Giao diện
+
+Nhãn giao diện viết bằng tiếng Nhật.
+
+| Thành phần | Hành vi |
+|---|---|
+| Nút 📝 | Có ở `h1`, `h2`, `h3` của trang tài liệu. Mờ khi chưa có ghi chú, đậm khi đã có |
+| Ô ghi chú | Nằm ngay dưới tiêu đề. Có ghi chú thì hiện sẵn dạng Markdown đã định dạng; bấm vào (trừ link) để sửa. Lưu trên máy khi gõ. Xóa hết chữ là xóa ghi chú |
+| Đánh dấu mục lục | 📝 ở cột trái (cấp trang), cột phải (cấp mục) và 全体目次 (cả hai). Trang được đánh dấu khi chính nó hoặc bất kỳ mục nào bên trong có ghi chú |
+| ノート一覧 | Mở từ cột trái, địa chỉ `#notes`. Gom theo chương và trang, tìm theo nội dung ghi chú và tên mục, có link về mục gốc |
+| Ghi chú mất mục gốc | Hiện trong nhóm riêng ở ノート一覧, kèm tên file và tiêu đề cũ; đọc, sửa và xóa được |
+| Cài đặt đồng bộ | Nằm trong ノート一覧: ô nhập token, nút kết nối, nút ngắt kết nối, trạng thái và lỗi gần nhất |
+
+- Phím ← → không chuyển trang khi con trỏ đang ở `input`, `textarea` hoặc vùng sửa được.
+- Ghi chú không được làm thay đổi số thứ tự tiêu đề, mục lục phải hay địa chỉ `#<trang>:<số>`. Tiêu đề viết trong ghi chú không được tính là mục của trang.
+- Khi in, ẩn nút 📝 và ô đang trống; ghi chú đã có vẫn được in.
+
+## 3. Định danh ghi chú
+
+Một ghi chú được xác định bởi:
+
+- `doc`: id trang, ví dụ `03_agentic_ai/05_humans_in_the_loop.md`.
+- `path`: mảng tiêu đề Markdown gốc: `[]` cho cả trang, `[h2]` hoặc `[h2, h3]` cho mục. `###` đứng trước `##` đầu tiên dùng `["", h3]`.
+- Nếu một `path` xuất hiện nhiều lần trong trang, từ lần thứ hai thêm ` ~2`, ` ~3`... vào phần tử cuối. Mục con của `##` bị trùng dùng tên `##` đã thêm hậu tố.
+
+Tiêu đề lấy từ dữ liệu mục lục mà `build_index.py` đã sinh (`top.toc`), vốn cùng thứ tự với `h2`/`h3` hiển thị. Chèn hoặc đổi chỗ mục không làm lệch ghi chú, trừ các tiêu đề trùng tên trong cùng phạm vi. Đổi tên tiêu đề hoặc file đưa ghi chú vào nhóm mất mục gốc.
+
+## 4. Dữ liệu
+
+### Trên máy (`localStorage`)
+
+Mọi khóa có tiền tố `aipc01.notes.`:
+
+- `doc.<doc>`: danh sách `{path, text, base, updatedAt}`. `base` là nội dung ở lần đồng bộ thành công gần nhất, rỗng nếu chưa từng đồng bộ.
+- `token`, `gistId`, `lastSync`.
+
+Ghi chú đã xóa được giữ với `text` rỗng cho đến khi việc xóa đồng bộ xong. Khi ghi, đọc lại khóa của trang rồi chỉ thay đúng ghi chú đó, để hai tab không đè nhau; tab khác cập nhật qua sự kiện `storage`. Nếu trình duyệt từ chối lưu (đầy hoặc bị chặn), phải báo lỗi và giữ chữ trong ô.
+
+### Trên Gist
+
+- Một gist secret, nhận biết qua file `aip-c01-notes.json` có nội dung `{"app":"aip-c01-notes","v":1}`.
+- Mỗi trang có ghi chú là một file, tên là `doc` với `/` đổi thành `__` và đuôi thành `.json`.
+- Nội dung: `{"v":1,"doc":"...","notes":[{"path":[...],"text":"...","updatedAt":"..."}]}`.
+- Trang không còn ghi chú nào giữ file với `notes` rỗng.
+
+## 5. Đồng bộ
+
+**Kết nối:** tìm gist có file nhận biết trong toàn bộ các trang kết quả của danh sách gist. Có nhiều thì lấy cái tạo sớm nhất; không có thì tạo mới. Nếu gist khác với lần kết nối trước, đặt mọi `base` về rỗng.
+
+**Thời điểm:** khi mở web, khi quay lại tab, khi có mạng lại, và 3 giây sau lần gõ cuối. Mỗi lúc chỉ có một lượt chạy; yêu cầu đến giữa chừng được gộp thành một lượt tiếp theo.
+
+**Một lượt:** tải gist → gộp từng ghi chú → lưu trên máy → gửi một lần các file có thay đổi → cập nhật `base` sau khi gửi thành công. Chữ gõ trong lúc đang gửi không được tính là đã đồng bộ.
+
+**Quy tắc gộp** (L = trên máy, R = trên gist, B = `base`; không tồn tại coi là rỗng), xét theo thứ tự:
+
+| Điều kiện | Kết quả |
+|---|---|
+| L = R | Giữ nguyên |
+| L = B | Lấy R |
+| R = B | Lấy L |
+| L rỗng hoặc R rỗng | Lấy bản không rỗng: nội dung vừa sửa thắng thao tác xóa |
+| Còn lại | Giữ cả hai: R, vạch ngăn `--- 競合：この端末の内容 ---`, rồi L |
+
+Nếu ô ghi chú đang được sửa mà bản gộp khác với chữ trong ô, hoãn riêng ghi chú đó (không đổi ô, không gửi) và gộp ở lượt chạy khi rời ô.
+
+**Giới hạn đã biết:** Gist không có ghi có điều kiện. Hai máy gửi cùng một trang gần như cùng lúc có thể đè nhau; bản bị đè lấy lại từ lịch sử phiên bản của gist.
+
+## 6. Lỗi
+
+Trong mọi trường hợp, ghi chú trên máy được giữ và vẫn sửa được.
+
+| Lỗi | Xử lý |
+|---|---|
+| Mất mạng, 5xx | Trạng thái "chờ đồng bộ"; thử lại ở thời điểm kế tiếp |
+| 401 | Dừng đồng bộ, yêu cầu nhập token mới |
+| 403 / 429 | Hiện lỗi. Nếu là giới hạn số lần gọi, chờ theo thời gian API trả về; nếu không, báo token thiếu quyền |
+| 404 | Gist đã bị xóa hoặc không truy cập được: dừng và cho kết nối lại; không xóa ghi chú trên máy |
+| File gist hỏng, sai phiên bản hoặc bị cắt bớt | Bỏ qua và báo tên file; không ghi đè file đó |
+
+**Ngắt kết nối** xóa token khỏi máy, giữ ghi chú và `gistId`.
+
+## 7. Bảo mật
+
+- Token chỉ cần quyền `gist`; hướng dẫn trong giao diện nói rõ không cấp quyền khác và không nhập trên máy dùng chung.
+- Token chỉ gửi trong header tới `https://api.github.com`; không đưa vào URL, log hay thông báo lỗi.
+- Khi hiển thị ghi chú: HTML thô được escape, link chỉ nhận `http`, `https`, `mailto` và `#`, ảnh không được tải, khối `mermaid` hiện như code thường.
+- `marked` và `mermaid` cố định phiên bản đầy đủ, kèm `integrity` và `crossorigin`.
+- Rủi ro chấp nhận: các trang khác dưới `minhng3087.github.io` cùng origin nên đọc được token. Gist secret vẫn xem được nếu ai đó có link.
+
+## 8. Cấu trúc code
+
+| File | Trách nhiệm |
+|---|---|
+| `scripts/notes.js` | Phần lõi thuần (định danh, gộp, chuyển đổi dữ liệu), kho trên máy, client Gist, giao diện. Phần lõi không đụng DOM và nạp được bằng Node |
+| `scripts/notes.css` | Kiểu dáng, dùng lại biến màu hiện có, kể cả chế độ tối |
+| `scripts/build_index.py` | Nhúng hai file trên vào `index.html`, thêm điểm nối khi hiển thị trang và mục lục, sửa phím ← → |
+| `tests/notes.test.js` | Test bằng `node --test`, không cần cài thêm thư viện |
+
+`package_zip.py` và quy trình deploy không đổi. README thêm phần hướng dẫn tạo token và dùng ghi chú.
+
+## 9. Kiểm thử
+
+Tự động:
+- Định danh: chèn mục, tiêu đề trùng, `###` đứng trước `##`, đổi tên tiêu đề.
+- Từng dòng của bảng gộp; hai máy hội tụ về cùng nội dung sau khi gộp.
+- Client với API giả lập: tạo gist, tìm gist nhiều trang kết quả, từng loại lỗi, gõ tiếp trong lúc gửi, file hỏng không bị ghi đè.
+- Hiển thị: HTML thô, link `javascript:` và khối `mermaid`.
+
+Trên trình duyệt, cỡ PC và điện thoại: thêm, sửa, xóa, tải lại trang; phím ← →; đánh dấu mục lục; ノート一覧; chế độ sáng và tối; số thứ tự và link mục không đổi.
+
+Đồng bộ thật giữa hai thiết bị do chủ repo tự thử bằng token của mình.
+
+## 10. Tiêu chí hoàn thành
+
+1. Ghi chú viết trên một thiết bị hiện trên thiết bị kia sau khi mở lại tab.
+2. Mất mạng hoặc hỏng token không làm mất ghi chú trên máy.
+3. Chèn một mục mới vào trang không làm ghi chú của mục khác bị lệch.
+4. Không có token, web hoạt động như cũ và ghi chú vẫn dùng được trên một máy.

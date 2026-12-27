@@ -68,7 +68,7 @@ const NOTE_TAGS={important:'重要',review:'要復習',done:'理解済み'};
 const make=(tag,cls,text,props={})=>Object.assign(document.createElement(tag),{className:cls||'',textContent:text||''},tag==='button'?{type:'button'}:{},props);
 let noteDiagram=0; const noteSvgs=new Map();  // code -> svg, so that typing elsewhere in a note does not redraw its diagrams
 function drawNote(view,body){
-  view.innerHTML=noteMd.parse(body);
+  view.innerHTML=noteMd.parse(body); wrapHeaders(view);
   view.querySelectorAll('.mermaid').forEach(async el=>{
     const code=el.textContent, put=svg=>{ el.innerHTML=svg; el.tabIndex=0; el.title='クリックで拡大'; };
     if(noteSvgs.has(code)){ put(noteSvgs.get(code)); return; }

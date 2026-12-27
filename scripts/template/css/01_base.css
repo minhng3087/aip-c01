@@ -1,4 +1,5 @@
 :root{
+  --page:1200px;  /* widest article */
   --bg:#f7f7f5; --panel:#ffffff; --ink:#1f2328; --muted:#646a73; --line:#e3e3df;
   --accent:#c2550a; --accent-soft:#fdf0e6; --code:#f2f2ef; --side:#fbfbfa; --strong:#d1242f;
   --h2:#1d4ed8; --h2-bg:#eaf1fe; --h3:#0f766e; --h4:#7c3aed;
@@ -43,10 +44,11 @@ nav a.active .num{color:var(--accent)}
 .sr a.sec small{display:block;color:var(--muted);font-size:12px;line-height:1.5;overflow-wrap:anywhere}
 .sr summary{padding:3px 8px 3px 20px;font-size:12px;font-weight:400;color:var(--muted)}
 main{flex:1;min-width:0;padding:40px 48px 80px}
-.crumb{max-width:880px;margin:0 auto 10px;font-size:12px;color:var(--muted)}
+.crumb{max-width:var(--page);margin:0 auto 10px;font-size:12px;color:var(--muted)}
 .crumb a{color:var(--muted)}
-article{max-width:880px;margin:0 auto;background:var(--panel);border:1px solid var(--line);
+article{max-width:var(--page);margin:0 auto;background:var(--panel);border:1px solid var(--line);
   border-radius:10px;padding:40px 48px}
+@media (min-width:1200px) and (max-width:1700px){ main{padding-left:24px;padding-right:24px} article{padding:36px 32px} }  /* laptops: both side columns are open, so give the article the space */
 article h1{font-size:26px;line-height:1.35;margin:0 0 16px;padding-bottom:12px;border-bottom:2px solid var(--accent)}
 article h2{font-size:20px;margin:40px 0 12px;padding:6px 12px;color:var(--h2);background:var(--h2-bg);
   border-left:5px solid var(--h2);border-radius:0 6px 6px 0}

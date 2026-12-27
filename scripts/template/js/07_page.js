@@ -1,3 +1,11 @@
+// A header longer than about 8 full-width characters wraps, so it does not take the width its column's neighbours need.
+// Short ones stay on one line: Japanese can break after any character, which would stack them vertically.
+function wrapHeaders(art){
+  art.querySelectorAll('th').forEach(th=>{
+    const w=[...th.textContent.trim()].reduce((n,c)=>n+(c<'\u0100'?1:2),0);
+    th.classList.toggle('wrap',w>16);
+  });
+}
 let showRun=0, userMoved=false;
 ['wheel','touchmove','keydown','pointerdown'].forEach(t=>window.addEventListener(t,()=>{ userMoved=true; },{passive:true}));
 async function show(i,sec){
@@ -6,7 +14,7 @@ async function show(i,sec){
   const dir = p.ch>=0 ? DATA.chapters[p.ch].dir : '';
   const art=document.getElementById('doc');
   art.className = p.ch<0 ? 'toc' : '';
-  if(p.ch<0) renderToc(art); else { art.innerHTML = marked.parse(p.md); numberHeadings(art,p); lastDoc=p.id; }
+  if(p.ch<0) renderToc(art); else { art.innerHTML = marked.parse(p.md); numberHeadings(art,p); wrapHeaders(art); lastDoc=p.id; }
   buildOutline(art,p);
   attachNotes(art,p);
   art.querySelectorAll('a[href]').forEach(a=>{

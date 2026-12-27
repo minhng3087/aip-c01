@@ -1,7 +1,8 @@
 /* ---- Notes ---- */
 .note-btn{margin-left:.4em;padding:2px 6px;border:none;border-radius:6px;background:none;font-size:14px;line-height:1.2;
   cursor:pointer;opacity:.35;filter:grayscale(1);vertical-align:middle;transition:opacity .15s}
-@media (hover:hover){ .note-btn{opacity:0} .note-btn:not(.has){margin-right:-40px} :is(h1,h2,h3):hover>.note-btn{opacity:.6} }  /* touch screens always show it */
+@media (hover:hover){ .note-btn{opacity:0} :is(h1,h2,h3):hover>.note-btn{opacity:.6} }  /* touch screens always show it */
+@media (hover:hover) and (min-width:861px){ .note-btn:not(.has){margin-right:-40px} }  /* hangs in the page margin; narrow screens have no room for it */
 .note-btn.has{opacity:1;filter:none}
 article .note-btn:hover,.note-btn:focus-visible{opacity:1;background:var(--accent-soft)}
 .note{--tag:var(--accent);margin:8px 0 16px;border:1px solid var(--line);border-left:3px solid var(--tag);border-radius:0 8px 8px 0;

@@ -43,7 +43,7 @@ scripts/
 tests/
   notes.test.js      tests for the notes feature (Node, no dependencies)
 .github/workflows/
-  pages.yml          deploys the site to GitHub Pages on every push to main
+  pages.yml          deploys the site to GitHub Pages on pushes to main (docs-only pushes are skipped)
 ```
 
 `index.html` is a build output and is not committed.

@@ -3,7 +3,7 @@ for uploading to a server. Markdown files are not included.
 
 Usage (run from the project root):
     python scripts/package_zip.py [--root .] [--out dist] [--name NAME]
-        [--no-build] [--no-optimize] [--max-width 1600] [--quality 80] [--smart [--ssim 0.97]] [--lossless]
+        [--no-build] [--no-optimize] [--max-width 1600] [--quality 80] [--smart [--ssim 0.97]] [--lossless [--cache DIR]]
 
 - By default scripts/build_index.py is run first so index.html matches the latest .md files.
 - A "chapter" is a subfolder that contains 00_index.md.
@@ -14,11 +14,14 @@ Usage (run from the project root):
   a single --quality. About 40% smaller while keeping --max-width. Also requires numpy + scikit-image.
 - --lossless: lossless WebP at the original size, so images look exactly like the originals
   (used by the GitHub Pages deploy).
+- --cache DIR (with --lossless): reuse images converted by earlier runs. Entries are keyed by image content,
+  encoder settings and Pillow/libwebp version; entries no longer used are deleted from DIR.
 - The zip keeps the folder structure with index.html at its root (unzip and upload as is).
 - After packaging, every image referenced by the HTML must exist in the zip; otherwise exit code 1.
 """
 import argparse
 import datetime as dt
+import hashlib
 import io
 import os
 import re
@@ -59,6 +62,27 @@ def to_webp_lossless(path: Path) -> bytes:
     """Lossless WebP at the original size: every pixel is identical to the source image.
     With lossless=True, quality is only the compression effort: 75 is ~10x faster than 100 and ~2% larger."""
     return _enc(_load(path, 10**9), lossless=True, quality=75)
+
+
+def _lossless_job(a) -> tuple[bytes, str, bool]:
+    """Convert one image, going through the cache folder if given. Returns (bytes, cache file name, cache hit)."""
+    path, cache = a
+    if cache is None:
+        return to_webp_lossless(path), "", False
+    import PIL
+    from PIL import features
+
+    # Change this text whenever _load, _enc or to_webp_lossless changes its output
+    settings = f"lossless q75 m6 v1|{PIL.__version__}|{features.version('webp')}|"
+    name = hashlib.sha256(settings.encode() + path.read_bytes()).hexdigest() + ".webp"
+    entry = cache / name
+    if entry.exists():
+        return entry.read_bytes(), name, True
+    data = to_webp_lossless(path)
+    tmp = cache / f"{name}.{os.getpid()}.tmp"
+    tmp.write_bytes(data)
+    os.replace(tmp, entry)  # an interrupted run never leaves a partial entry
+    return data, name, False
 
 
 def to_webp_smart(path: Path, max_width: int, target: float) -> tuple[bytes, str]:
@@ -109,7 +133,11 @@ def main() -> int:
     ap.add_argument("--ssim", type=float, default=0.97, help="SSIM threshold for --smart (0-1, default 0.97)")
     ap.add_argument("--lossless", action="store_true",
                     help="Lossless WebP at the original size (same pixels as the source; ignores --max-width/--quality/--smart)")
+    ap.add_argument("--cache", default=None, metavar="DIR",
+                    help="With --lossless: folder that keeps converted images between runs (relative to root)")
     args = ap.parse_args()
+    if args.cache and not args.lossless:
+        ap.error("--cache requires --lossless")
     if args.lossless:
         args.smart = False
 
@@ -163,13 +191,26 @@ def main() -> int:
     html_texts = {}
     smart_out = {}
     lossless_out = {}
+    cache_hits = 0
     picks = {}
     if optimize and args.lossless:
         from concurrent.futures import ProcessPoolExecutor
 
         todo = [f for f in images if f.suffix.lower() in IMG_EXT]
+        cache = (root / args.cache).resolve() if args.cache else None
+        if cache:
+            cache.mkdir(parents=True, exist_ok=True)
+        used = set()
         with ProcessPoolExecutor(max_workers=min(4, os.cpu_count() or 1)) as ex:
-            lossless_out = dict(zip(todo, ex.map(to_webp_lossless, todo)))
+            for f, (data, entry, hit) in zip(todo, ex.map(_lossless_job, [(f, cache) for f in todo])):
+                lossless_out[f] = data
+                used.add(entry)
+                cache_hits += hit
+        if cache:
+            for old in cache.iterdir():
+                # only delete files this script created
+                if re.fullmatch(r"[0-9a-f]{64}\.webp(\.\d+\.tmp)?", old.name) and old.name not in used:
+                    old.unlink()
     if optimize and args.smart:
         from concurrent.futures import ProcessPoolExecutor
 
@@ -226,6 +267,8 @@ def main() -> int:
         else:
             mode = f"quality {args.quality}, rộng tối đa {args.max_width}px"
         print(f"  ảnh: {orig_bytes / 1024 / 1024:.1f} MB -> {img_after / 1024 / 1024:.1f} MB (WebP, {mode})")
+        if args.cache:
+            print(f"  cache: dùng lại {cache_hits}/{len(lossless_out)} ảnh")
     for ch in chapters:
         n = sum(1 for x in names if x.startswith(ch.name + "/"))
         h = sum(1 for x in names if x.startswith(ch.name + "/") and x.endswith(".html"))

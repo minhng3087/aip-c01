@@ -6,6 +6,7 @@ name: Deploy study notes to GitHub Pages
 on:
   push:
     branches: [main]
+    paths-ignore: ["docs/**", "README.md", ".gitignore"]  # not part of the site
   workflow_dispatch:
 
 permissions:
@@ -22,19 +23,26 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+      - name: Run tests
+        run: node --test tests/notes.test.js
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
       - name: Install Pillow
-        run: pip install pillow
+        run: pip install pillow==12.3.0  # pinned: a new version makes the image cache start over
+      - name: Restore converted images
+        uses: actions/cache@v6
+        with:
+          path: .webp_cache
+          key: webp-${{ hashFiles('*/images/**', 'scripts/package_zip.py', '.github/workflows/pages.yml') }}
+          restore-keys: webp-
       - name: Build index.html and package (lossless WebP, same quality as the originals)
-        run: python scripts/package_zip.py --lossless --out _dist --name site.zip
+        run: python scripts/package_zip.py --lossless --cache .webp_cache --out _dist --name site.zip
       - name: Unzip into site folder
         run: |
           mkdir _site
           unzip -q _dist/site.zip -d _site
           touch _site/.nojekyll
-          ls -R _site | head -n 40
       - uses: actions/upload-pages-artifact@v5
         with:
           path: _site

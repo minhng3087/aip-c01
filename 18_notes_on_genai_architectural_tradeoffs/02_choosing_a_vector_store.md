@@ -6,27 +6,27 @@
 
 > 参照ページ: p.657
 
-| 選択肢 | 最適な用途 | 選ぶ理由 | コスト | 運用負荷 | セキュリティとコンプライアンス | 主な制限・注意点 |
+| Lựa chọn | Phù hợp nhất với | Lý do chọn | Chi phí | Công vận hành | Bảo mật và tuân thủ | Hạn chế / lưu ý chính |
 |---|---|---|---|---|---|---|
-| **OpenSearch Service（managed cluster）** | **制御したい**場合の、大規模な**カスタム RAG** | 成熟した検索機能。パフォーマンスチューニング、インデックス設定、ネットワークを**強力に制御**できる | \$\$–\$\$\$（**常時稼働**） | 中（Medium） | VPC パターン、**きめ細かなアクセス制御**（設定によって異なる） | **プロビジョニングした容量に課金**される。チューニングが重要 |
-| **OpenSearch Serverless** | **急増・変動するクエリトラフィック**、**運用負荷を抑えたい**場合 | **クラスターを管理しない**。「**サーバーレス RAG**」の適切なデフォルト | \$–\$\$（**使用量ベース**） | 低（Low） | **IAM 中心**のパターン。プロビジョニング型より設定項目が少ない | **チューニングの制御が少ない**。性能の予測しやすさは変動する可能性がある |
-| **Amazon Kendra** | **権限付きのエンタープライズ文書検索** | エンタープライズコンテンツ向けに構築され、**ドキュメントレベルの ACL** を適用する（**SharePoint / Confluence / Box** の場合は非常に大きな利点） | \$\$\$ | 非常に低い（Very low） | **強力なエンタープライズセキュリティ体制** | 「ベクトル DB の細かい調整」は少ない。大企業での導入では**コストが高くなる可能性**がある |
-| **Aurora PostgreSQL + pgvector** | 1 つのシステムで「**RAG + リレーショナルデータ**」 | すでにリレーショナルデータ + メタデータフィルター + **トランザクション**がある。**同じ DB** にベクトル類似度を追加する | \$\$（サイズ / HA によって異なる） | 中（Medium） | 強力なコンプライアンス対応 + DB ガバナンス。AWS によると **GovCloud** で動作する | **pgvector の有効化**と**正しいバージョン**が必要。**スケーリングと ANN チューニングは利用者の仕事** |
-| **Neptune Analytics** | 「**RAG + グラフの関係性**」とハイブリッド推論（hybrid reasoning） | **関係性が重要**な場合に最適（**不正グループ（fraud rings）**、サプライチェーン、IAM グラフ）+ トラバーサル内でのベクトル検索 | \$\$–\$\$\$ | 中（Medium） | **規制対象の業界**に適している。グラフのガバナンスパターン | **分析エンジン**である。**ベクトルのロードに制約**がある（例：Neptune DB のスナップショットからはロードできない） |
-| **Amazon S3 Vectors** | **超大規模**で**コスト最適化**されたベクトルストレージ（特に S3 のデータ） | S3 の**専用ベクトルストア**。大幅なコスト削減 + シンプルな「**インフラ不要**」の運用をうたうが、**レイテンシーが高くなる可能性**がある | \$（非常にコスト重視） | 非常に低い（Very low） | S3 の**耐久性 / 可用性モデル**を継承。IAM ベースのアクセスパターン | **メタデータ / フィルタリングの制限**（例：Bedrock KB と使う場合の、ベクトルごとのメタデータ制限）。**非常に遅くなる可能性**がある |
+| **OpenSearch Service (managed cluster)** | **Custom RAG** quy mô lớn, khi **muốn tự kiểm soát** | Tính năng tìm kiếm trưởng thành. **Kiểm soát mạnh** việc tinh chỉnh hiệu năng, cấu hình index và mạng | \$\$–\$\$\$ (**chạy liên tục**) | Trung bình (Medium) | Các mô hình dùng VPC, **kiểm soát truy cập chi tiết** (tùy cấu hình) | **Trả tiền theo dung lượng đã cấp phát**. Việc tinh chỉnh rất quan trọng |
+| **OpenSearch Serverless** | **Lưu lượng truy vấn tăng vọt / biến động**, **muốn ít phải vận hành** | **Không phải quản lý cluster**. Lựa chọn mặc định tốt cho "**serverless RAG**" | \$–\$\$ (**theo mức sử dụng**) | Thấp (Low) | Các mô hình **xoay quanh IAM**. Ít tùy chọn cấu hình hơn bản provisioned | **Ít quyền tinh chỉnh hơn**. Độ ổn định của hiệu năng có thể thay đổi |
+| **Amazon Kendra** | **Tìm kiếm tài liệu doanh nghiệp có phân quyền** | Được xây dựng cho nội dung doanh nghiệp, áp dụng **ACL ở cấp tài liệu** (lợi thế rất lớn nếu dùng **SharePoint / Confluence / Box**) | \$\$\$ | Rất thấp (Very low) | **Bảo mật mạnh ở cấp doanh nghiệp** | Ít "tinh chỉnh kiểu vector DB". **Chi phí có thể cao** khi triển khai ở doanh nghiệp lớn |
+| **Aurora PostgreSQL + pgvector** | "**RAG + dữ liệu quan hệ**" trong cùng một hệ thống | Đã có sẵn dữ liệu quan hệ + bộ lọc metadata + **transaction**. Thêm tìm kiếm tương đồng vector ngay trong **cùng DB** | \$\$ (tùy kích thước / HA) | Trung bình (Medium) | Tuân thủ tốt + quản trị DB. Theo AWS, chạy được trên **GovCloud** | Cần **bật pgvector** và **đúng phiên bản**. **Mở rộng và tinh chỉnh ANN là việc của bạn** |
+| **Neptune Analytics** | "**RAG + quan hệ dạng đồ thị**" và suy luận lai (hybrid reasoning) | Tốt nhất khi **các mối quan hệ là quan trọng** (**nhóm gian lận (fraud rings)**, chuỗi cung ứng, đồ thị IAM) + tìm kiếm vector ngay trong lúc duyệt đồ thị | \$\$–\$\$\$ | Trung bình (Medium) | Phù hợp với **các ngành chịu quản lý chặt**. Các mô hình quản trị đồ thị | Là **engine phân tích**. **Việc nạp vector có ràng buộc** (ví dụ: không nạp được từ snapshot của Neptune DB) |
+| **Amazon S3 Vectors** | Lưu trữ vector **quy mô cực lớn**, **tối ưu chi phí** (đặc biệt với dữ liệu trên S3) | **Kho vector chuyên dụng** trong S3. Được giới thiệu là giảm mạnh chi phí + vận hành đơn giản "**không cần hạ tầng**", nhưng **độ trễ có thể cao** | \$ (rất chú trọng chi phí) | Rất thấp (Very low) | Kế thừa **mô hình độ bền / tính sẵn sàng** của S3. Các mô hình truy cập dựa trên IAM | **Giới hạn về metadata / lọc** (ví dụ: giới hạn metadata trên mỗi vector khi dùng với Bedrock KB). **Có thể rất chậm** |
 
 ## 問題文のキーワードから選ぶ
 
 > 参照ページ: p.658
 
-| 問題文に出てくる内容 | 選ぶもの |
+| Đề bài nhắc đến | Chọn |
 |---|---|
-| SharePoint / Confluence / ドキュメントの権限 / 「**既存の ACL を尊重しなければならない**（must respect existing ACLs）」 | **Kendra** |
-| **グラフの関係性**（「誰が誰を知っているか」、不正グループ、リネージ、依存関係グラフ） | **Neptune Analytics** |
-| すでに **Postgres** を使用 + **結合 / トランザクション** + ベクトル検索が必要 | **Aurora + pgvector** |
-| **巨大なベクトルコーパス** + コストの圧力 + ベクトルの大半が **S3 オブジェクト**に紐づく | **S3 Vectors** |
-| **完全な検索プラットフォーム** + **多くのチューニング制御**が必要 | **OpenSearch managed** |
-| **予測できないトラフィック** + 「**運用を最小化**（minimize ops）」 | **OpenSearch Serverless** |
+| SharePoint / Confluence / quyền truy cập tài liệu / "**phải tuân theo ACL hiện có** (must respect existing ACLs)" | **Kendra** |
+| **Quan hệ dạng đồ thị** ("ai quen ai", nhóm gian lận, lineage, đồ thị phụ thuộc) | **Neptune Analytics** |
+| Đã dùng **Postgres** + cần **join / transaction** + tìm kiếm vector | **Aurora + pgvector** |
+| **Kho vector khổng lồ** + áp lực chi phí + phần lớn vector gắn với **object trên S3** | **S3 Vectors** |
+| Cần **nền tảng tìm kiếm đầy đủ** + **nhiều quyền tinh chỉnh** | **OpenSearch managed** |
+| **Lưu lượng khó đoán** + "**giảm tối đa việc vận hành** (minimize ops)" | **OpenSearch Serverless** |
 
 ## 最優先事項から選ぶ
 

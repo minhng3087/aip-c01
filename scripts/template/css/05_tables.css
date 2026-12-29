@@ -1,0 +1,22 @@
+/* ---- Wide tables: smaller text, row highlight, full-screen view (see 15_tables.js) ---- */
+table.dense{font-size:13px;line-height:1.55}
+.dense :is(th,td){padding:6px 8px}
+@media (hover:hover){ tbody tr:hover>td{background:var(--accent-soft)} }
+.table-bar{display:flex;justify-content:flex-end;margin:14px 0 6px}
+.table-bar+table{margin-top:0}
+.table-bar button,#tdlg .close{padding:3px 10px;border:1px solid var(--line);border-radius:6px;background:var(--panel);
+  color:var(--muted);font:inherit;font-size:12px;cursor:pointer}
+:is(.table-bar button,#tdlg .close):hover{border-color:var(--accent);color:var(--accent)}
+#tdlg{width:calc(100vw - 32px);max-width:1800px;max-height:calc(100dvh - 32px);padding:0;border:1px solid var(--line);border-radius:10px;
+  background:var(--panel);color:var(--ink);overflow:hidden}
+#tdlg[open]{display:flex;flex-direction:column}
+#tdlg::backdrop{background:rgba(0,0,0,.6)}
+#tdlg .bar{display:flex;justify-content:flex-end;padding:8px 12px}
+#tdlg .close{padding:6px 14px;font-size:13px}
+#tdlg .box{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;outline:none}
+#tdlg table{display:table;margin:0;min-width:calc(var(--cols)*8.5em)}  /* narrow screens scroll sideways instead of squeezing the columns */
+#tdlg strong{color:var(--strong)}
+#tdlg a{color:var(--accent)}
+#tdlg th{position:sticky;top:0;z-index:2;box-shadow:0 1px 0 var(--line)}
+#tdlg th:first-child{z-index:3}
+@media print{ .table-bar{display:none} }

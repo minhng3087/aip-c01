@@ -1,5 +1,6 @@
 function route(){
   if(zoom.open) zoom.close();
+  if(tableDlg.open) tableDlg.close();
   const m=decodeURIComponent(location.hash.slice(1)).match(/^(.*?)(?::(\d+))?$/);
   show(m[1] in byId ? byId[m[1]] : 0, m[2]!=null ? +m[2] : null);
 }

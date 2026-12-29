@@ -27,6 +27,7 @@ async function show(i,sec){
     if(id in byId) a.setAttribute('href','#'+id+(m[2]!=null?':'+m[2]:''));
   });
   if(p.ch>=0 && terms.length) markIn(art,terms);
+  tableTools(art);
   const crumb=document.getElementById('crumb');
   crumb.innerHTML='';
   if(p.ch>=0){

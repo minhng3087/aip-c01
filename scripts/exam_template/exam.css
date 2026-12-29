@@ -1,0 +1,113 @@
+/* ---- Practice page (loaded after template/css/01_base.css) ----
+   Every color has a light and a dark value; data-theme on <html> overrides the system setting. */
+:root{color-scheme:light dark;
+  --bg:light-dark(#f3f4f6,#14161a); --panel:light-dark(#ffffff,#1e2127); --ink:light-dark(#1b1f24,#eceef1);
+  --muted:light-dark(#5b6470,#a9b1bc); --line:light-dark(#d8dce2,#3a404a); --code:light-dark(#eef0f3,#2a2f37);
+  --blue:light-dark(#1d4ed8,#93b8ff); --blue-bg:light-dark(#eaf1fe,#1d2a40); --button:light-dark(#1d4ed8,#2f62d9);
+  --ok:light-dark(#166b32,#7be29a); --ok-bg:light-dark(#e8f6ec,#1a3023);
+  --bad:light-dark(#b42318,#ff9d94); --bad-bg:light-dark(#fdeeec,#3a2020); --warn:light-dark(#9a4a00,#ffb977)}
+:root{--side-w:0px}
+@media (min-width:1080px){ :root{--side-w:328px} }  /* the summary column and its gap */
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+body{font-family:"Segoe UI",system-ui,-apple-system,Roboto,"Hiragino Sans","Noto Sans JP","Yu Gothic UI",sans-serif}
+main{padding:20px 20px 110px}
+.top,article,.bar .in{max-width:calc(800px*var(--size,1) + var(--side-w));margin:0 auto}
+.top{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:14px;font-size:14px}
+.top a{color:var(--muted)}
+.sp{flex:1}
+article{font-size:calc(17px*var(--size,1));line-height:1.7;padding:0;background:none;border:0;overflow-wrap:anywhere}
+button,select{font:inherit;font-size:15px;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:8px}
+button{padding:9px 16px;cursor:pointer}
+button:hover:not(:disabled){border-color:var(--blue)}
+button:disabled{opacity:.45;cursor:default}
+button.main{background:var(--button);border-color:var(--button);color:#fff;font-weight:600}
+.top button{padding:5px 11px;font-size:14px}
+select{padding:7px 10px;max-width:100%}
+.head select{width:300px}
+:focus-visible,.opt label:has(input:focus-visible){outline:2px solid var(--blue);outline-offset:2px}
+.head{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:14px;font-size:15px}
+.muted{color:var(--muted);font-size:.85em}
+.warn{color:var(--warn);font-size:.88em}
+
+/* Markdown text */
+.q p{margin:0 0 .9em} .q>:last-child{margin-bottom:0}
+.q ul,.q ol{margin:0 0 .9em;padding-left:1.3em}
+.q table{border-collapse:collapse;display:block;overflow-x:auto}
+.q td,.q th{border:1px solid var(--line);padding:5px 9px}
+.q pre{background:var(--code);padding:12px;border-radius:6px;overflow-x:auto}
+article code{background:var(--code);border-radius:4px;padding:1px 5px;font-size:.88em}
+
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:24px 28px}
+.pick{margin:22px 0 10px;font-size:15px;color:var(--muted)}
+
+/* Options: the whole card is the button, the letter shows the state */
+.opt{margin:12px 0;border:1px solid var(--line);border-radius:12px;background:var(--panel);overflow:hidden}
+.opt label{position:relative;display:flex;gap:16px;align-items:flex-start;padding:16px 20px;cursor:pointer;border-radius:12px}
+.opt input{position:absolute;opacity:0}
+.opt .k{flex:none;width:32px;height:32px;border:2px solid var(--line);border-radius:50%;font-size:15px;font-weight:700;line-height:28px;text-align:center}
+.opt .body{flex:1;min-width:0;padding-top:1px}
+.opt:not(.fixed):hover{border-color:var(--blue)}
+.opt.sel{border-color:var(--blue);box-shadow:0 0 0 1px var(--blue);background:var(--blue-bg)}
+.opt.sel .k{background:var(--button);border-color:var(--button);color:#fff}
+.opt.fixed label{cursor:default}
+.mark{font-size:14px;font-weight:700;margin-bottom:2px}
+.opt.right{border-color:var(--ok);background:var(--ok-bg)} .opt.right .k{border-color:var(--ok);color:var(--ok)} .opt.right .mark{color:var(--ok)}
+.opt.wrong{border-color:var(--bad);background:var(--bad-bg)} .opt.wrong .k{border-color:var(--bad);color:var(--bad)} .opt.wrong .mark{color:var(--bad)}
+.why{margin:0;border-top:1px solid var(--line);font-size:.94em}
+.why summary{padding:10px 20px;font-size:15px;border-radius:0;color:var(--blue)}
+.why summary:hover{background:var(--blue-bg)}
+.why .q{padding:2px 20px 16px 68px}
+.right .why{border-color:var(--ok)} .wrong .why{border-color:var(--bad)}
+.right .why summary,.wrong .why summary{color:inherit}
+
+/* Analysis */
+.tabs{display:flex;flex-wrap:wrap;gap:6px;margin:28px 0 12px}
+.tabs button[aria-selected=true]{background:var(--button);border-color:var(--button);color:#fff;font-weight:600}
+.card ol,.card ul{padding-left:1.4em;margin:.4em 0}
+.card li{margin:.5em 0}
+.card>p{margin:.8em 0 .3em}
+.refs a{color:var(--blue);font-weight:600}
+
+/* Summary: folded above the question, or a column that stays in view beside it */
+.cols{display:flex;flex-direction:column}
+.main-col{min-width:0}
+.side{order:-1;margin:0 0 14px;font-size:15px;line-height:1.5}
+.side summary{padding:10px 14px;font-size:15px;background:var(--panel);border:1px solid var(--line);border-radius:8px}
+.side .in{display:flex;flex-direction:column;gap:12px;padding-top:12px}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.stat{padding:10px 14px;background:var(--panel);border:1px solid var(--line);border-radius:10px}
+.stat b{display:block;font-size:24px;line-height:1.3;font-variant-numeric:tabular-nums}
+.stat small{font-size:14px;font-weight:400;color:var(--muted)}
+.stat span{font-size:14px;color:var(--muted)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(46px,1fr));gap:8px;padding:4px;overflow-y:auto;max-height:45vh}
+.grid button{position:relative;min-height:42px;padding:0;font-size:15px;font-variant-numeric:tabular-nums;color:var(--muted)}
+.grid .done{background:var(--blue-bg);color:var(--blue)}
+.grid .right{background:var(--ok-bg);border-color:var(--ok);color:var(--ok)}
+.grid .wrong{background:var(--bad-bg);border-color:var(--bad);color:var(--bad)}
+.grid .flag::after{content:"★";position:absolute;top:1px;right:3px;font-size:10px;line-height:1.2;color:var(--warn)}
+.grid .now{outline:3px solid var(--blue);outline-offset:0;font-weight:700}
+.legend{display:flex;flex-wrap:wrap;gap:4px 14px;padding:0 4px;font-size:13px;color:var(--muted)}
+.legend span::before{content:"";display:inline-block;width:11px;height:11px;margin-right:6px;border:1px solid;border-radius:3px;vertical-align:-1px}
+.legend .right::before{background:var(--ok-bg);color:var(--ok)} .legend .wrong::before{background:var(--bad-bg);color:var(--bad)}
+.legend .done::before{background:var(--blue-bg);color:var(--blue)}
+.legend .flag::before{content:"★";width:auto;height:auto;border:0;vertical-align:0;color:var(--warn)}
+@media (min-width:1080px){
+  .cols{flex-direction:row;gap:28px;align-items:flex-start}
+  .main-col{flex:1}
+  .side{order:0;flex:none;width:300px;margin:0;position:sticky;top:20px}
+  .side summary{display:none}
+  .side .in{padding:0;max-height:calc(100vh - 160px)}  /* clear of the bottom bar, also before scrolling */
+  .grid{grid-template-columns:repeat(5,1fr);max-height:none;min-height:0}
+}
+
+/* Always in reach, however long the question is */
+.bar{position:fixed;inset:auto 0 0;z-index:5;background:var(--panel);border-top:1px solid var(--line);padding:10px 20px}
+.bar .in{display:flex;gap:10px;align-items:center}
+.bar .state{flex:1;text-align:center;font-size:15px;font-weight:600}
+.state.ok{color:var(--ok)} .state.bad{color:var(--bad)} .state.hint{color:var(--muted);font-weight:400;font-size:14px}
+@media (max-width:700px){
+  main{padding:12px 12px 130px} .card{padding:18px} .head select{width:100%}
+  .opt label{padding:14px;gap:12px} .why summary{padding:10px 14px} .why .q{padding:2px 14px 14px}
+  .bar{padding:8px 12px} .bar .in{flex-wrap:wrap;justify-content:space-between} .bar .state{flex:1 0 100%;order:-1} .bar .state.hint{display:none}
+}

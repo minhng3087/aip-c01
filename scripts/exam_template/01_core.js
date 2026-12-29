@@ -1,0 +1,21 @@
+// ---- Exam, pure part: choosing answers, checking them. No DOM, no storage. ----
+const ExamCore=(()=>{
+  const usable=qs=>qs.filter(q=>q.answer.length>0);
+  const isCorrect=(q,sel=[])=>sel.length===q.answer.length && q.answer.every(k=>sel.includes(k));
+  // Choosing one option of a single-answer question replaces the choice; otherwise it toggles, up to q.select options
+  function toggle(q,sel=[],key){
+    if(q.select===1) return [key];
+    if(sel.includes(key)) return sel.filter(k=>k!==key);
+    return sel.length<q.select ? [...sel,key] : sel;
+  }
+  // right / wrong = the answer was shown, done = chosen but not shown yet, '' = not answered
+  function stateOf(q,s){
+    const sel=s.answers[q.id]||[];
+    return s.checked[q.id] ? (isCorrect(q,sel)?'right':'wrong') : sel.length===q.select ? 'done' : '';
+  }
+  function progress(qs,s){
+    const states=qs.map(q=>stateOf(q,s)), right=states.filter(x=>x==='right').length;
+    return {answered:right+states.filter(x=>x==='wrong').length,right};
+  }
+  return {usable,isCorrect,toggle,stateOf,progress};
+})();

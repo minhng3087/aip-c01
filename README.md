@@ -35,18 +35,22 @@ NN_<chapter>/        one folder per chapter, numbered in study order
   00_index.md        chapter metadata (source page range); not shown on the site
   01_<topic>.md ...  one page per topic
   images/            images used by the pages
+questions/
+  questions.json     question bank of the practice page
 scripts/
-  build_index.py     builds index.html (a single page that embeds every .md)
+  build_index.py     builds index.html (a single page that embeds every .md) and exam.html
   template/          page.html, css/ and js/ of the site; build_index.py puts them inline
                      in file name order
-  package_zip.py     builds index.html, converts images to WebP and zips the site
+  exam_template/     page, css and js of the practice page (exam.html)
+  package_zip.py     builds the pages, converts images to WebP and zips the site
 tests/
   notes.test.js      tests for the notes feature (Node, no dependencies)
+  exam.test.js       tests for the practice page (same)
 .github/workflows/
   pages.yml          deploys the site to GitHub Pages on pushes to main (docs-only pushes are skipped)
 ```
 
-`index.html` is a build output and is not committed.
+`index.html` and `exam.html` are build outputs and are not committed.
 
 ## Updating the site
 
@@ -59,7 +63,7 @@ One-time setup: **Settings → Pages → Build and deployment → Source = GitHu
 ## Local preview
 
 ```bash
-python scripts/build_index.py   # writes index.html at the project root
+python scripts/build_index.py   # writes index.html and exam.html at the project root
 ```
 
 Open `index.html` in a browser. An internet connection is required (marked and mermaid are loaded from a CDN).
@@ -89,7 +93,14 @@ To sync between devices, press **ノート同期** in the sidebar on each device
   to the end of the page. After a file is renamed, its notes stay in the gist but are not shown.
 - If two devices edit the same note before syncing, both versions are kept in it.
 
-Tests: `node --test tests/notes.test.js`
+Tests: `node --test tests/notes.test.js tests/exam.test.js`
+
+## Practice questions
+
+`exam.html` (**練習問題** in the sidebar) opens on a question; a menu at the top filters by chapter, and a summary panel shows the questions answered, the correct ones and a button for every question. After answering, each question shows an analysis,
+why each option is right or wrong, and links to the matching sections of the notes.
+Questions come from `questions/questions.json`; those without an answer are left out. A link whose heading was renamed falls back to the page; the build prints a warning.
+Progress and results are stored in the browser only.
 
 ## Writing rules
 

@@ -1,4 +1,4 @@
-# On every push to main: build index.html and publish only index.html + each chapter's images/
+# On every push to main: build index.html and exam.html, and publish only these + each chapter's images/
 # (lossless WebP at full size, identical to the originals) to GitHub Pages. Markdown sources are not part of the published site.
 # One-time setup: Settings -> Pages -> Build and deployment -> Source = "GitHub Actions".
 name: Deploy study notes to GitHub Pages
@@ -24,7 +24,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: Run tests
-        run: node --test tests/notes.test.js
+        run: node --test tests/notes.test.js tests/exam.test.js
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"

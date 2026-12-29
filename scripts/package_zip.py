@@ -173,7 +173,7 @@ def main() -> int:
                 return 2
 
     chapters = sorted(p for p in root.iterdir() if p.is_dir() and (p / "00_index.md").exists())
-    htmls = [index]
+    htmls = [index] + [f for f in [root / "exam.html"] if f.exists()]
     images = []
     for ch in chapters:
         img = ch / "images"

@@ -1,4 +1,4 @@
-"""Build index.html (at the project root) that bundles the Markdown of every chapter.
+"""Build index.html (bundles the Markdown of every chapter) and exam.html (practice questions) at the project root.
 
 Usage: python scripts/build_index.py
 - The project root is the folder above scripts/ (or the script's own folder if it is not in scripts/).
@@ -9,6 +9,7 @@ Usage: python scripts/build_index.py
 - Markdown is embedded in the HTML, so index.html plus each chapter's images/ folder is all you need
   (marked / mermaid are loaded from a CDN, so an internet connection is required).
 - The page itself (HTML, CSS, JS) lives in template/ next to this script and is put inline by template().
+- exam.html (practice questions) is built from questions/questions.json with the page in exam_template/.
 - Re-run this script after adding or editing a chapter.
 """
 import json
@@ -19,6 +20,9 @@ _HERE = Path(__file__).resolve().parent
 ROOT = _HERE.parent if _HERE.name == "scripts" else _HERE
 OUT = ROOT / "index.html"
 TEMPLATE_DIR = _HERE / "template"
+EXAM_OUT = ROOT / "exam.html"
+EXAM_DIR = _HERE / "exam_template"
+QUESTIONS = ROOT / "questions" / "questions.json"
 SITE_TITLE = "AWS Certified Generative AI Developer（AIP-C01）まとめ"
 
 
@@ -87,6 +91,45 @@ def template() -> str:
     return page.replace("__CSS__", join("css/*.css")).replace("__JS__", join("js/*.js"))
 
 
+def embed(data) -> str:
+    """JSON that is safe inside a <script> element."""
+    return json.dumps(data, ensure_ascii=False).replace("</", "<\\/").replace("<!--", "<\\u0021--")
+
+
+def resolve_refs(q, pages):
+    """Turn the refs of an analysis into links to the heading on the notes site ("#<page>:<heading index>")."""
+    links = []
+    for r in q.get("analysis", {}).get("refs", []):
+        if r["page"] not in pages:
+            print(f"WARNING {q['id']}: no page {r['page']}, link left out")
+            continue
+        no, doc = pages[r["page"]]
+        names = [h[1] for h in headings(doc["md"])]
+        pos = names.index(r["heading"]) if r["heading"] in names else None
+        if pos is None:
+            print(f"WARNING {q['id']}: no heading \"{r['heading']}\" in {r['page']}, linking to the page")
+        links.append({"href": f"index.html#{r['page']}" + ("" if pos is None else f":{pos}"),
+                      "page": f"{no} {doc['title']}", "heading": "" if pos is None else r["heading"], "why": r["why"]})
+    return links
+
+
+def build_exam(chapters) -> int:
+    """Write exam.html. Image file names stay out of the public page."""
+    bank = json.loads(QUESTIONS.read_text(encoding="utf-8-sig"))["questions"] if QUESTIONS.exists() else []
+    questions = [{k: v for k, v in q.items() if k != "source_images"} for q in bank]
+    pages = {d["id"]: (f"{i}.{k}", d) for i, c in enumerate(chapters, 1) for k, d in enumerate(c["docs"], 1)}
+    for q in questions:
+        if "analysis" in q:
+            q["analysis"] = {**q["analysis"], "refs": resolve_refs(q, pages)}
+    data = {"chapters": [{"dir": c["dir"], "name": c["name"]} for c in chapters], "questions": questions}
+    css = (TEMPLATE_DIR / "css" / "01_base.css").read_text(encoding="utf-8") + (EXAM_DIR / "exam.css").read_text(encoding="utf-8")
+    js = "".join(f.read_text(encoding="utf-8") for f in sorted(EXAM_DIR.glob("*.js")))
+    page = (EXAM_DIR / "page.html").read_text(encoding="utf-8")
+    html = page.replace("__CSS__", css).replace("__JS__", js).replace("__DATA__", embed(data))
+    EXAM_OUT.write_text(html, encoding="utf-8")
+    return len(questions)
+
+
 def main():
     chapters = collect()
     data = {"top": top_page(chapters),
@@ -94,6 +137,7 @@ def main():
     payload = json.dumps(data, ensure_ascii=False).replace("</", "<\\/")
     html = template().replace("__TITLE__", SITE_TITLE).replace("__DATA__", payload)
     OUT.write_text(html, encoding="utf-8")
+    print(f"wrote {EXAM_OUT.name}: {build_exam(chapters)} questions")
     total = sum(len(c["docs"]) for c in chapters)
     print(f"wrote {OUT.name}: {len(chapters)} chapters, {total} pages")
     for i, c in enumerate(chapters, 1):

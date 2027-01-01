@@ -4568,6 +4568,1062 @@
           }
         ]
       }
+    },
+    {
+      "id": "q0041",
+      "question": "A company has set up Amazon Q Developer Pro licenses for all developers at the company. The company maintains a list of approved resources that developers must use when developing applications. The approved resources include internal libraries, proprietary algorithmic techniques, and sample code with approved styling.\n\nA new team of developers is using Amazon Q Developer to develop a new Java-based application. The company must ensure that the new developer team uses the company's approved resources. The company does not want to make project-level modifications.\n\nWhich solution will meet these requirements?",
+      "options": [
+        {
+          "key": "A",
+          "text": "Create a Git repository that contains all of the approved internal libraries, algorithms, and code samples. Include this Git repository in the application project locally as part of the workspace. Ensure that the developers use the @workspace context to retrieve suggestions from the Git repository."
+        },
+        {
+          "key": "B",
+          "text": "In the project root folder, create a folder named .amazonq/rules. Add the approved internal libraries, algorithms, and code samples to the folder."
+        },
+        {
+          "key": "C",
+          "text": "Create a folder in the application project named rules. Store the guidelines and code in the folder for Amazon Q Developer to reference product code suggestions."
+        },
+        {
+          "key": "D",
+          "text": "Create an Amazon Q Developer customization that includes the approved data sources. Ensure that the developers use the customization to develop the application."
+        }
+      ],
+      "select": 1,
+      "answer": [
+        "D"
+      ],
+      "answer_source": "image",
+      "explanation": "Một customization của Amazon Q Developer có thể tập trung các thư viện nội bộ, kỹ thuật độc quyền và code mẫu đã được công ty phê duyệt, đồng thời có thể gán cho nhóm mới. Nhờ đó gợi ý của Q dựa theo các tài nguyên đã phê duyệt mà không cần thêm file ở cấp dự án hay thay đổi workspace.",
+      "chapter": "12_developer_tools_services_you_should_know",
+      "source_images": [
+        "1.png",
+        "2.png"
+      ],
+      "needs_review": false,
+      "analysis": {
+        "scenario": "Công ty muốn gợi ý của Amazon Q Developer bám theo thư viện, thuật toán và code mẫu nội bộ cho nhóm Java mới. Câu hỏi thực chất: cấu hình việc này ở đâu để không phải đụng vào dự án.",
+        "requirements": [
+          "Gợi ý phải dựa trên thư viện, thuật toán và code mẫu **đã phê duyệt**",
+          "**Không sửa ở cấp dự án**: loại mọi cách thêm thư mục hoặc repo vào project",
+          "Đã có bản **Pro**: điều kiện để dùng customization"
+        ],
+        "options": {
+          "A": "- Phải đưa repo vào workspace của dự án, tức là **có thay đổi ở cấp dự án**.\n- Phụ thuộc vào việc từng người nhớ gõ `@workspace`.",
+          "B": "- `.amazonq/rules` là tính năng có thật, nhưng nằm **trong thư mục gốc của dự án**, trái với yêu cầu.\n- Nơi này dành cho quy tắc dạng Markdown (chuẩn code, quy ước), không phải kho thư viện và code mẫu.",
+          "C": "- Vẫn là thêm thư mục vào dự án.\n- Tên `rules` cũng sai: thư mục Q tự nhận là `.amazonq/rules`.",
+          "D": "- Admin tạo customization từ codebase nội bộ, rồi cấp quyền cho người dùng hoặc nhóm.\n- Developer chỉ cần **chọn customization trong IDE**, dự án giữ nguyên."
+        },
+        "diagrams": {
+          "A": "flowchart LR\n  G[\"Git repo<br/>code đã phê duyệt\"] --> W[\"✗ Đưa repo vào workspace<br/>sửa từng dự án\"]:::bad\n  W --> A[\"Developer phải<br/>gõ @workspace\"] --> Q[\"Amazon Q Developer\"]",
+          "B": "flowchart LR\n  L[\"Thư viện, code mẫu\"] --> R[\"✗ .amazonq/rules<br/>nằm trong thư mục gốc dự án\"]:::bad\n  R --> Q[\"Amazon Q Developer\"] --> S[\"Gợi ý code\"]",
+          "C": "flowchart LR\n  L[\"Hướng dẫn và code\"] --> R[\"✗ Thư mục rules trong dự án<br/>vẫn sửa dự án, sai tên thư mục\"]:::bad\n  R --> Q[\"Amazon Q Developer\"]",
+          "D": "flowchart LR\n  S[\"Codebase nội bộ<br/>đã phê duyệt\"] --> C[\"✓ Q Developer customization<br/>quản lý tập trung\"]:::ok\n  C --> I[\"Developer chọn<br/>customization trong IDE\"] --> G[\"✓ Gợi ý theo code nội bộ<br/>dự án không đổi\"]:::ok"
+        },
+        "compare": [
+          {
+            "need": "Dựa trên code nội bộ",
+            "cells": {
+              "A": "✓ qua @workspace",
+              "B": "△ hợp với quy tắc hơn là code",
+              "C": "✗ sai tên thư mục",
+              "D": "✓ học từ codebase"
+            }
+          },
+          {
+            "need": "Không sửa dự án",
+            "cells": {
+              "A": "✗ thêm repo",
+              "B": "✗ thêm thư mục",
+              "C": "✗ thêm thư mục",
+              "D": "✓ cấu hình tập trung"
+            }
+          },
+          {
+            "need": "Áp dụng cho cả nhóm",
+            "cells": {
+              "A": "△ tùy từng người",
+              "B": "△ từng dự án",
+              "C": "✗ không",
+              "D": "✓ cấp quyền theo nhóm"
+            }
+          }
+        ],
+        "note": "Customization định hướng gợi ý theo code nội bộ, chứ không bắt buộc tuyệt đối developer phải dùng tài nguyên đã phê duyệt. Vì vậy đáp án mới ghi thêm \"Ensure that the developers use the customization\".",
+        "refs": []
+      }
+    },
+    {
+      "id": "q0042",
+      "question": "An ecommerce company is using Amazon Bedrock to build a customer service AI assistant. The AI assistant needs to process over 50,000 customer inquiries every day. The AI assistant occasionally experiences traffic spikes of up to 150,000 inquiries every day during promotional events. Analysis shows that 40% of inquiries follow similar patterns that share the same context.\n\nA GenAI developer must design a solution that will ensure low latency and consistent performance for the AI assistant during traffic spikes.\n\nWhich solution will meet these requirements MOST cost-effectively?",
+      "options": [
+        {
+          "key": "A",
+          "text": "Configure latency-optimized inference by setting the latency parameter to optimized in the performance configuration of the request to Amazon Bedrock. Use prompt caching to handle the repetitive inquiries."
+        },
+        {
+          "key": "B",
+          "text": "Purchase provisioned throughput and model units (MUs) that are sized to handle peak traffic loads. Use Amazon ElastiCache (Redis OSS) to cache repetitive inquiries."
+        },
+        {
+          "key": "C",
+          "text": "Use Amazon Bedrock Agents and custom knowledge bases to pre-process customer inquiries. Configure cross-Region inference to distribute traffic."
+        },
+        {
+          "key": "D",
+          "text": "Use AWS Lambda functions to pre-process requests by using a custom prompt routing mechanism. Use Amazon DynamoDB as a caching layer to handle frequently asked questions."
+        }
+      ],
+      "select": 1,
+      "answer": [
+        "A"
+      ],
+      "answer_source": "image",
+      "explanation": "Latency-optimized inference giảm thời gian sinh câu trả lời của từng request khi tải tăng đột biến. Prompt caching nhắm thẳng vào 40% câu hỏi lặp lại cùng ngữ cảnh, giúp giảm phần tính toán lặp lại của model và tăng tính ổn định với chi phí thấp nhất. Cách này tránh phải trả tiền cho provisioned throughput luôn bật theo mức đỉnh, mà vẫn có độ trễ thấp cho phần lưu lượng được tái sử dụng nhiều.",
+      "chapter": "04_operational_efficiency_and_optimization",
+      "source_images": [
+        "3.png",
+        "4.png"
+      ],
+      "needs_review": false,
+      "analysis": {
+        "scenario": "Trợ lý chăm sóc khách hàng bình thường nhận 50.000 câu hỏi mỗi ngày, thỉnh thoảng tăng gấp 3. Cần giữ độ trễ thấp mà không trả tiền cho công suất nhàn rỗi, đồng thời tận dụng 40% câu hỏi có chung ngữ cảnh.",
+        "requirements": [
+          "**Độ trễ thấp**, ổn định khi tải tăng đột biến",
+          "**40% chung ngữ cảnh**: dấu hiệu của prompt caching",
+          "**MOST cost-effectively**: tải đỉnh chỉ thỉnh thoảng, tránh mua công suất cố định theo đỉnh"
+        ],
+        "options": {
+          "A": "- Chỉ cần đặt `performanceConfig.latency = optimized` trong request.\n- Prompt caching lưu **phần đầu prompt dùng chung**, nên câu hỏi chỉ cần giống ngữ cảnh, không cần giống từng chữ.",
+          "B": "- Hiệu năng ổn định, nhưng MU mua theo mức đỉnh sẽ **nhàn rỗi phần lớn thời gian**.\n- ElastiCache lưu cả câu trả lời và phải tự viết logic. Câu hỏi chỉ giống ngữ cảnh thì khó trúng cache theo khóa chính xác.",
+          "C": "- Cross-Region inference giúp chịu tải đột biến, nhưng agent và knowledge base **thêm bước xử lý**, tăng độ trễ và chi phí.\n- Không tận dụng được 40% ngữ cảnh lặp lại.",
+          "D": "- Phải **tự viết** cả phần định tuyến lẫn phần cache.\n- Không có gì làm cho bản thân bước inference nhanh hơn."
+        },
+        "diagrams": {
+          "A": "flowchart LR\n  U[\"Câu hỏi\"] --> P[\"✓ Prompt caching<br/>tái dùng ngữ cảnh chung\"]:::ok\n  P --> L[\"✓ Latency-optimized inference<br/>latency = optimized\"]:::ok --> R[\"Trả lời nhanh,<br/>trả tiền theo lượng dùng\"]",
+          "B": "flowchart LR\n  U[\"Câu hỏi\"] --> E[\"ElastiCache<br/>cache câu trả lời\"] --> P[\"✗ Provisioned throughput<br/>mua theo đỉnh, ngày thường lãng phí\"]:::bad --> R[\"Trả lời\"]",
+          "C": "flowchart LR\n  U[\"Câu hỏi\"] --> A[\"✗ Agent + knowledge base<br/>thêm bước, thêm độ trễ\"]:::bad --> X[\"Cross-Region inference<br/>phân tán tải\"] --> R[\"Trả lời\"]\n  A --> N[\"✗ Thiếu cache<br/>cho 40% ngữ cảnh chung\"]:::bad",
+          "D": "flowchart LR\n  U[\"Câu hỏi\"] --> L[\"✗ Lambda định tuyến<br/>phải tự viết\"]:::bad --> D[\"DynamoDB<br/>cache FAQ\"]\n  L --> B[\"Bedrock\"] --> N[\"✗ Thiếu tối ưu độ trễ<br/>khi inference\"]:::bad"
+        },
+        "compare": [
+          {
+            "need": "Độ trễ thấp",
+            "cells": {
+              "A": "✓ latency = optimized",
+              "B": "✓ công suất dành riêng",
+              "C": "✗ thêm bước agent",
+              "D": "△ chỉ nhanh khi trúng cache"
+            }
+          },
+          {
+            "need": "Tận dụng 40% chung ngữ cảnh",
+            "cells": {
+              "A": "✓ prompt caching",
+              "B": "△ cần câu hỏi trùng",
+              "C": "✗ không có",
+              "D": "△ chỉ câu FAQ trùng"
+            }
+          },
+          {
+            "need": "Chịu tải đột biến",
+            "cells": {
+              "A": "△ còn phụ thuộc quota",
+              "B": "✓ đủ cho mức đỉnh",
+              "C": "✓ nhiều Region",
+              "D": "△ không tăng quota model"
+            }
+          },
+          {
+            "need": "Chi phí",
+            "cells": {
+              "A": "✓ trả theo lượng dùng",
+              "B": "✗ trả cả lúc nhàn rỗi",
+              "C": "△ thêm token của agent",
+              "D": "△ tốn công tự viết"
+            }
+          }
+        ],
+        "note": "Đáp án A không bảo đảm công suất: latency-optimized inference chỉ hỗ trợ một số model và có quota riêng, vượt quota thì request chạy ở độ trễ thường. Đơn giá của nó cũng có thể cao hơn chế độ thường, nhưng vẫn hợp lý hơn việc mua MU theo mức đỉnh. Phần này viết theo kiến thức sẵn có, chưa tra lại tài liệu AWS.",
+        "refs": [
+          {
+            "page": "04_operational_efficiency_and_optimization/04_intelligent_caching_systems_for_genai.md",
+            "heading": "Prompt Caching",
+            "why": "Prompt caching lưu phần nào của prompt và cách sắp xếp prompt để trúng cache"
+          },
+          {
+            "page": "04_operational_efficiency_and_optimization/05_building_responsive_ai_systems.md",
+            "heading": "並列リクエスト・ストリーミング・Latency-optimized inference",
+            "why": "Cách bật latency-optimized inference và các chỉ số nó cải thiện"
+          },
+          {
+            "page": "04_operational_efficiency_and_optimization/03_maximizing_resource_utilization_and_throughput.md",
+            "heading": "Provisioned Throughput・使用率モニタリング・Auto-scaling",
+            "why": "Khi nào nên mua provisioned throughput"
+          },
+          {
+            "page": "04_operational_efficiency_and_optimization/10_amazon_bedrock_cross_region_inference.md",
+            "heading": "Cross-Region Inference の概要",
+            "why": "Cross-Region inference giải quyết vấn đề gì"
+          }
+        ]
+      }
+    },
+    {
+      "id": "q0043",
+      "question": "A legal research company has a Retrieval Augmented Generation (RAG) application that uses Amazon Bedrock and Amazon OpenSearch Service. The application stores 768-dimensional vector embeddings for 15 million legal documents, including statutes, court rulings, and case summaries.\n\nThe company's current chunking strategy segments text into fixed-length blocks of 500 tokens. The current chunking strategy often splits contextually linked information such as legal arguments, court opinions, or statute references across separate chunks. Researchers report that generated outputs frequently omit key context or cite outdated legal information.\n\nRecent application logs show a 40% increase in response times. The p95 latency metric exceeds 2 seconds. The company expects storage needs for the application to grow from 90 GB to 360 GB within a year.\n\nThe company needs a solution to improve retrieval relevance and system performance at scale.\n\nWhich solution will meet these requirements?",
+      "options": [
+        {
+          "key": "A",
+          "text": "Increase the embedding vector dimensionality from 768 to 4,096 without changing the existing chunking or pre-processing strategy."
+        },
+        {
+          "key": "B",
+          "text": "Replace dynamic retrieval with static, pre-written summaries that are stored in Amazon S3. Use Amazon CloudFront to serve the summaries to reduce compute demand and improve predictability."
+        },
+        {
+          "key": "C",
+          "text": "Update the chunking strategy to use semantic boundaries such as complete legal arguments, clauses, or sections rather than fixed token limits. Regenerate vector embeddings to align with the new chunk structure."
+        },
+        {
+          "key": "D",
+          "text": "Migrate from OpenSearch Service to Amazon DynamoDB. Implement keyword-based indexes to enable faster lookups for legal concepts."
+        }
+      ],
+      "select": 1,
+      "answer": [
+        "C"
+      ],
+      "answer_source": "image",
+      "explanation": "Semantic chunking giữ các nội dung pháp lý liên quan (lập luận, ý kiến tòa án, tham chiếu điều luật) ở cùng nhau, nên tăng độ liên quan khi truy xuất, giảm tình trạng thiếu ngữ cảnh và trích dẫn lỗi thời do đoạn liên quan bị cắt rời. Tạo lại embedding theo ranh giới chunk mới giúp nâng chất lượng vector search. Truy xuất đúng trọng tâm hơn cũng giảm lượng ngữ cảnh không liên quan phải xử lý mỗi truy vấn, nhờ đó giảm độ trễ và mở rộng hiệu quả hơn khi dung lượng tăng.",
+      "chapter": "01_generative_ai_fundamentals_and_bedrock",
+      "source_images": [
+        "5.png",
+        "6.png"
+      ],
+      "needs_review": false,
+      "analysis": {
+        "scenario": "Hệ thống RAG pháp lý cắt văn bản cứng theo 500 token nên lập luận và điều luật bị chia đôi, câu trả lời thiếu ngữ cảnh. Cần sửa đúng nguyên nhân gốc là cách chunking, đồng thời giữ hiệu năng khi dữ liệu tăng gấp 4.",
+        "requirements": [
+          "**Retrieval relevance**: không cắt rời nội dung liên quan",
+          "**Performance at scale**: p95 đang vượt 2 giây, dữ liệu tăng từ 90 GB lên 360 GB",
+          "Nguyên nhân đề nêu rõ là **fixed-length chunking**"
+        ],
+        "options": {
+          "A": "- Chunk vẫn bị cắt sai chỗ, nên vector dài hơn cũng chỉ mô tả **đoạn văn thiếu ý**.\n- Số chiều tăng hơn 5 lần làm tăng bộ nhớ, dung lượng và thời gian tìm kiếm.",
+          "B": "- Nhanh, nhưng **bỏ luôn việc truy xuất theo câu hỏi**. Bản tóm tắt viết sẵn không trả lời được câu hỏi pháp lý bất kỳ và dễ lỗi thời.",
+          "C": "- Cắt theo lập luận, điều khoản, mục nên mỗi chunk **trọn một ý**.\n- Đổi chunk thì **bắt buộc tạo lại embedding**, vì vector cũ gắn với đoạn văn cũ.",
+          "D": "- Index theo từ khóa **mất khả năng tìm theo ngữ nghĩa**.\n- Phải chuyển cả kho dữ liệu mà lỗi chunking vẫn còn."
+        },
+        "diagrams": {
+          "A": "flowchart LR\n  D[\"Văn bản luật\"] --> F[\"✗ Vẫn cắt cứng 500 token<br/>ý vẫn bị chia đôi\"]:::bad --> E[\"✗ Vector 4.096 chiều<br/>nặng và chậm hơn\"]:::bad --> O[\"OpenSearch\"]",
+          "B": "flowchart LR\n  U[\"Câu hỏi bất kỳ\"] --> C[\"CloudFront\"] --> S[\"✗ Tóm tắt viết sẵn trên S3<br/>không truy xuất theo câu hỏi\"]:::bad",
+          "C": "flowchart LR\n  D[\"Văn bản luật\"] --> S[\"✓ Cắt theo ngữ nghĩa<br/>lập luận, điều khoản, mục\"]:::ok --> E[\"✓ Tạo lại embedding<br/>khớp chunk mới\"]:::ok --> O[\"OpenSearch\"] --> M[\"Bedrock<br/>nhận đủ ngữ cảnh\"]",
+          "D": "flowchart LR\n  O[\"OpenSearch\"] -->|\"chuyển dữ liệu\"| D[\"DynamoDB\"] --> K[\"✗ Index từ khóa<br/>mất tìm kiếm ngữ nghĩa\"]:::bad\n  D --> N[\"✗ Thiếu sửa chunking\"]:::bad"
+        },
+        "compare": [
+          {
+            "need": "Sửa lỗi cắt rời ngữ cảnh",
+            "cells": {
+              "A": "✗ chunk giữ nguyên",
+              "B": "✗ bỏ truy xuất",
+              "C": "✓ cắt theo ý",
+              "D": "✗ không sửa"
+            }
+          },
+          {
+            "need": "Tìm theo ngữ nghĩa",
+            "cells": {
+              "A": "✓ vẫn có",
+              "B": "✗ không còn",
+              "C": "✓ tốt hơn",
+              "D": "✗ chỉ từ khóa"
+            }
+          },
+          {
+            "need": "Hiệu năng khi tăng dữ liệu",
+            "cells": {
+              "A": "✗ vector nặng hơn 5 lần",
+              "B": "✓ nội dung tĩnh",
+              "C": "△ ít ngữ cảnh thừa hơn",
+              "D": "△ nhanh nhưng sai cách tìm"
+            }
+          }
+        ],
+        "note": "Semantic chunking không tự xử lý được **luật đã hết hiệu lực**: thực tế cần thêm metadata (ngày hiệu lực, trạng thái) để lọc và đồng bộ lại dữ liệu. Nó cũng chỉ cải thiện độ trễ gián tiếp, dữ liệu 360 GB vẫn cần tính lại shard và cấu hình OpenSearch. C đúng vì là lựa chọn duy nhất sửa nguyên nhân gốc.",
+        "refs": [
+          {
+            "page": "01_generative_ai_fundamentals_and_bedrock/03_retrieval_augmented_generation_rag.md",
+            "heading": "チャンキングの詳細",
+            "why": "Semantic chunking là gì và các cách thực hiện"
+          },
+          {
+            "page": "01_generative_ai_fundamentals_and_bedrock/03_retrieval_augmented_generation_rag.md",
+            "heading": "メタデータによる検索の最適化",
+            "why": "Dùng metadata như ngày tạo để tránh lấy tài liệu cũ"
+          },
+          {
+            "page": "01_generative_ai_fundamentals_and_bedrock/03_retrieval_augmented_generation_rag.md",
+            "heading": "Embeddings の最適化",
+            "why": "Vì sao vector ít chiều hơn thì rẻ hơn"
+          }
+        ]
+      }
+    },
+    {
+      "id": "q0044",
+      "question": "A company is developing a generative AI (GenAI)-powered customer support application that uses Amazon Bedrock foundation models (FMs). The application must maintain conversational context across multiple interactions with the same user. The application must run clarification workflows to handle ambiguous user queries. The company must store encrypted records of each user conversation to use for personalization. The application must be able to handle thousands of concurrent users while responding to each user quickly.\n\nWhich solution will meet these requirements?",
+      "options": [
+        {
+          "key": "A",
+          "text": "Use an AWS Step Functions Express workflow to orchestrate conversation flow. Invoke AWS Lambda functions to run clarification logic. Store conversation history in Amazon RDS and use session IDs as the primary key."
+        },
+        {
+          "key": "B",
+          "text": "Use an AWS Step Functions Standard workflow to orchestrate clarification workflows. Include Wait for a Callback patterns to manage the workflows. Store conversation history in Amazon DynamoD Purchase on-demand capacity and configure server-side encryption."
+        },
+        {
+          "key": "C",
+          "text": "Deploy the application by using an Amazon API Gateway REST API to route user requests to an AWS Lambda function to update and retrieve conversation context. Store conversation history in Amazon S3 and configure server-side encryption. Save each interaction as a separate JSON file."
+        },
+        {
+          "key": "D",
+          "text": "Use AWS Lambda functions to call Amazon Bedrock inference APIs. Use Amazon SQS queues to orchestrate clarification steps. Store conversation history in an Amazon ElastiCache (Redis OSS) cluster. Configure encryption at rest."
+        }
+      ],
+      "select": 1,
+      "answer": [
+        "B"
+      ],
+      "answer_source": "image",
+      "explanation": "Step Functions Standard phù hợp với quy trình làm rõ nhiều bước và hỗ trợ callback khi workflow cần tạm dừng chờ người dùng nhập thêm. Lưu lịch sử hội thoại trong DynamoDB với on-demand capacity giúp mở rộng cho hàng nghìn người dùng đồng thời với độ trễ đọc/ghi thấp, còn server-side encryption của DynamoDB đáp ứng yêu cầu lưu hội thoại được mã hóa để cá nhân hóa.",
+      "chapter": "06_more_tools_for_building_ai_applications",
+      "source_images": [
+        "7.png",
+        "8.png"
+      ],
+      "needs_review": false,
+      "analysis": {
+        "scenario": "Chatbot hỗ trợ khách hàng phải hỏi lại khi câu hỏi mơ hồ, tức là workflow phải dừng chờ người dùng trả lời. Ngoài ra cần nơi lưu hội thoại bền vững, có mã hóa và đọc ghi nhanh.",
+        "requirements": [
+          "**Clarification workflow**: dừng chờ người dùng trả lời không biết bao lâu",
+          "Lưu hội thoại **mã hóa**, lâu dài để cá nhân hóa",
+          "**Hàng nghìn người dùng đồng thời**, phản hồi nhanh"
+        ],
+        "options": {
+          "A": "- Express workflow chạy tối đa **5 phút** và **không hỗ trợ Wait for Callback**, nên không chờ người dùng được.\n- RDS dễ nghẽn kết nối khi tải cao, và phương án không nhắc đến mã hóa.",
+          "B": "- Standard chạy tối đa **1 năm**, dùng task token để dừng đến khi người dùng trả lời.\n- DynamoDB on-demand tự co giãn, đọc ghi ở mức mili giây, có mã hóa phía máy chủ.",
+          "C": "- Có mã hóa, nhưng mỗi lượt là một file JSON thì muốn dựng lại ngữ cảnh phải **đọc nhiều object**, chậm dần theo độ dài hội thoại.\n- Không có phần điều phối quy trình làm rõ.",
+          "D": "- SQS chỉ chuyển message, **không giữ trạng thái** của quy trình nhiều bước.\n- ElastiCache nhanh nhưng là bộ nhớ đệm, không hợp làm nơi **lưu hồ sơ lâu dài**."
+        },
+        "diagrams": {
+          "A": "flowchart LR\n  U[\"Người dùng\"] --> E[\"✗ Express workflow<br/>tối đa 5 phút, không có callback\"]:::bad --> L[\"Lambda<br/>logic làm rõ\"] --> R[\"✗ RDS<br/>dễ nghẽn kết nối, không nhắc mã hóa\"]:::bad",
+          "B": "flowchart LR\n  U[\"Người dùng\"] --> S[\"Step Functions<br/>Standard\"] --> W[\"✓ Wait for Callback<br/>dừng chờ người dùng làm rõ\"]:::ok --> B[\"Bedrock FM\"]:::extra\n  S --> D[\"✓ DynamoDB on-demand<br/>nhanh, mã hóa, tự co giãn\"]:::ok",
+          "C": "flowchart LR\n  U[\"Người dùng\"] --> A[\"API Gateway\"] --> L[\"Lambda\"] --> S[\"✗ S3, mỗi lượt 1 file JSON<br/>dựng lại ngữ cảnh chậm\"]:::bad\n  L --> N[\"✗ Thiếu điều phối<br/>quy trình làm rõ\"]:::bad",
+          "D": "flowchart LR\n  U[\"Người dùng\"] --> L[\"Lambda\"] --> B[\"Bedrock\"]\n  L --> Q[\"✗ SQS<br/>không giữ trạng thái quy trình\"]:::bad\n  L --> E[\"✗ ElastiCache<br/>không hợp lưu hồ sơ lâu dài\"]:::bad"
+        },
+        "compare": [
+          {
+            "need": "Dừng chờ người dùng làm rõ",
+            "cells": {
+              "A": "✗ không có callback",
+              "B": "✓ Wait for Callback",
+              "C": "✗ không điều phối",
+              "D": "✗ phải tự quản lý"
+            }
+          },
+          {
+            "need": "Lưu lâu dài, có mã hóa",
+            "cells": {
+              "A": "△ không nhắc mã hóa",
+              "B": "✓ DynamoDB + SSE",
+              "C": "✓ S3 + SSE",
+              "D": "△ cache, dễ mất dữ liệu"
+            }
+          },
+          {
+            "need": "Nhanh với nhiều người dùng",
+            "cells": {
+              "A": "△ nghẽn kết nối",
+              "B": "✓ on-demand, mili giây",
+              "C": "✗ đọc nhiều file nhỏ",
+              "D": "✓ trong bộ nhớ"
+            }
+          }
+        ],
+        "note": "Phương án B trong ảnh bị lỗi chữ: \"Amazon DynamoD Purchase on-demand capacity\" có lẽ là \"Amazon DynamoDB. Purchase on-demand capacity\". Nội dung được giữ nguyên như ảnh.",
+        "refs": [
+          {
+            "page": "06_more_tools_for_building_ai_applications/04_aws_step_functions.md",
+            "heading": "Step Functions とは",
+            "why": "Thời gian chạy tối đa và khả năng chờ của Step Functions"
+          },
+          {
+            "page": "02_managing_data_for_generative_ai/11_amazon_dynamodb.md",
+            "heading": "生成 AI における DynamoDB",
+            "why": "Dùng DynamoDB để lưu lịch sử chat"
+          },
+          {
+            "page": "03_agentic_ai/01_llm_agents_in_bedrock.md",
+            "heading": "メモリの追加",
+            "why": "Các nơi có thể lưu bộ nhớ hội thoại"
+          }
+        ]
+      }
+    },
+    {
+      "id": "q0045",
+      "question": "A financial services company needs to pre-process unstructured data such as customer transcripts, financial reports, and documentation. The company stores the unstructured data in Amazon S3 to support an Amazon Bedrock application.\n\nThe company must validate data quality, create auditable metadata, monitor data metrics, and customize text chunking to optimize foundation model (FM) performance.\n\nWhich solution will meet these requirements with the LEAST development effort?",
+      "options": [
+        {
+          "key": "A",
+          "text": "Use Amazon SageMaker Data Wrangler to create a data flow. Configure Amazon CloudWatch metrics and alarms to monitor data quality. Use a custom AWS Lambda function to pre-process the data. Load processed data into Amazon Bedrock."
+        },
+        {
+          "key": "B",
+          "text": "Set up an AWS Glue crawler to catalog data sources. Create AWS Glue ETL jobs to run custom transformation scripts. Use AWS Glue Data Quality to validate and monitor data quality. Load processed data into Amazon Bedrock."
+        },
+        {
+          "key": "C",
+          "text": "Use Amazon Comprehend to extract entities. Create an AWS Lambda function to chunk text. Run Amazon Athena to query and validate data quality. Load processed data into Amazon Bedrock."
+        },
+        {
+          "key": "D",
+          "text": "Create an AWS Step Functions workflow to orchestrate data pre-processing tasks. Run custom code on Amazon EC2 instances to process the data. Use Amazon SageMaker Model Monitor to monitor data quality. Load processed data into Amazon Bedrock."
+        }
+      ],
+      "select": 1,
+      "answer": [
+        "B"
+      ],
+      "answer_source": "image",
+      "explanation": "AWS Glue cung cấp khả năng nạp và biến đổi dữ liệu được quản lý sẵn: crawler để lập catalog, ETL job để tiền xử lý tùy chỉnh (gồm cả logic chunking), và AWS Glue Data Quality để kiểm tra, đo lường và giám sát với các rule và kết quả có thể kiểm toán. Cách này giảm tối đa code ứng dụng tự viết, đồng thời tạo ra pipeline tiền xử lý có quản trị và quan sát được, chuẩn bị dữ liệu S3 cho Amazon Bedrock.",
+      "chapter": "02_managing_data_for_generative_ai",
+      "source_images": [
+        "9.png",
+        "10.png",
+        "11.png"
+      ],
+      "needs_review": false,
+      "analysis": {
+        "scenario": "Công ty cần một pipeline tiền xử lý văn bản trên S3 cho Bedrock, gồm bốn việc: kiểm tra chất lượng, tạo metadata, giám sát và chunking tùy chỉnh. Cần chọn bộ công cụ có sẵn nhiều phần nhất.",
+        "requirements": [
+          "**Validate + monitor** chất lượng dữ liệu",
+          "**Auditable metadata**: gợi ý Glue Data Catalog",
+          "**Customize chunking**: phải chạy được script riêng",
+          "**LEAST development effort**: ưu tiên tính năng có sẵn"
+        ],
+        "options": {
+          "A": "- Data Wrangler chủ yếu dành cho **dữ liệu dạng bảng** phục vụ ML.\n- CloudWatch không tự biết chất lượng dữ liệu: phải **tự tính và đẩy metric**, thêm Lambda tự viết.",
+          "B": "- Một họ dịch vụ lo đủ bốn việc: crawler ghi metadata vào **Data Catalog**, ETL job chạy script chunking, **Data Quality** kiểm tra bằng rule và gửi kết quả sang CloudWatch.",
+          "C": "- Comprehend trích xuất thực thể, **không kiểm tra chất lượng**.\n- Với Athena phải tự viết truy vấn SQL kiểm tra và tự lên lịch, không có giám sát sẵn.",
+          "D": "- Code trên EC2 là cách **tốn công nhất**: tự viết và tự quản lý máy chủ.\n- Model Monitor giám sát **model đã triển khai** trên SageMaker, không phải tài liệu trên S3."
+        },
+        "diagrams": {
+          "A": "flowchart LR\n  S[\"S3\"] --> W[\"✗ Data Wrangler<br/>hợp với dữ liệu dạng bảng\"]:::bad --> L[\"✗ Lambda<br/>tự viết tiền xử lý\"]:::bad --> B[\"Bedrock\"]\n  L --> C[\"CloudWatch<br/>phải tự đẩy metric\"]",
+          "B": "flowchart TD\n  S[\"S3<br/>văn bản thô\"] --> C[\"✓ Glue crawler<br/>metadata vào Data Catalog\"]:::ok --> E[\"✓ Glue ETL job<br/>script chunking riêng\"]:::ok --> Q[\"✓ Glue Data Quality<br/>rule kiểm tra và giám sát\"]:::ok --> B[\"Bedrock\"]",
+          "C": "flowchart LR\n  S[\"S3\"] --> C[\"Comprehend<br/>trích xuất thực thể\"] --> L[\"Lambda<br/>chunking\"] --> A[\"✗ Athena<br/>tự viết SQL kiểm tra chất lượng\"]:::bad --> B[\"Bedrock\"]\n  A --> N[\"✗ Thiếu giám sát<br/>có sẵn\"]:::bad",
+          "D": "flowchart LR\n  F[\"Step Functions\"] --> E[\"✗ Code riêng trên EC2<br/>tốn công nhất\"]:::bad --> M[\"✗ Model Monitor<br/>dành cho model, không phải tài liệu\"]:::bad --> B[\"Bedrock\"]"
+        },
+        "compare": [
+          {
+            "need": "Kiểm tra và giám sát chất lượng",
+            "cells": {
+              "A": "△ tự đẩy metric",
+              "B": "✓ Glue Data Quality",
+              "C": "△ tự viết SQL",
+              "D": "✗ sai công cụ"
+            }
+          },
+          {
+            "need": "Metadata kiểm toán được",
+            "cells": {
+              "A": "✗ không rõ",
+              "B": "✓ Data Catalog",
+              "C": "✗ chỉ có thực thể",
+              "D": "✗ không có"
+            }
+          },
+          {
+            "need": "Chunking tùy chỉnh",
+            "cells": {
+              "A": "✓ Lambda",
+              "B": "✓ ETL script",
+              "C": "✓ Lambda",
+              "D": "✓ code trên EC2"
+            }
+          },
+          {
+            "need": "Ít công phát triển",
+            "cells": {
+              "A": "△ nhiều mảnh ghép",
+              "B": "✓ cùng một họ dịch vụ",
+              "C": "△ nhiều mảnh ghép",
+              "D": "✗ tự làm gần hết"
+            }
+          }
+        ],
+        "note": "Glue Data Quality chạy rule trên dữ liệu dạng bảng, nên với văn bản phi cấu trúc thì ETL job phải đưa về dạng hàng/cột (ví dụ mỗi chunk một dòng) trước. Vẫn phải viết script chunking, \"LEAST\" ở đây là ít nhất so với ba phương án còn lại.",
+        "refs": [
+          {
+            "page": "02_managing_data_for_generative_ai/04_aws_glue.md",
+            "heading": "AWS Glue Data Quality の概要",
+            "why": "Cách tạo rule và dùng kết quả kiểm tra"
+          },
+          {
+            "page": "02_managing_data_for_generative_ai/04_aws_glue.md",
+            "heading": "Glue Crawler / Data Catalog",
+            "why": "Crawler tạo metadata gì, lưu ở đâu"
+          },
+          {
+            "page": "02_managing_data_for_generative_ai/03_sagemaker_data_wrangler.md",
+            "heading": "SageMaker Data Wrangler の概要",
+            "why": "Data Wrangler dùng cho việc gì"
+          },
+          {
+            "page": "05_managing_models_with_sagemaker_ai/06_sagemaker_model_monitor_and_clarify.md",
+            "heading": "SageMaker Model Monitor の概要",
+            "why": "Vì sao Model Monitor không phải công cụ kiểm tra tài liệu"
+          }
+        ]
+      }
+    },
+    {
+      "id": "q0046",
+      "question": "A company uses Amazon Bedrock to build a Retrieval Augmented Generation (RAG) system. The RAG system uses an Amazon Bedrock knowledge base that is based on an Amazon S3 bucket as the data source for emergency news video content. The system retrieves transcripts, archived reports, and related documents from the S3 bucket.\n\nThe RAG system uses state-of-the-art embedding models and a high-performing retrieval setup. However, users report slow responses and irrelevant results, which cause decreased user satisfaction. The company notices that vector searches are evaluating too many documents across too many content types and over long periods of time.\n\nThe company determines that the underlying models will not benefit from additional fine tuning. The company must improve retrieval accuracy by applying smarter constraints. The company wants a solution that requires minimal changes to the existing architecture.\n\nWhich solution will meet these requirements?",
+      "options": [
+        {
+          "key": "A",
+          "text": "Enhance embeddings by using a domain-adapted model that is specifically trained on emergency news content for improved vector similarity."
+        },
+        {
+          "key": "B",
+          "text": "Migrate to Amazon OpenSearch Service. Use vector fields and metadata filters to define the scope of results retrieval."
+        },
+        {
+          "key": "C",
+          "text": "Enable metadata-aware filtering within the Amazon Bedrock knowledge base by indexing S3 object metadata."
+        },
+        {
+          "key": "D",
+          "text": "Migrate to an Amazon Q Business index to perform structured metadata filtering and document categorization during retrieval."
+        }
+      ],
+      "select": 1,
+      "answer": [
+        "C"
+      ],
+      "answer_source": "image",
+      "explanation": "Bật lọc theo metadata trong knowledge base Bedrock hiện có cho phép bộ truy xuất giới hạn tìm kiếm theo các thuộc tính như loại nội dung, khoảng thời gian, nguồn hoặc phân đoạn chương trình, dựa trên metadata của object S3 đã được index. Cách này giảm số vector phải đánh giá, tăng độ liên quan và giảm độ trễ, với thay đổi kiến trúc tối thiểu so với việc chuyển vector store sang dịch vụ khác.",
+      "chapter": "01_generative_ai_fundamentals_and_bedrock",
+      "source_images": [
+        "12.png",
+        "13.png"
+      ],
+      "needs_review": false,
+      "analysis": {
+        "scenario": "RAG tin khẩn cấp đang tìm trên quá nhiều loại nội dung và khoảng thời gian quá dài nên vừa chậm vừa lạc đề. Cần thu hẹp phạm vi tìm kiếm ngay trong knowledge base hiện có.",
+        "requirements": [
+          "**Smarter constraints**: lọc theo loại nội dung và thời gian trước khi tìm",
+          "Model **không cần** fine-tune thêm",
+          "**Minimal changes**: giữ nguyên knowledge base và S3"
+        ],
+        "options": {
+          "A": "- Đề đã nói embedding đang tốt và model **không hưởng lợi từ việc huấn luyện thêm**.\n- Vẫn phải quét toàn bộ tài liệu vì không có bộ lọc.",
+          "B": "- Lọc metadata đúng hướng, nhưng phải **chuyển hệ thống** trong khi knowledge base đã có sẵn khả năng này.",
+          "C": "- Gắn thuộc tính như `content_type`, `date` cho tài liệu, rồi truyền bộ lọc khi gọi truy vấn.\n- Ít vector phải xét hơn, kiến trúc giữ nguyên.",
+          "D": "- Q Business là trợ lý doanh nghiệp có index riêng. Chuyển sang đó là **thay cả phần truy xuất**, không phải thay đổi tối thiểu."
+        },
+        "diagrams": {
+          "A": "flowchart LR\n  Q[\"Câu hỏi\"] --> E[\"✗ Model embedding mới<br/>đề nói không cần huấn luyện thêm\"]:::bad --> V[\"✗ Thiếu bộ lọc<br/>vẫn quét mọi tài liệu\"]:::bad",
+          "B": "flowchart LR\n  K[\"Knowledge base<br/>hiện có\"] --> M[\"✗ Chuyển sang OpenSearch<br/>thay đổi kiến trúc\"]:::bad --> F[\"Lọc theo metadata\"]",
+          "C": "flowchart LR\n  S[\"S3<br/>tài liệu + metadata\"] --> K[\"Knowledge base<br/>hiện có\"] --> F[\"✓ Lọc metadata<br/>loại nội dung, thời gian\"]:::ok --> V[\"Tìm trên<br/>ít vector hơn\"] --> R[\"Kết quả nhanh<br/>và đúng hơn\"]",
+          "D": "flowchart LR\n  K[\"Knowledge base<br/>hiện có\"] --> Q[\"✗ Chuyển sang Q Business<br/>thay cả phần truy xuất\"]:::bad --> F[\"Lọc theo metadata\"]"
+        },
+        "compare": [
+          {
+            "need": "Thu hẹp phạm vi tìm kiếm",
+            "cells": {
+              "A": "✗ không có bộ lọc",
+              "B": "✓ metadata filter",
+              "C": "✓ metadata filter",
+              "D": "✓ có lọc"
+            }
+          },
+          {
+            "need": "Ít thay đổi kiến trúc",
+            "cells": {
+              "A": "✗ đổi model, tạo lại vector",
+              "B": "✗ chuyển hệ thống",
+              "C": "✓ giữ nguyên",
+              "D": "✗ chuyển hệ thống"
+            }
+          },
+          {
+            "need": "Không cần huấn luyện model",
+            "cells": {
+              "A": "✗ cần",
+              "B": "✓",
+              "C": "✓",
+              "D": "✓"
+            }
+          }
+        ],
+        "note": "Cụm \"indexing S3 object metadata\" dễ gây hiểu nhầm: với nguồn S3, knowledge base đọc metadata từ **file đi kèm** dạng `<tên file>.metadata.json`, không phải tự lấy metadata hệ thống của object. Sau khi thêm file cần sync lại. Phần này viết theo kiến thức sẵn có, chưa tra lại tài liệu AWS.",
+        "refs": [
+          {
+            "page": "01_generative_ai_fundamentals_and_bedrock/03_retrieval_augmented_generation_rag.md",
+            "heading": "メタデータによる検索の最適化",
+            "why": "Khai báo metadata cho knowledge base và dùng để cải thiện tìm kiếm"
+          },
+          {
+            "page": "03_agentic_ai/06_amazon_q_apps.md",
+            "heading": "Amazon Q Business",
+            "why": "Q Business dùng cho mục đích gì"
+          }
+        ]
+      }
+    },
+    {
+      "id": "q0047",
+      "question": "A financial services company is creating a Retrieval Augmented Generation (RAG) application that uses Amazon Bedrock to generate summaries of market activities. The application relies on a vector database that stores a small proprietary dataset that has a low index count. The application must perform similarity searches. The Amazon Bedrock model's responses must maximize accuracy and maintain high performance.\n\nThe company needs to configure the vector database and integrate it with the application.\n\nWhich solution will meet these requirements?",
+      "options": [
+        {
+          "key": "A",
+          "text": "Launch an Amazon MemoryDB cluster and configure the index by using the Flat algorithm. Configure a horizontal scaling policy based on performance metrics."
+        },
+        {
+          "key": "B",
+          "text": "Launch an Amazon MemoryDB cluster and configure the index by using the Hierarchical Navigable Small World (HNSW) algorithm. Configure a vertical policy based on performance metrics."
+        },
+        {
+          "key": "C",
+          "text": "Launch an Amazon Aurora PostgresSQL cluster and configure the index by using the Inverted File with Flat Compression (IVFFlat) algorithm. Configure the instance class to scale to a larger size when the load increases."
+        },
+        {
+          "key": "D",
+          "text": "Launch an Amazon DocumentDB cluster that has an Inverted File with Flat Compression (IVFFlat) index and a high probe value. Configure connections to the cluster as a replica set Distribute reads to replica instances."
+        }
+      ],
+      "select": 1,
+      "answer": [
+        "A"
+      ],
+      "answer_source": "image",
+      "explanation": "Với tập dữ liệu nội bộ nhỏ và số lượng index thấp, index vector Flat (chính xác) cho độ chính xác truy xuất cao nhất vì nó tìm kiếm vét cạn thay vì tìm láng giềng gần đúng. Do dữ liệu nhỏ, tìm kiếm Flat vẫn giữ được hiệu năng tốt, và việc dùng MemoryDB với horizontal scaling theo metric hiệu năng giúp duy trì tìm kiếm tương đồng độ trễ thấp khi lượng request biến động.",
+      "chapter": "11_database_services_you_should_know",
+      "source_images": [
+        "14.png",
+        "15.png"
+      ],
+      "needs_review": false,
+      "analysis": {
+        "scenario": "Dữ liệu vector nhỏ, cần kết quả chính xác nhất mà vẫn nhanh. Câu hỏi thực chất: chọn thuật toán index nào khi dữ liệu nhỏ.",
+        "requirements": [
+          "**Small dataset, low index count**: vét cạn vẫn đủ nhanh",
+          "**Maximize accuracy**: ưu tiên tìm kiếm chính xác, không phải gần đúng",
+          "**High performance**: ưu tiên kho dữ liệu trong bộ nhớ"
+        ],
+        "options": {
+          "A": "- Flat so sánh với **mọi vector** nên trả về kết quả chính xác. Dữ liệu nhỏ thì chi phí vét cạn không đáng kể.\n- MemoryDB chạy trong bộ nhớ nên độ trễ thấp.",
+          "B": "- HNSW là tìm **gần đúng**: đổi một phần độ chính xác lấy tốc độ, chỉ đáng khi dữ liệu lớn.",
+          "C": "- IVFFlat chia vector thành cụm và chỉ tìm ở một số cụm, nên **có thể bỏ sót** kết quả.\n- Đổi instance class để tăng tải thường gây gián đoạn.",
+          "D": "- Probe cao giúp IVFFlat chính xác hơn, nhưng **chậm dần** về phía vét cạn.\n- Vẫn không nhanh bằng kho dữ liệu trong bộ nhớ."
+        },
+        "diagrams": {
+          "A": "flowchart LR\n  Q[\"Vector câu hỏi\"] --> F[\"✓ MemoryDB + Flat<br/>so với mọi vector, chính xác\"]:::ok --> S[\"✓ Dữ liệu nhỏ<br/>vét cạn vẫn nhanh\"]:::ok --> B[\"Bedrock<br/>tóm tắt thị trường\"]",
+          "B": "flowchart LR\n  Q[\"Vector câu hỏi\"] --> H[\"✗ MemoryDB + HNSW<br/>gần đúng, có thể bỏ sót\"]:::bad --> B[\"Bedrock\"]",
+          "C": "flowchart LR\n  Q[\"Vector câu hỏi\"] --> I[\"✗ Aurora + IVFFlat<br/>chỉ tìm trong vài cụm\"]:::bad --> S[\"Tăng instance class<br/>khi tải tăng\"] --> B[\"Bedrock\"]",
+          "D": "flowchart LR\n  Q[\"Vector câu hỏi\"] --> I[\"✗ DocumentDB + IVFFlat<br/>probe cao thì chậm, vẫn gần đúng\"]:::bad --> R[\"Đọc từ replica\"] --> B[\"Bedrock\"]"
+        },
+        "compare": [
+          {
+            "need": "Độ chính xác tối đa",
+            "cells": {
+              "A": "✓ Flat, chính xác",
+              "B": "✗ HNSW, gần đúng",
+              "C": "✗ IVFFlat, gần đúng",
+              "D": "△ probe cao, gần sát"
+            }
+          },
+          {
+            "need": "Nhanh với dữ liệu nhỏ",
+            "cells": {
+              "A": "✓ trong bộ nhớ",
+              "B": "✓ trong bộ nhớ",
+              "C": "△ dựa trên đĩa",
+              "D": "△ probe cao thì chậm"
+            }
+          },
+          {
+            "need": "Cách mở rộng",
+            "cells": {
+              "A": "△ chỉ thêm được replica",
+              "B": "✓ scale dọc được hỗ trợ",
+              "C": "△ dễ gián đoạn",
+              "D": "✓ replica đọc"
+            }
+          }
+        ],
+        "note": "Tài liệu AWS ghi vector search của MemoryDB chỉ chạy trên **một shard, không hỗ trợ horizontal scaling**, chỉ hỗ trợ scale dọc và thêm replica ([vector search limits](https://docs.aws.amazon.com/memorydb/latest/devguide/vector-search-limits.html)). Vì vậy phần \"horizontal scaling policy\" của A chỉ hợp lý nếu hiểu là thêm replica. A vẫn là lựa chọn tốt nhất nhờ thuật toán Flat.",
+        "refs": [
+          {
+            "page": "11_database_services_you_should_know/02_amazon_elasticache_and_memorydb.md",
+            "heading": "Amazon MemoryDB",
+            "why": "Hai thuật toán index vector của MemoryDB"
+          },
+          {
+            "page": "02_managing_data_for_generative_ai/10_amazon_rds_and_aurora.md",
+            "heading": "ベクトルストアとしての Amazon Aurora",
+            "why": "Dùng Aurora với pgvector làm vector store"
+          },
+          {
+            "page": "11_database_services_you_should_know/01_amazon_documentdb.md",
+            "heading": "Amazon DocumentDB とは",
+            "why": "DocumentDB dùng cho loại dữ liệu nào"
+          }
+        ]
+      }
+    },
+    {
+      "id": "q0048",
+      "question": "A GenAI developer is building a Retrieval Augmented Generation (RAG)-based customer support application that uses Amazon Bedrock foundation models (FMs). The application needs to process 50 GB of historical customer conversations that are stored in an Amazon S3 bucket as JSON files. The application must use the processed data as its retrieval corpus. The application's data processing workflow must extract relevant data from customer support documents, remove customer personally identifiable information (PII), and generate embeddings for vector storage. The processing workflow must be cost-effective and must finish within 4 hours.\n\nWhich solution will meet these requirements with the LEAST operational overhead?",
+      "options": [
+        {
+          "key": "A",
+          "text": "Use AWS Lambda and Amazon Comprehend to process files in parallel, remove PII, and call Amazon Bedrock APIs to generate vectors. Configure Lambda concurrency limits and memory settings to optimize throughput."
+        },
+        {
+          "key": "B",
+          "text": "Create an AWS Glue ETL job to run PII detection scripts on the data. Use Amazon SageMaker Processing to run the HuggingFaceProcessor to generate embeddings by using a pre-trained model. Store the embeddings in Amazon OpenSearch Service."
+        },
+        {
+          "key": "C",
+          "text": "Deploy an Amazon EMR cluster that runs Apache Spark with user-defined functions (UDFs) that call Amazon Comprehend to detect PII. Use Amazon Bedrock APIs to generate vectors. Store outputs in Amazon Aurora PostgreSQL with the pgvector extension."
+        },
+        {
+          "key": "D",
+          "text": "Implement a data processing pipeline that uses AWS Step Functions to orchestrate a workload that uses Amazon Comprehend to detect PII and Amazon Bedrock to generate embeddings. Directly integrate the workflow with Amazon OpenSearch Serverless to store vectors and provide similarity search capabilities."
+        }
+      ],
+      "select": 1,
+      "answer": [
+        "D"
+      ],
+      "answer_source": "image",
+      "explanation": "Điều phối workflow bằng Step Functions, kết hợp các dịch vụ được quản lý để phát hiện PII (Amazon Comprehend), tạo embedding (Amazon Bedrock) và lưu trữ/tìm kiếm vector (Amazon OpenSearch Serverless), giúp giảm tối đa việc quản lý hạ tầng và gánh nặng vận hành. Cách này xử lý song song tập dữ liệu S3 lớn một cách tiết kiệm và có thể tinh chỉnh để hoàn thành trong 4 giờ, không cần quản lý cluster hay duy trì nền tảng xử lý phân tán tự xây.",
+      "chapter": "02_managing_data_for_generative_ai",
+      "source_images": [
+        "16.png",
+        "17.png"
+      ],
+      "needs_review": false,
+      "analysis": {
+        "scenario": "Cần xử lý 50 GB hội thoại JSON thành kho truy xuất: bỏ PII, tạo embedding, lưu vector, xong trong 4 giờ. Chọn pipeline đủ mọi bước mà ít phải vận hành nhất.",
+        "requirements": [
+          "Đủ chuỗi: trích xuất, **bỏ PII**, tạo embedding, **lưu vector**",
+          "Xong trong **4 giờ**: cần chạy song song",
+          "**LEAST operational overhead**: ưu tiên serverless, tránh cluster"
+        ],
+        "options": {
+          "A": "- Các bước xử lý đều serverless, nhưng **không có nơi lưu vector** để truy xuất.\n- Phải tự lo điều phối, thử lại và theo dõi tiến độ của rất nhiều lần gọi Lambda.",
+          "B": "- Đủ bước, nhưng phải duy trì script PII, job SageMaker với model riêng và **cluster OpenSearch**.",
+          "C": "- Cluster **EMR** và Aurora đều phải tự chọn cấu hình, theo dõi và tinh chỉnh.\n- UDF gọi Comprehend từng dòng dễ bị giới hạn tốc độ.",
+          "D": "- Step Functions lo điều phối, thử lại và **chạy song song bằng Map**.\n- Comprehend, Bedrock và OpenSearch Serverless đều không có máy chủ phải quản lý."
+        },
+        "diagrams": {
+          "A": "flowchart LR\n  S[\"S3<br/>50 GB JSON\"] --> L[\"Lambda<br/>chạy song song\"] --> C[\"Comprehend<br/>phát hiện PII\"] --> B[\"Bedrock<br/>tạo embedding\"] --> N[\"✗ Thiếu vector store<br/>và phần điều phối\"]:::bad",
+          "B": "flowchart LR\n  S[\"S3\"] --> G[\"Glue ETL<br/>script PII\"] --> P[\"✗ SageMaker Processing<br/>tự quản lý model embedding\"]:::bad --> O[\"✗ OpenSearch Service<br/>phải quản lý cluster\"]:::bad",
+          "C": "flowchart LR\n  S[\"S3\"] --> E[\"✗ Cluster EMR + Spark UDF<br/>vận hành nặng\"]:::bad --> C[\"Comprehend<br/>PII\"] --> B[\"Bedrock<br/>embedding\"] --> A[\"Aurora pgvector<br/>phải tinh chỉnh\"]",
+          "D": "flowchart TD\n  S[\"S3<br/>50 GB JSON\"] --> F[\"✓ Step Functions<br/>điều phối, song song, thử lại\"]:::ok\n  F --> C[\"Comprehend<br/>phát hiện PII\"] --> B[\"Bedrock<br/>tạo embedding\"] --> O[\"✓ OpenSearch Serverless<br/>lưu và tìm vector\"]:::ok"
+        },
+        "compare": [
+          {
+            "need": "Phát hiện và bỏ PII",
+            "cells": {
+              "A": "✓ Comprehend",
+              "B": "△ tự viết script",
+              "C": "✓ Comprehend qua UDF",
+              "D": "✓ Comprehend"
+            }
+          },
+          {
+            "need": "Có nơi lưu vector",
+            "cells": {
+              "A": "✗ không nhắc đến",
+              "B": "✓ OpenSearch",
+              "C": "✓ Aurora pgvector",
+              "D": "✓ OpenSearch Serverless"
+            }
+          },
+          {
+            "need": "Ít vận hành",
+            "cells": {
+              "A": "△ tự lo điều phối",
+              "B": "✗ nhiều job, có cluster",
+              "C": "✗ cluster EMR",
+              "D": "✓ toàn bộ được quản lý"
+            }
+          },
+          {
+            "need": "Xong trong 4 giờ",
+            "cells": {
+              "A": "△ phải chỉnh concurrency",
+              "B": "✓ xử lý phân tán",
+              "C": "✓ xử lý phân tán",
+              "D": "△ cần đủ song song và quota"
+            }
+          }
+        ],
+        "note": "Comprehend tính phí theo số ký tự và có giới hạn tốc độ, nên 50 GB văn bản có thể tốn kém. Tính \"cost-effective\" và mốc 4 giờ của D vì vậy phụ thuộc vào lượng text còn lại sau bước trích xuất, mức song song và quota. Comprehend ở chế độ thời gian thực cũng chỉ trả về vị trí PII, workflow phải tự xóa.",
+        "refs": [
+          {
+            "page": "02_managing_data_for_generative_ai/07_amazon_comprehend.md",
+            "heading": "Comprehend と Lambda によるデータ品質向上",
+            "why": "Dùng Comprehend để che PII trước khi đưa vào Bedrock"
+          },
+          {
+            "page": "06_more_tools_for_building_ai_applications/04_aws_step_functions.md",
+            "heading": "Step Functions の状態（States）",
+            "why": "State Map xử lý song song các object S3"
+          },
+          {
+            "page": "18_notes_on_genai_architectural_tradeoffs/02_choosing_a_vector_store.md",
+            "heading": "OpenSearch と OpenSearch Serverless の比較",
+            "why": "Khác nhau về công vận hành giữa hai loại OpenSearch"
+          },
+          {
+            "page": "09_analytics_services_you_should_know/02_amazon_emr.md",
+            "heading": "EMR とは",
+            "why": "EMR là gì và phải quản lý những gì"
+          }
+        ]
+      }
+    },
+    {
+      "id": "q0049",
+      "question": "A large ecommerce company has deployed a foundation model (FM) to generate product descriptions. The company's engineering team monitors technical metrics such as token usage, latency, and error rates by using Amazon CloudWatch. The company's marketing team tracks business metrics such as conversion rates and revenue impact in its own systems.\nThe company needs a unified observability solution that correlates technical performance with business outcomes. The solution must provide automatic alerts to stakeholders when operational metrics indicate degradation. The solution must provide comprehensive visibility across both technical and business metrics.\n\nWhich solution will meet these requirements?",
+      "options": [
+        {
+          "key": "A",
+          "text": "Create CloudWatch dashboards that include technical metrics and imported business metrics. Configure CloudWatch composite alarms that combine technical data and business data. Use Amazon SNS to set up notifications to stakeholders."
+        },
+        {
+          "key": "B",
+          "text": "Use Amazon Managed Grafana to visualize technical metrics from CloudWatch with business metrics from external sources. Configure Amazon Managed Grafana alerts to invoke AWS Lambda functions. Configure the Lambda functions to remediate issues automatically when metrics exceed predefined thresholds."
+        },
+        {
+          "key": "C",
+          "text": "Stream CloudWatch metrics to Amazon S3 by using CloudWatch metric streams. Create Amazon QuickSight dashboards to visualize the combined technical metrics and business metrics. Set up Amazon EventBridge rules to send notifications to stakeholders when metrics exceed predefined thresholds."
+        },
+        {
+          "key": "D",
+          "text": "Configure CloudWatch custom dashboards that integrate operational metrics with imported business metrics. Set up CloudWatch composite alarms with anomaly detection. Use Amazon SNS to create alarm actions to notify stakeholders when correlated metrics indicate performance issues."
+        }
+      ],
+      "select": 1,
+      "answer": [
+        "D"
+      ],
+      "answer_source": "image",
+      "explanation": "Dashboard tùy chỉnh của CloudWatch gom metric kỹ thuật và metric kinh doanh vào một nơi, composite alarm kết hợp anomaly detection phát hiện sự suy giảm của các metric liên quan với nhau. SNS tự động gửi cảnh báo đến các bên liên quan.",
+      "chapter": "07_governance_and_qa",
+      "source_images": [
+        "18.png"
+      ],
+      "needs_review": false,
+      "analysis": {
+        "scenario": "Metric kỹ thuật nằm trong CloudWatch, metric kinh doanh nằm ở hệ thống riêng của marketing. Cần xem chung, đối chiếu hai bên và tự động báo cho người liên quan khi có suy giảm.",
+        "requirements": [
+          "**Unified**: metric kỹ thuật và kinh doanh ở cùng một nơi",
+          "**Correlates**: cảnh báo dựa trên nhiều metric kết hợp",
+          "**Automatic alerts to stakeholders**: phải gửi thông báo, không phải tự sửa lỗi",
+          "**Degradation**: nhận ra metric lệch khỏi mức bình thường"
+        ],
+        "options": {
+          "A": "- Gần giống D và về kỹ thuật vẫn chạy được: dashboard chung, composite alarm, SNS.\n- Thiếu **anomaly detection**, nên phải tự đặt ngưỡng cố định, khó hợp với metric kinh doanh biến động theo mùa và khuyến mãi.",
+          "B": "- Phần hiển thị tốt, nhưng cảnh báo lại gọi Lambda để **tự khắc phục**, không thông báo cho stakeholder như đề yêu cầu.",
+          "C": "- Metric stream đi qua Firehose rồi mới vào S3, QuickSight hợp với **phân tích, báo cáo** hơn là giám sát vận hành.\n- EventBridge rule khớp sự kiện, **không tự so ngưỡng** trên dữ liệu metric trong S3.",
+          "D": "- Metric kinh doanh được đưa vào dưới dạng **custom metric**.\n- Anomaly detection học mức bình thường của metric, composite alarm ghép nhiều alarm, SNS gửi thông báo."
+        },
+        "diagrams": {
+          "A": "flowchart LR\n  M[\"Metric kỹ thuật<br/>+ kinh doanh\"] --> D[\"CloudWatch<br/>dashboard\"] --> A[\"✗ Composite alarm<br/>thiếu anomaly detection\"]:::bad --> S[\"SNS\"] --> P[\"Stakeholder\"]",
+          "B": "flowchart LR\n  M[\"CloudWatch<br/>+ nguồn ngoài\"] --> G[\"Managed Grafana<br/>xem chung\"] --> L[\"✗ Lambda tự khắc phục<br/>không báo stakeholder\"]:::bad",
+          "C": "flowchart LR\n  C[\"CloudWatch\"] --> T[\"Metric streams\"] --> S[\"S3\"] --> Q[\"QuickSight<br/>dashboard\"]\n  S --> E[\"✗ EventBridge rule<br/>không so ngưỡng metric\"]:::bad --> P[\"Stakeholder\"]",
+          "D": "flowchart TD\n  T[\"Metric kỹ thuật\"] --> D[\"✓ CloudWatch dashboard<br/>xem chung\"]:::ok\n  K[\"Metric kinh doanh<br/>custom metric\"] --> D\n  D --> A[\"✓ Composite alarm<br/>+ anomaly detection\"]:::ok --> S[\"✓ SNS<br/>báo stakeholder\"]:::ok"
+        },
+        "compare": [
+          {
+            "need": "Xem chung hai loại metric",
+            "cells": {
+              "A": "✓ dashboard",
+              "B": "✓ Grafana",
+              "C": "✓ QuickSight",
+              "D": "✓ dashboard"
+            }
+          },
+          {
+            "need": "Kết hợp nhiều metric",
+            "cells": {
+              "A": "✓ composite alarm",
+              "B": "△ tự cấu hình",
+              "C": "✗ chỉ xem trên biểu đồ",
+              "D": "✓ composite alarm"
+            }
+          },
+          {
+            "need": "Phát hiện suy giảm bất thường",
+            "cells": {
+              "A": "△ ngưỡng cố định",
+              "B": "△ ngưỡng định trước",
+              "C": "✗ không so được ngưỡng",
+              "D": "✓ anomaly detection"
+            }
+          },
+          {
+            "need": "Tự động báo stakeholder",
+            "cells": {
+              "A": "✓ SNS",
+              "B": "✗ chỉ tự khắc phục",
+              "C": "△ thiếu nguồn sự kiện",
+              "D": "✓ SNS"
+            }
+          }
+        ],
+        "note": "A và D rất sát nhau, A cũng thỏa phần lớn yêu cầu. Điểm khác duy nhất đáng kể là anomaly detection. Composite alarm không tự phát hiện bất thường: phải đặt anomaly detection ở **metric alarm con**, rồi composite alarm ghép trạng thái của chúng. Ảnh không có phần giải thích, lý do chọn D ở đây do Claude suy luận.",
+        "refs": [
+          {
+            "page": "07_governance_and_qa/05_amazon_cloudwatch.md",
+            "heading": "Composite Alarms",
+            "why": "Composite alarm ghép trạng thái của nhiều alarm"
+          },
+          {
+            "page": "02_managing_data_for_generative_ai/05_cloudwatch_metrics.md",
+            "heading": "Amazon CloudWatch Metrics",
+            "why": "Đưa metric riêng vào CloudWatch bằng custom metric"
+          },
+          {
+            "page": "02_managing_data_for_generative_ai/05_cloudwatch_metrics.md",
+            "heading": "CloudWatch Metric Streams",
+            "why": "Metric stream đẩy dữ liệu đi đâu"
+          },
+          {
+            "page": "14_management_and_governance_services_you_should_know/03_amazon_managed_grafana.md",
+            "heading": "Amazon Managed Grafana の基本",
+            "why": "Khả năng hiển thị và cảnh báo của Grafana"
+          }
+        ]
+      }
+    },
+    {
+      "id": "q0050",
+      "question": "A healthcare company is developing an application to process medical queries. The application must answer complex queries with high accuracy by reducing semantic dilution. The application must refer to domain-specific terminology in medical documents to reduce ambiguity in medical terminology. The application must be able to respond to 1,000 queries each minute with response times less than 2 seconds.\nWhich solution will meet these requirements with the LEAST operational overhead?",
+      "options": [
+        {
+          "key": "A",
+          "text": "Use Amazon API Gateway to route incoming queries to an Amazon Bedrock agent. Configure the agent to use an Anthropic Claude model to decompose queries and an Amazon Titan model to expand queries. Create an Amazon Bedrock knowledge base to store the reference medical documents."
+        },
+        {
+          "key": "B",
+          "text": "Configure an Amazon Bedrock knowledge base to store the reference medical documents. Enable query decomposition in the knowledge base. Configure an Amazon Bedrock flow that uses a foundation model (FM) and the knowledge base to support the application."
+        },
+        {
+          "key": "C",
+          "text": "Use Amazon SageMaker AI to host custom ML models for both query decomposition and query expansion. Configure Amazon Bedrock knowledge bases to store the reference medical documents. Encrypt the documents in the knowledge base."
+        },
+        {
+          "key": "D",
+          "text": "Create an Amazon Bedrock agent to orchestrate multiple AWS Lambda functions to decompose queries. Create an Amazon Bedrock knowledge base to store the reference medical documents. Use the agent's built-in knowledge base capabilities. Add deep research and reasoning capabilities to the agent to reduce ambiguity in the medical terminology."
+        }
+      ],
+      "select": 1,
+      "answer": [
+        "B"
+      ],
+      "answer_source": "image",
+      "explanation": "Knowledge base của Bedrock có sẵn tính năng query decomposition, tách câu hỏi phức tạp thành các câu hỏi con để giảm semantic dilution và tra cứu đúng thuật ngữ trong tài liệu y khoa. Bedrock flow nối FM với knowledge base mà không cần tự host model hay viết Lambda, nên ít vận hành nhất.",
+      "chapter": "01_generative_ai_fundamentals_and_bedrock",
+      "source_images": [
+        "19.png"
+      ],
+      "needs_review": false,
+      "analysis": {
+        "scenario": "Câu hỏi y khoa phức tạp gộp nhiều ý vào một vector nên tìm kiếm bị loãng nghĩa (semantic dilution). Cần tách câu hỏi thành nhiều ý nhỏ, tra tài liệu y khoa và trả lời dưới 2 giây.",
+        "requirements": [
+          "**Semantic dilution**: dấu hiệu của query decomposition",
+          "Tra thuật ngữ trong **tài liệu y khoa**: cần knowledge base",
+          "**1.000 câu/phút, dưới 2 giây**: tránh vòng lặp agent nhiều bước",
+          "**LEAST operational overhead**: ưu tiên tính năng có sẵn"
+        ],
+        "options": {
+          "A": "- Agent gọi model **nhiều vòng** (tách câu, mở rộng câu, tra cứu) nên khó giữ dưới 2 giây.\n- Phải tự cấu hình hai model cho việc knowledge base đã làm sẵn.",
+          "B": "- Query decomposition là **tính năng có sẵn**: tách câu hỏi, tìm từng ý rồi tổng hợp.\n- Flow nối các bước cố định, không cần quản lý máy chủ.",
+          "C": "- Tự host hai model trên SageMaker AI là **nhiều vận hành nhất**: endpoint, scaling, cập nhật model.\n- Mã hóa không liên quan đến yêu cầu của đề.",
+          "D": "- Nhiều Lambda tự viết để tách câu hỏi.\n- Deep research và suy luận nhiều bước **làm chậm**, trái với mốc 2 giây."
+        },
+        "diagrams": {
+          "A": "flowchart LR\n  U[\"Câu hỏi\"] --> G[\"API Gateway\"] --> A[\"✗ Agent gọi 2 model<br/>nhiều vòng, khó dưới 2 giây\"]:::bad --> K[\"Knowledge base<br/>tài liệu y khoa\"]",
+          "B": "flowchart LR\n  U[\"Câu hỏi<br/>phức tạp\"] --> F[\"Bedrock flow\"] --> D[\"✓ Query decomposition<br/>tách thành câu hỏi con\"]:::ok --> K[\"✓ Knowledge base<br/>tài liệu y khoa\"]:::ok --> M[\"FM<br/>tổng hợp trả lời\"]",
+          "C": "flowchart LR\n  U[\"Câu hỏi\"] --> S[\"✗ SageMaker AI<br/>tự host 2 model riêng\"]:::bad --> K[\"Knowledge base<br/>tài liệu y khoa\"]",
+          "D": "flowchart LR\n  U[\"Câu hỏi\"] --> A[\"Bedrock agent\"] --> L[\"✗ Nhiều Lambda<br/>tự viết phần tách câu\"]:::bad --> K[\"Knowledge base\"]\n  A --> R[\"✗ Deep research<br/>quá chậm so với 2 giây\"]:::bad"
+        },
+        "compare": [
+          {
+            "need": "Giảm semantic dilution",
+            "cells": {
+              "A": "✓ agent tách câu",
+              "B": "✓ query decomposition",
+              "C": "✓ model riêng",
+              "D": "✓ Lambda tách câu"
+            }
+          },
+          {
+            "need": "Tra thuật ngữ y khoa",
+            "cells": {
+              "A": "✓ knowledge base",
+              "B": "✓ knowledge base",
+              "C": "✓ knowledge base",
+              "D": "✓ knowledge base"
+            }
+          },
+          {
+            "need": "Dưới 2 giây",
+            "cells": {
+              "A": "✗ nhiều vòng gọi model",
+              "B": "△ thêm truy vấn con",
+              "C": "△ tùy endpoint",
+              "D": "✗ deep research chậm"
+            }
+          },
+          {
+            "need": "Ít vận hành",
+            "cells": {
+              "A": "△ tự cấu hình 2 model",
+              "B": "△ có sẵn, cần nối với flow",
+              "C": "✗ tự host model",
+              "D": "✗ nhiều Lambda"
+            }
+          }
+        ],
+        "note": "Theo tài liệu AWS, query decomposition là **tham số của từng request** `RetrieveAndGenerate` (`queryTransformationConfiguration`), không phải cài đặt cố định của knowledge base ([tài liệu](https://docs.aws.amazon.com/bedrock/latest/userguide/kb-test-config.html)). Node knowledge base trong Bedrock Flows cũng [không có trường này](https://docs.aws.amazon.com/bedrock/latest/APIReference/API_agent_KnowledgeBaseFlowNodeConfiguration.html), nên thực tế có thể phải gọi API qua node Lambda. B vẫn hợp lý nhất theo ý đề. Ảnh không có phần giải thích, lý do chọn B do Claude suy luận.",
+        "refs": [
+          {
+            "page": "01_generative_ai_fundamentals_and_bedrock/06_prompt_management_and_prompt_flows.md",
+            "heading": "Amazon Bedrock Flows とは",
+            "why": "Flow nối prompt, model và knowledge base như thế nào"
+          },
+          {
+            "page": "01_generative_ai_fundamentals_and_bedrock/03_retrieval_augmented_generation_rag.md",
+            "heading": "Bedrock での RAG：Knowledge Bases",
+            "why": "Các thành phần của knowledge base"
+          },
+          {
+            "page": "03_agentic_ai/01_llm_agents_in_bedrock.md",
+            "heading": "LLM エージェントとは",
+            "why": "Agent lập kế hoạch và tách câu hỏi ra sao"
+          }
+        ]
+      }
     }
   ]
 }

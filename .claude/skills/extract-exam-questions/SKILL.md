@@ -7,7 +7,7 @@ description: Use when the user provides images (screenshots, photos of paper, or
 
 Read the images with the Read tool and write every question to a single file, `questions/questions.json`. This file is the data source of the question page `exam.html`, so a copying mistake or a guessed answer makes learners memorize something wrong.
 
-Add questions and write analyses only through `scripts/add_questions.py` (in this skill's folder): the script assigns the `id`, detects duplicates and validates the data.
+Add questions and write analyses only through `scripts/add_questions.py` (in this skill's folder): the script assigns the `id`, copies the images to `questions/images/`, detects duplicates and validates the data.
 
 When adding new questions, **do not read `questions.json`** (not even to see a sample, find an `id` or look for duplicates): the structure is given below and the script does the rest. Read it only when editing a saved question, and then only that question.
 
@@ -58,7 +58,7 @@ When adding new questions, **do not read `questions.json`** (not even to see a s
     ]
   },
   "chapter": "01_generative_ai_fundamentals_and_bedrock",
-  "source_images": ["IMG_0012.png"],
+  "source_images": ["C:/Users/me/Pictures/exam/IMG_0012.png"],
   "needs_review": false
 }
 ```
@@ -72,7 +72,7 @@ When adding new questions, **do not read `questions.json`** (not even to see a s
 | `explanation` | Always in **Vietnamese**. If the image has an explanation, translate all of its points, keep service names and terms as they are, and add nothing of your own. If not, write 1–2 sentences giving the reason for the answer. For a question with `answer: []`, use `""` |
 | `analysis` | See "Writing the analysis". Omit this field for a question with `answer: []` |
 | `chapter` | Name of the chapter folder at the repo root that best matches the knowledge being tested. If several match, choose the chapter with a file about the service or technique in the correct answer. If none matches, `""` |
-| `source_images` | Names of all images containing this question |
+| `source_images` | Full paths of all image files containing this question, in reading order (question, options, answer). For an image sent in the chat, use the path given with it (`[Image: source: ...]` or "also saved at"). The script copies each file to `questions/images/<id>/<n>.<ext>` and saves that path, so do not copy or rename images yourself. If an image has no file on disk, ask the user for the file |
 | `needs_review` | `true` when some text is unreadable, part of the question is missing, the question depends on a figure, or you are not sure you read it correctly |
 
 ## Determining the answer
@@ -155,7 +155,7 @@ To correct an answer, rewrite an analysis, fix a copying mistake, or handle an a
 
 ## Publicity
 
-`questions.json` is in a public repo, and `exam.html` is deployed to GitHub Pages on every push to `main`. Commit or push only when the user asks. If the questions have a watermark or copyright notice, mention it in the report.
+`questions.json` and `questions/images/` are in a public repo, and `exam.html` is deployed to GitHub Pages on every push to `main`. Commit or push only when the user asks. If the images have a watermark or copyright notice, mention in the report that pushing publishes the images too.
 
 ## Report
 

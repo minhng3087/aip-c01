@@ -37,6 +37,7 @@ NN_<chapter>/        one folder per chapter, numbered in study order
   images/            images used by the pages
 questions/
   questions.json     question bank of the practice page
+  images/            source images of the questions, <id>/<n>.png; not shown on the site
 scripts/
   build_index.py     builds index.html (a single page that embeds every .md) and exam.html
   template/          page.html, css/ and js/ of the site; build_index.py puts them inline
@@ -120,7 +121,7 @@ Questions come from `questions/questions.json`; those without an answer are left
 Progress and results are stored in the browser only.
 
 To add questions, give Claude Code the images and run `/extract-exam-questions`. The skill saves them through its own script,
-which assigns the ids, detects duplicates and validates the data.
+which assigns the ids, copies the images to `questions/images/`, detects duplicates and validates the data.
 
 Tests of that script: `python .claude/skills/extract-exam-questions/scripts/test_add_questions.py`
 

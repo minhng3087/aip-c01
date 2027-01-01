@@ -6,7 +6,8 @@
   python add_questions.py headings <keyword> [<keyword> ...]
 
 <batch.json> is a list of questions without "id". One invalid question rejects the whole batch,
-so the bank is never half-written. Questions with the same text and options (in any order) are duplicates.
+so the bank is never half-written. "source_images" of a new question are paths of image files: "add" copies them to
+images/<id>/<n>.<ext> next to the question file and saves those paths. Questions with the same text and options (in any order) are duplicates.
 "explain" sets the analysis of saved questions: a list of {id, analysis, explanation?}.
 "headings" lists the chapter sections that mention each keyword, to pick analysis.refs without reading whole files.
 """
@@ -26,6 +27,7 @@ RANK = {"none": 0, "claude": 1, "image": 2}  # a better source replaces a weaker
 FIELDS = ["question", "options", "select", "answer", "answer_source", "explanation",
           "chapter", "source_images", "needs_review"]
 SIMILAR = 0.92
+IMAGE_TYPES = {".png", ".jpg", ".jpeg", ".webp", ".gif"}
 ANALYSIS = {"scenario", "requirements", "options", "note", "refs"}  # optional field "analysis"
 VISUALS = {"diagrams", "compare"}  # part of every new analysis; questions saved before they existed may lack both
 MARKS = ("✓", "✗", "△", "–")
@@ -186,9 +188,40 @@ def copy_analysis(old, new):
         old["analysis"] = new["analysis"]
 
 
+def image_problems(items):
+    out = []
+    for i, q in enumerate(items, 1):
+        for s in q["source_images"]:
+            if not Path(s).is_file():
+                out.append(f"New question, position {i}: no such image file {s}")
+            elif Path(s).suffix.lower() not in IMAGE_TYPES:
+                out.append(f"New question, position {i}: {s} must be one of {' '.join(sorted(IMAGE_TYPES))}")
+    return out
+
+
+def attach_images(q, sources, base, copies):
+    """Point q at numbered copies in the folder of its id, skipping images it already has. "copies" collects {target: content}."""
+    refs = q["source_images"]
+    have = [copies.get(base / r) or ((base / r).read_bytes() if (base / r).is_file() else None) for r in refs]
+    used = [Path(r).stem for r in refs] + [p.stem for p in (base / "images" / q["id"]).glob("*")]
+    n = max((int(u) for u in used if re.fullmatch(r"\d+", u)), default=0)
+    for s in map(Path, sources):
+        content = s.read_bytes()
+        if content in have:
+            continue
+        n += 1
+        ref = f"images/{q['id']}/{n}{s.suffix.lower()}"
+        copies[base / ref] = content
+        have.append(content)
+        refs.append(ref)
+
+
+def missing_images(bank, path):
+    return [s for q in bank for s in q["source_images"] if not (path.parent / s).is_file()]
+
+
 def merge(old, new):
     """Merge a duplicate into the saved question. Returns the report category."""
-    old["source_images"] += [s for s in new["source_images"] if s not in old["source_images"]]
     if RANK[new["answer_source"]] > RANK[old["answer_source"]]:
         # Options may be in another order: translate the answer to the saved question's keys
         wanted = answer_texts(new)
@@ -211,7 +244,10 @@ def add(items, path):
     if not isinstance(items, list):
         raise Invalid("The batch file must be an array of questions")
     validate(items, "New question, position", need_visuals=True)
+    if errors := image_problems(items):
+        raise Invalid("\n".join(errors))
     data = load(path)
+    copies = {}
     bank = data["questions"]
     known = {identity(q): q for q in bank}
     next_id = max((int(q["id"][1:]) for q in bank), default=0) + 1
@@ -219,12 +255,14 @@ def add(items, path):
     for new in items:
         old = known.get(identity(new))
         if old:
+            attach_images(old, new["source_images"], path.parent, copies)
             kind = merge(old, new)
             note = f" (saved {old['answer']}, new image: {answer_texts(new)})" if kind == "conflict" else ""
             report[kind].append(f"{old['id']} <- {', '.join(new['source_images'])}{note}")
             continue
         similar = find_similar(new, bank)
-        q = {"id": f"q{next_id:04d}", **{f: new[f] for f in FIELDS}}
+        q = {"id": f"q{next_id:04d}", **{f: new[f] for f in FIELDS}, "source_images": []}
+        attach_images(q, new["source_images"], path.parent, copies)
         if "analysis" in new:
             q["analysis"] = new["analysis"]
         next_id += 1
@@ -234,7 +272,20 @@ def add(items, path):
         if similar:
             report["similar"].append(f"{q['id']} is similar to {similar}")
     validate(bank, "After merging, position")
-    save(data, path)
+    (path.parent / "images").mkdir(parents=True, exist_ok=True)
+    new_folders = {t.parent for t in copies if not t.parent.exists()}
+    try:
+        for target, content in copies.items():
+            target.parent.mkdir(exist_ok=True)
+            target.write_bytes(content)
+        save(data, path)
+    except BaseException:
+        for target in copies:  # new files only: attach_images never picks a name in use
+            target.unlink(missing_ok=True)
+        for folder in new_folders:
+            if folder.is_dir():
+                folder.rmdir()
+        raise
     return report
 
 
@@ -320,6 +371,9 @@ def main():
     plain = [q["id"] for q in bank if "analysis" in q and "diagrams" not in q["analysis"]]
     if plain:
         print("No diagrams or table yet: " + ", ".join(plain))
+    missing = missing_images(bank, args.file)
+    if missing:
+        print("Missing image files: " + ", ".join(missing))
     if review:
         print("Needs review: " + ", ".join(review))
     return 0

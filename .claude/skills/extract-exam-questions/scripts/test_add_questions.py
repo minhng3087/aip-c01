@@ -1,8 +1,19 @@
 """Run: python .claude/skills/extract-exam-questions/scripts/test_add_questions.py"""
 import copy, json, tempfile, unittest
 from pathlib import Path
+from unittest import mock
 
 import add_questions as aq
+
+
+TMP = tempfile.TemporaryDirectory()  # removed when Python exits
+
+
+def image(name, data=None):
+    """Path of an image file outside the bank, as the user sends it."""
+    path = Path(TMP.name) / name
+    path.write_bytes(data or name.encode())
+    return str(path)
 
 
 def item(**kw):
@@ -10,7 +21,7 @@ def item(**kw):
         "question": "Which service filters harmful content?",
         "options": [{"key": "A", "text": "Guardrails"}, {"key": "B", "text": "Lambda"}, {"key": "C", "text": "S3"}],
         "select": 1, "answer": ["A"], "answer_source": "image", "explanation": "",
-        "chapter": "", "source_images": ["1.png"], "needs_review": False,
+        "chapter": "", "source_images": [image("1.png")], "needs_review": False,
     }
     return {**copy.deepcopy(base), **kw}
 
@@ -43,6 +54,40 @@ class AddTest(unittest.TestCase):
     def saved(self):
         return json.loads(self.file.read_text(encoding="utf-8"))["questions"]
 
+    def images(self):
+        folder = self.file.parent / "images"
+        return {p.relative_to(folder).as_posix(): p.read_bytes() for p in folder.rglob("*") if p.is_file()}
+
+    def test_images_are_copied_and_named_after_the_question(self):
+        self.add(item(source_images=[image("b.PNG"), image("a.jpg")]), item(question="two"))
+        self.assertEqual([q["source_images"] for q in self.saved()],
+                         [["images/q0001/1.png", "images/q0001/2.jpg"], ["images/q0002/1.png"]])
+        self.assertEqual(self.images(), {"q0001/1.png": b"b.PNG", "q0001/2.jpg": b"a.jpg", "q0002/1.png": b"1.png"})
+
+    def test_the_same_image_is_not_copied_twice(self):
+        self.add(item(), item(source_images=[image("copy.png", b"1.png"), image("2.png")]))
+        self.add(item())
+        self.assertEqual(self.saved()[0]["source_images"], ["images/q0001/1.png", "images/q0001/2.png"])
+        self.assertEqual(self.images(), {"q0001/1.png": b"1.png", "q0001/2.png": b"2.png"})
+
+    def test_an_existing_file_is_never_overwritten(self):
+        folder = self.file.parent / "images" / "q0001"
+        folder.mkdir(parents=True)
+        (folder / "1.png").write_bytes(b"stray")
+        self.add(item())
+        self.assertEqual(self.images(), {"q0001/1.png": b"stray", "q0001/2.png": b"1.png"})
+        self.assertEqual(self.saved()[0]["source_images"], ["images/q0001/2.png"])
+
+    def test_no_images_are_left_when_saving_fails(self):
+        with mock.patch.object(aq, "save", side_effect=OSError), self.assertRaises(OSError):
+            self.add(item())
+        self.assertEqual(list((self.file.parent / "images").iterdir()), [])  # no empty folder either
+
+    def test_missing_images_are_listed(self):
+        self.add(item(), item(question="two"))
+        (self.file.parent / "images" / "q0002" / "1.png").unlink()
+        self.assertEqual(aq.missing_images(self.saved(), self.file), ["images/q0002/1.png"])
+
     def test_assigns_ids_and_keeps_unicode(self):
         self.add(item(question="Câu một"))
         self.add(item(question="問題二"))
@@ -60,10 +105,10 @@ class AddTest(unittest.TestCase):
     def test_shuffled_options_are_a_duplicate_not_a_conflict(self):
         self.add(item())
         shuffled = item(options=[{"key": "A", "text": "S3"}, {"key": "B", "text": "guardrails "}, {"key": "C", "text": "Lambda"}],
-                        answer=["B"], source_images=["2.png"])
+                        answer=["B"], source_images=[image("2.png")])
         r = self.add(shuffled)
         self.assertEqual((len(r["duplicate"]), len(r["conflict"]), len(self.saved())), (1, 0, 1))
-        self.assertEqual(self.saved()[0]["source_images"], ["1.png", "2.png"])
+        self.assertEqual(self.saved()[0]["source_images"], ["images/q0001/1.png", "images/q0001/2.png"])
 
     def test_conflicting_answer_is_reported_and_not_overwritten(self):
         self.add(item())
@@ -99,12 +144,15 @@ class AddTest(unittest.TestCase):
             "unknown field": item(foo=1),
             "duplicate keys": item(options=[{"key": "A", "text": "x"}, {"key": "A", "text": "y"}]),
             "no source": item(source_images=[]),
+            "image file missing": item(source_images=[image("1.png"), "nowhere/9.png"]),
+            "not an image": item(source_images=[image("1.txt")]),
             "not an object": "x",
         }
         for name, b in bad.items():
             with self.subTest(name), self.assertRaises(aq.Invalid):
                 self.add(item(question="new valid one"), b)
             self.assertEqual(self.file.read_bytes(), before)
+            self.assertEqual(self.images(), {"q0001/1.png": b"1.png"})
 
     def test_unknown_answer_is_allowed(self):
         self.add(item(answer=[], answer_source="none", select=1))

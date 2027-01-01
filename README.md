@@ -37,7 +37,7 @@ NN_<chapter>/        one folder per chapter, numbered in study order
   images/            images used by the pages
 questions/
   questions.json     question bank of the practice page
-  images/            source images of the questions, <id>/<n>.png; not shown on the site
+  images/            source images of the questions, <id>/<n>.png; not committed, not shown on the site
 scripts/
   build_index.py     builds index.html (a single page that embeds every .md) and exam.html
   template/          page.html, css/ and js/ of the site; build_index.py puts them inline

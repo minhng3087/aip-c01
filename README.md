@@ -46,6 +46,10 @@ scripts/
 tests/
   notes.test.js      tests for the notes feature (Node, no dependencies)
   exam.test.js       tests for the practice page (same)
+.claude/
+  skills/            Claude Code skills: aws-pdf-study-notes-ja (slides to notes),
+                     extract-exam-questions (question images to questions.json)
+  agents/            study-notes-reviewer (checks the notes against the slides)
 .github/workflows/
   pages.yml          deploys the site to GitHub Pages on pushes to main (docs-only pushes are skipped)
 ```
@@ -98,9 +102,14 @@ Tests: `node --test tests/notes.test.js tests/exam.test.js`
 ## Practice questions
 
 `exam.html` (**練習問題** in the sidebar) opens on a question; a menu at the top filters by chapter, and a summary panel shows the questions answered, the correct ones and a button for every question. After answering, each question shows an analysis,
-why each option is right or wrong, and links to the matching sections of the notes.
+a diagram of each option with why it is right or wrong, a table comparing the options, and links to the matching sections of the notes.
 Questions come from `questions/questions.json`; those without an answer are left out. A link whose heading was renamed falls back to the page; the build prints a warning.
 Progress and results are stored in the browser only.
+
+To add questions, give Claude Code the images and run `/extract-exam-questions`. The skill saves them through its own script,
+which assigns the ids, detects duplicates and validates the data.
+
+Tests of that script: `python .claude/skills/extract-exam-questions/scripts/test_add_questions.py`
 
 ## Writing rules
 

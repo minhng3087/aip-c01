@@ -1,6 +1,6 @@
 # Only files needed to build GitHub Pages are committed:
 #   chapter folders (*.md and images/), scripts/ (build_index.py, template/, package_zip.py), .github/workflows/pages.yml,
-#   questions/ (shown publicly in exam.html) and tests/
+#   questions/ (shown publicly in exam.html), tests/ and .claude/ (skills and agents)
 
 # Build outputs (rebuilt by GitHub Actions on every push)
 index.html
@@ -18,7 +18,8 @@ __pycache__/
 # Design specs and plans, kept on this machine only
 docs/
 
-# Local Obsidian / Claudian / Claude settings and skills
+# Local Obsidian / Claudian settings, and personal Claude Code files (shared skills and agents in .claude/ are committed)
 .obsidian/
 .claudian/
-.claude/
+.claude/settings.local.json
+.claude/worktrees/

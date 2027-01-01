@@ -1,0 +1,11 @@
+# Editing a saved question
+
+Find the question with Grep `"id": "q0001"` (or a phrase from the question), then read only that part of `questions.json`, not the whole file. Step numbers and writing rules are in `SKILL.md`, including "Drawing the diagrams and comparison table".
+
+Questions saved earlier may lack `diagrams` and `compare` (the `check` command lists them on the "No diagrams or table yet" line). When rewriting the analysis of such a question, you must add both and shorten `options`.
+
+- **Analysis:** create a file `[{"id": "q0001", "analysis": {...}, "explanation": "..."}]` (`explanation` is optional), then run `add_questions.py explain <file.json>`.
+- **The user sends an answer image later** (an image with only the answer and explanation): identify the matching saved question; ask if it is unclear which one. Create a batch with `question` and `options` copied from the saved question, the new answer, `answer_source: "image"`, `source_images` set to the answer image, and `explanation` and `analysis` rewritten, then run `add`. An inferred answer will be replaced; if the script reports `DIFFERENT ANSWER`, ask the user which answer to keep.
+- **When the answer changes, review `chapter`**: the script does not change this field; fix it with Edit if the new answer belongs to another chapter.
+- **A copying mistake, or an answer changed by the user's decision:** change exactly that field in `questions.json` with Edit, then run `add_questions.py check`. If the answer changes, `analysis` and `explanation` must be rewritten too; for an official answer provided by the user, write `answer_source: "image"` so the page drops the "Claude suy luận" warning.
+- When done, rebuild the page as in step 7.

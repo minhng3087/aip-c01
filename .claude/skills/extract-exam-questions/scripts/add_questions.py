@@ -1,0 +1,329 @@
+"""Add extracted questions to the question bank, or check the bank.
+
+  python add_questions.py add <batch.json> [--file questions/questions.json]
+  python add_questions.py explain <file.json> [--file questions/questions.json]
+  python add_questions.py check            [--file questions/questions.json]
+  python add_questions.py headings <keyword> [<keyword> ...]
+
+<batch.json> is a list of questions without "id". One invalid question rejects the whole batch,
+so the bank is never half-written. Questions with the same text and options (in any order) are duplicates.
+"explain" sets the analysis of saved questions: a list of {id, analysis, explanation?}.
+"headings" lists the chapter sections that mention each keyword, to pick analysis.refs without reading whole files.
+"""
+import argparse
+import difflib
+import json
+import os
+import re
+import sys
+import unicodedata
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[4]
+DEFAULT_FILE = ROOT / "questions" / "questions.json"
+UNREADABLE = "[không đọc được]"
+RANK = {"none": 0, "claude": 1, "image": 2}  # a better source replaces a weaker one
+FIELDS = ["question", "options", "select", "answer", "answer_source", "explanation",
+          "chapter", "source_images", "needs_review"]
+SIMILAR = 0.92
+ANALYSIS = {"scenario", "requirements", "options", "note", "refs"}  # optional field "analysis"
+VISUALS = {"diagrams", "compare"}  # part of every new analysis; questions saved before they existed may lack both
+MARKS = ("✓", "✗", "△", "–")
+# The page sets the colors, so a diagram only names a class. Statements start a line or follow a semicolon.
+FORBIDDEN = re.compile(r"%%\{|(?:^|;)\s*(?:classDef|style|linkStyle|click)\b", re.M)
+HEADING = re.compile(r"^#{2,3} +(.+?)\s*#*\s*$", re.M)
+
+
+class Invalid(Exception):
+    pass
+
+
+def norm(text):
+    return " ".join(unicodedata.normalize("NFKC", text).casefold().split())
+
+
+def is_text(v):
+    return isinstance(v, str) and bool(v.strip())
+
+
+def visual_problems(a, keys, answer):
+    out = []
+    charts, rows = a["diagrams"], a["compare"]
+    if not (isinstance(charts, dict) and set(charts) == set(keys) and all(map(is_text, charts.values()))):
+        out.append("analysis.diagrams must have a diagram for every option: " + ", ".join(keys))
+    else:
+        for k, chart in charts.items():
+            code = re.sub(r'"[^"]*"', '""', chart)  # labels are free text
+            mark = ":::ok" if k in answer else ":::bad"
+            if not re.match(r"flowchart (LR|TD)\n", chart):
+                out.append(f"analysis.diagrams.{k} must start with the line flowchart LR or flowchart TD")
+            if not re.search(mark + r"\b", code):
+                out.append(f"analysis.diagrams.{k} must have at least one {mark} box")
+            if FORBIDDEN.search(code):
+                out.append(f"analysis.diagrams.{k} must not use classDef, style, linkStyle, click, %%{{")
+    if not (isinstance(rows, list) and rows and all(
+            isinstance(r, dict) and set(r) == {"need", "cells"} and is_text(r["need"]) and isinstance(r["cells"], dict)
+            and set(r["cells"]) == set(keys) for r in rows)):
+        out.append("analysis.compare must have at least 1 row {need, cells}, with a cell for every option: " + ", ".join(keys))
+    elif not all(isinstance(c, str) and c.startswith(MARKS) for r in rows for c in r["cells"].values()):
+        out.append("every cell in analysis.compare must start with one of " + " ".join(MARKS))
+    return out
+
+
+def analysis_problems(a, keys, answer, need_visuals):
+    if not isinstance(a, dict) or set(a) != ANALYSIS | VISUALS and (need_visuals or set(a) != ANALYSIS):
+        return ["analysis must have exactly the fields " + ", ".join(sorted(ANALYSIS | VISUALS))]
+    out = visual_problems(a, keys, answer) if "diagrams" in a else []
+    if not is_text(a["scenario"]):
+        out.append("analysis.scenario is empty")
+    if not (isinstance(a["requirements"], list) and a["requirements"] and all(map(is_text, a["requirements"]))):
+        out.append("analysis.requirements must have at least 1 requirement")
+    if not (isinstance(a["options"], dict) and set(a["options"]) == set(keys) and all(map(is_text, a["options"].values()))):
+        out.append("analysis.options must explain every option: " + ", ".join(keys))
+    if not isinstance(a["note"], str):
+        out.append("analysis.note must be a string")
+    if not isinstance(a["refs"], list):
+        return out + ["analysis.refs must be an array"]
+    for r in a["refs"]:
+        if not (isinstance(r, dict) and set(r) == {"page", "heading", "why"} and all(map(is_text, r.values()))):
+            out.append("every analysis.refs item must have page, heading, why")
+        elif not re.fullmatch(r"\d\d_\w+/\d\d_\w+\.md", r["page"]) or not (ROOT / r["page"]).is_file():
+            out.append(f"analysis.refs: no such file {r['page']}")
+        elif r["heading"] not in HEADING.findall((ROOT / r["page"]).read_text(encoding="utf-8")):
+            out.append(f"analysis.refs: {r['page']} has no ## or ### section named \"{r['heading']}\"")
+    return out
+
+
+def problems(q, need_visuals=False):
+    if not isinstance(q, dict):
+        return ["not an object"]
+    out = [f"missing field {f}" for f in FIELDS if f not in q]
+    out += [f"unknown field {f}" for f in q if f not in FIELDS and f not in ("id", "analysis")]
+    if out:
+        return out
+    if not is_text(q["question"]):
+        out.append("question is empty")
+    opts = q["options"]
+    if not (isinstance(opts, list) and len(opts) >= 2 and all(
+            isinstance(o, dict) and set(o) == {"key", "text"} and is_text(o["key"]) and is_text(o["text"]) for o in opts)):
+        return out + ["options must have at least 2 items of the form {key, text}"]
+    keys = [o["key"] for o in opts]
+    if len(set(keys)) != len(keys):
+        out.append("options has duplicate keys")
+    select, answer, source = q["select"], q["answer"], q["answer_source"]
+    if type(select) is not int or not 1 <= select <= len(opts):
+        out.append("select must be a number from 1 to the number of options")
+    if source not in ("none", "claude", "image"):
+        out.append("answer_source must be image, claude or none")
+    if not isinstance(answer, list) or any(a not in keys for a in answer) or len({str(a) for a in answer}) != len(answer):
+        out.append("answer must be an array of keys from options, without repeats")
+    elif source == "none" and answer:
+        out.append("answer must be empty when answer_source is none")
+    elif source != "none" and len(answer) != select:
+        out.append(f"answer has {len(answer)} keys but select is {select}")
+    if not isinstance(q["explanation"], str):
+        out.append("explanation must be a string")
+    if not isinstance(q["chapter"], str) or (q["chapter"] and not (
+            re.fullmatch(r"\d\d_\w+", q["chapter"]) and (ROOT / q["chapter"]).is_dir())):
+        out.append("chapter must be the name of an existing chapter folder, or empty")
+    if not (isinstance(q["source_images"], list) and q["source_images"] and all(map(is_text, q["source_images"]))):
+        out.append("source_images must have at least 1 image name")
+    if "analysis" in q:
+        out += analysis_problems(q["analysis"], keys, answer if isinstance(answer, list) else [], need_visuals)
+    if type(q["needs_review"]) is not bool:
+        out.append("needs_review must be true/false")
+    elif not q["needs_review"] and UNREADABLE in json.dumps(q, ensure_ascii=False):
+        out.append(f"needs_review must be true when the text contains {UNREADABLE}")
+    return out
+
+
+def validate(questions, label, need_visuals=False):
+    errors = [f"{label} {i}: {p}" for i, q in enumerate(questions, 1) for p in problems(q, need_visuals)]
+    if errors:
+        raise Invalid("\n".join(errors))
+
+
+def load(path):
+    if not path.exists():
+        return {"version": 1, "questions": []}
+    data = json.loads(path.read_text(encoding="utf-8-sig"))
+    if not isinstance(data, dict) or not isinstance(data.get("questions"), list):
+        raise Invalid(f"{path}: missing the questions array")
+    validate(data["questions"], "Question in file, position")
+    ids = [q.get("id") for q in data["questions"]]
+    if not all(isinstance(i, str) and re.fullmatch(r"q\d+", i) for i in ids) or len(set(ids)) != len(ids):
+        raise Invalid(f"{path}: an id is missing, malformed or duplicated")
+    return data
+
+
+def save(data, path):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(path.name + ".tmp")
+    tmp.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    os.replace(tmp, path)
+
+
+def identity(q):
+    return norm(q["question"]), tuple(sorted(norm(o["text"]) for o in q["options"]))
+
+
+def answer_texts(q):
+    return sorted(norm(o["text"]) for o in q["options"] if o["key"] in q["answer"])
+
+
+def find_similar(q, bank):
+    text = norm(q["question"])
+    for old in bank:
+        m = difflib.SequenceMatcher(None, norm(old["question"]), text, autojunk=False)
+        if m.real_quick_ratio() >= SIMILAR and m.quick_ratio() >= SIMILAR and m.ratio() >= SIMILAR:
+            return old["id"]
+    return None
+
+
+def copy_analysis(old, new):
+    """Copy the analysis when the option keys mean the same in both; otherwise its texts would name the wrong options."""
+    if "analysis" in new and [norm(o["text"]) for o in old["options"]] == [norm(o["text"]) for o in new["options"]]:
+        old["analysis"] = new["analysis"]
+
+
+def merge(old, new):
+    """Merge a duplicate into the saved question. Returns the report category."""
+    old["source_images"] += [s for s in new["source_images"] if s not in old["source_images"]]
+    if RANK[new["answer_source"]] > RANK[old["answer_source"]]:
+        # Options may be in another order: translate the answer to the saved question's keys
+        wanted = answer_texts(new)
+        old["answer"] = [o["key"] for o in old["options"] if norm(o["text"]) in wanted]
+        for f in ("select", "answer_source", "explanation", "needs_review"):
+            old[f] = new[f]
+        old.pop("analysis", None)  # it explained the old answer
+        copy_analysis(old, new)
+        return "updated"
+    if new["answer_source"] == old["answer_source"] and answer_texts(new) != answer_texts(old):
+        return "conflict"
+    if new["answer_source"] == old["answer_source"] and not old["explanation"]:
+        old["explanation"] = new["explanation"]
+    if new["answer_source"] == old["answer_source"] and "analysis" not in old:
+        copy_analysis(old, new)
+    return "duplicate"
+
+
+def add(items, path):
+    if not isinstance(items, list):
+        raise Invalid("The batch file must be an array of questions")
+    validate(items, "New question, position", need_visuals=True)
+    data = load(path)
+    bank = data["questions"]
+    known = {identity(q): q for q in bank}
+    next_id = max((int(q["id"][1:]) for q in bank), default=0) + 1
+    report = {k: [] for k in ("added", "duplicate", "updated", "conflict", "similar")}
+    for new in items:
+        old = known.get(identity(new))
+        if old:
+            kind = merge(old, new)
+            note = f" (saved {old['answer']}, new image: {answer_texts(new)})" if kind == "conflict" else ""
+            report[kind].append(f"{old['id']} <- {', '.join(new['source_images'])}{note}")
+            continue
+        similar = find_similar(new, bank)
+        q = {"id": f"q{next_id:04d}", **{f: new[f] for f in FIELDS}}
+        if "analysis" in new:
+            q["analysis"] = new["analysis"]
+        next_id += 1
+        bank.append(q)
+        known[identity(q)] = q
+        report["added"].append(q["id"])
+        if similar:
+            report["similar"].append(f"{q['id']} is similar to {similar}")
+    validate(bank, "After merging, position")
+    save(data, path)
+    return report
+
+
+def explain(items, path):
+    data = load(path)
+    bank = {q["id"]: q for q in data["questions"]}
+    if not isinstance(items, list):
+        raise Invalid("The explain file must be an array of {id, analysis, explanation?}")
+    for new in items:
+        if not isinstance(new, dict) or not {"id", "analysis"} <= set(new) <= {"id", "analysis", "explanation"}:
+            raise Invalid("Every item must have id and analysis, and may have explanation")
+        q = bank.get(new["id"])
+        if not q:
+            raise Invalid(f"No question {new['id']}")
+        q.update(new)
+        validate([q], f"{new['id']}, position", need_visuals=True)
+    validate(data["questions"], "After editing, position")
+    save(data, path)
+    return {"explained": [new["id"] for new in items]}
+
+
+def headings(keyword, root=ROOT, limit=6):
+    """Sections (## or ###) that mention the keyword: (page, heading, first matching line). Heading matches come first."""
+    key = norm(keyword)
+    hits = []
+    for path in sorted(root.glob("[0-9][0-9]_*/[0-9][0-9]_*.md")):
+        text = path.read_text(encoding="utf-8")
+        marks = list(HEADING.finditer(text))
+        for m, end in zip(marks, [n.start() for n in marks[1:]] + [len(text)]):
+            lines = [ln.strip() for ln in text[m.end():end].splitlines() if key in norm(ln)]
+            in_heading = key in norm(m[1])
+            if in_heading or lines:
+                page = path.relative_to(root).as_posix()
+                prose = [ln for ln in lines if "--" not in ln]  # skip Mermaid edges
+                hits.append((not in_heading, -len(lines), page, m[1], (prose or lines or [""])[0]))
+    hits.sort(key=lambda h: h[:2])
+    return [h[2:] for h in hits[:limit]], len(hits)
+
+
+LABELS = {"explained": "Analysis saved", "added": "Added", "duplicate": "Duplicate, skipped", "updated": "Answer updated from a better source",
+          "conflict": "DIFFERENT ANSWER, not changed", "similar": "Similar, needs a look"}
+
+
+def main():
+    sys.stdout.reconfigure(encoding="utf-8")
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    p_add = sub.add_parser("add")
+    p_add.add_argument("batch", type=Path)
+    p_explain = sub.add_parser("explain")
+    p_explain.add_argument("batch", type=Path)
+    p_check = sub.add_parser("check")
+    for p in (p_add, p_explain, p_check):
+        p.add_argument("--file", type=Path, default=DEFAULT_FILE)
+    p_headings = sub.add_parser("headings")
+    p_headings.add_argument("keywords", nargs="+")
+    args = ap.parse_args()
+    if args.cmd == "headings":
+        for keyword in args.keywords:
+            rows, total = headings(keyword)
+            print(f"[{keyword}] {len(rows)}/{total} sections")
+            for page, heading, line in rows:
+                print(f"  {page} | {heading}" + (f" | {line[:140]}" if line else ""))
+        return 0
+    try:
+        if args.cmd in ("add", "explain"):
+            report = {"add": add, "explain": explain}[args.cmd](json.loads(args.batch.read_text(encoding="utf-8-sig")), args.file)
+            for k, rows in report.items():
+                if rows:
+                    print(f"{LABELS[k]} ({len(rows)}): " + "; ".join(rows))
+        elif not args.file.exists():
+            raise Invalid(f"No such file {args.file}")
+        bank = load(args.file)["questions"]
+    except (Invalid, json.JSONDecodeError, OSError) as e:
+        print(f"ERROR, nothing was saved:\n{e}")
+        return 1
+    count = {s: sum(q["answer_source"] == s for q in bank) for s in ("image", "claude", "none")}
+    review = [q["id"] for q in bank if q["needs_review"]]
+    print(f"Total {len(bank)} questions in {args.file} | answers from images {count['image']}, inferred by Claude {count['claude']}, none yet {count['none']}")
+    bare = [q["id"] for q in bank if q["answer"] and "analysis" not in q]
+    if bare:
+        print("No analysis yet: " + ", ".join(bare))
+    plain = [q["id"] for q in bank if "analysis" in q and "diagrams" not in q["analysis"]]
+    if plain:
+        print("No diagrams or table yet: " + ", ".join(plain))
+    if review:
+        print("Needs review: " + ", ".join(review))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,0 +1,191 @@
+"""Run: python .claude/skills/extract-exam-questions/scripts/test_add_questions.py"""
+import copy, json, tempfile, unittest
+from pathlib import Path
+
+import add_questions as aq
+
+
+def item(**kw):
+    base = {
+        "question": "Which service filters harmful content?",
+        "options": [{"key": "A", "text": "Guardrails"}, {"key": "B", "text": "Lambda"}, {"key": "C", "text": "S3"}],
+        "select": 1, "answer": ["A"], "answer_source": "image", "explanation": "",
+        "chapter": "", "source_images": ["1.png"], "needs_review": False,
+    }
+    return {**copy.deepcopy(base), **kw}
+
+
+REF = {"page": "01_generative_ai_fundamentals_and_bedrock/05_bedrock_guardrails.md", "heading": "Guardrails の機能", "why": "w"}
+
+
+CHART = 'flowchart LR\n  X["✓ x"]:::ok --> Y["✗ y"]:::bad'  # both marks, so it fits a right and a wrong option
+
+
+def analysis(**kw):
+    return {"scenario": "s", "requirements": ["r"], "options": {"A": "a", "B": "b", "C": "c"},
+            "diagrams": {k: CHART for k in "ABC"}, "compare": [{"need": "n", "cells": {"A": "✓ a", "B": "✗ b", "C": "– c"}}],
+            "note": "", "refs": [REF], **kw}
+
+
+def without_visuals(a):
+    return {k: v for k, v in a.items() if k not in ("diagrams", "compare")}
+
+
+class AddTest(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.file = Path(tmp.name) / "q" / "questions.json"
+
+    def add(self, *items):
+        return aq.add(list(items), self.file)
+
+    def saved(self):
+        return json.loads(self.file.read_text(encoding="utf-8"))["questions"]
+
+    def test_assigns_ids_and_keeps_unicode(self):
+        self.add(item(question="Câu một"))
+        self.add(item(question="問題二"))
+        self.assertEqual([(q["id"], q["question"]) for q in self.saved()], [("q0001", "Câu một"), ("q0002", "問題二")])
+        self.assertIn("問題二", self.file.read_text(encoding="utf-8"))
+
+    def test_ids_are_not_reused_after_a_gap(self):
+        self.add(item(question="one"), item(question="two"))
+        data = json.loads(self.file.read_text(encoding="utf-8"))
+        del data["questions"][0]
+        self.file.write_text(json.dumps(data), encoding="utf-8")
+        self.add(item(question="three"))
+        self.assertEqual([q["id"] for q in self.saved()], ["q0002", "q0003"])
+
+    def test_shuffled_options_are_a_duplicate_not_a_conflict(self):
+        self.add(item())
+        shuffled = item(options=[{"key": "A", "text": "S3"}, {"key": "B", "text": "guardrails "}, {"key": "C", "text": "Lambda"}],
+                        answer=["B"], source_images=["2.png"])
+        r = self.add(shuffled)
+        self.assertEqual((len(r["duplicate"]), len(r["conflict"]), len(self.saved())), (1, 0, 1))
+        self.assertEqual(self.saved()[0]["source_images"], ["1.png", "2.png"])
+
+    def test_conflicting_answer_is_reported_and_not_overwritten(self):
+        self.add(item())
+        r = self.add(item(answer=["B"]))
+        self.assertEqual(len(r["conflict"]), 1)
+        self.assertEqual(self.saved()[0]["answer"], ["A"])
+
+    def test_image_answer_replaces_claude_answer_using_existing_keys(self):
+        self.add(item(answer=["B"], answer_source="claude", explanation="guess"))
+        r = self.add(item(options=[{"key": "A", "text": "S3"}, {"key": "B", "text": "Guardrails"}, {"key": "C", "text": "Lambda"}], answer=["B"]))
+        q = self.saved()[0]
+        self.assertEqual((len(r["updated"]), q["answer"], q["answer_source"], q["explanation"]), (1, ["A"], "image", ""))
+
+    def test_claude_answer_never_replaces_image_answer(self):
+        self.add(item())
+        self.add(item(answer=["B"], answer_source="claude"))
+        self.assertEqual((self.saved()[0]["answer"], self.saved()[0]["answer_source"]), (["A"], "image"))
+
+    def test_same_question_with_other_options_is_added_and_flagged(self):
+        self.add(item())
+        r = self.add(item(options=[{"key": "A", "text": "X"}, {"key": "B", "text": "Y"}]))
+        self.assertEqual((len(r["added"]), len(r["similar"])), (1, 1))
+
+    def test_one_invalid_item_rejects_the_whole_batch(self):
+        self.add(item())
+        before = self.file.read_bytes()
+        bad = {
+            "answer key missing from options": item(answer=["Z"]),
+            "count differs from select": item(select=2),
+            "none with an answer": item(answer_source="none"),
+            "unreadable text not flagged": item(question=f"What {aq.UNREADABLE}?"),
+            "unknown chapter": item(chapter="99_nope"),
+            "unknown field": item(foo=1),
+            "duplicate keys": item(options=[{"key": "A", "text": "x"}, {"key": "A", "text": "y"}]),
+            "no source": item(source_images=[]),
+            "not an object": "x",
+        }
+        for name, b in bad.items():
+            with self.subTest(name), self.assertRaises(aq.Invalid):
+                self.add(item(question="new valid one"), b)
+            self.assertEqual(self.file.read_bytes(), before)
+
+    def test_unknown_answer_is_allowed(self):
+        self.add(item(answer=[], answer_source="none", select=1))
+        self.assertEqual(self.saved()[0]["answer"], [])
+
+
+    def test_analysis_is_checked_and_saved(self):
+        self.add(item(analysis=analysis()))
+        self.assertEqual(self.saved()[0]["analysis"], analysis())
+        bad = [analysis(options={"A": "x"}), analysis(requirements=[]), analysis(foo=1),
+               analysis(refs=[{**REF, "heading": "nope"}]), analysis(refs=[{**REF, "page": "01_x/01_y.md"}]),
+               analysis(refs=[{**REF, "page": "../README.md"}])]
+        for a in bad:
+            with self.subTest(a), self.assertRaises(aq.Invalid):
+                self.add(item(question="other", analysis=a))
+
+    def test_diagrams_and_compare_are_checked(self):
+        charts = analysis()["diagrams"]
+        row = analysis()["compare"][0]
+        bad = {
+            "option without a diagram": analysis(diagrams={"A": CHART, "B": CHART}),
+            "not a flowchart": analysis(diagrams={**charts, "B": "graph LR\n  X:::bad"}),
+            "right option without ok": analysis(diagrams={**charts, "A": 'flowchart LR\n  X["x"]:::bad'}),
+            "wrong option without bad": analysis(diagrams={**charts, "B": 'flowchart LR\n  X["x"]:::ok'}),
+            "own colors": analysis(diagrams={**charts, "A": CHART + "\n  style X fill:#fff"}),
+            "own colors after a semicolon": analysis(diagrams={**charts, "A": CHART + "; classDef ok fill:#fff"}),
+            "directive": analysis(diagrams={**charts, "A": CHART + "\n  %%{init: {}}%%"}),
+            "no rows": analysis(compare=[]),
+            "missing cell": analysis(compare=[{"need": "n", "cells": {"A": "✓ a", "B": "✗ b"}}]),
+            "cell without a mark": analysis(compare=[{"need": "n", "cells": {**row["cells"], "B": "no"}}]),
+            "only one of the two": {k: v for k, v in analysis().items() if k != "compare"},
+            "neither": without_visuals(analysis()),
+        }
+        for name, a in bad.items():
+            with self.subTest(name), self.assertRaises(aq.Invalid):
+                self.add(item(analysis=a))
+
+    def test_words_like_style_are_allowed_in_labels(self):
+        self.add(item(analysis=analysis(diagrams={**analysis()["diagrams"], "A": 'flowchart LR\n  X["✓ click to style"]:::ok'})))
+
+    def test_saved_questions_without_visuals_stay_valid_until_rewritten(self):
+        self.add(item(analysis=analysis()))
+        data = json.loads(self.file.read_text(encoding="utf-8"))
+        data["questions"][0]["analysis"] = old = without_visuals(analysis())
+        self.file.write_text(json.dumps(data), encoding="utf-8")
+        self.add(item(question="another one entirely", analysis=analysis()))
+        self.assertEqual(self.saved()[0]["analysis"], old)
+        with self.assertRaises(aq.Invalid):
+            aq.explain([{"id": "q0001", "analysis": old}], self.file)
+
+    def test_new_answer_drops_the_old_analysis(self):
+        self.add(item(answer=["B"], answer_source="claude", analysis=analysis()))
+        self.add(item())
+        self.assertNotIn("analysis", self.saved()[0])
+
+    def test_duplicate_fills_a_missing_analysis_only_with_the_same_keys(self):
+        swapped = [{"key": k, "text": t} for k, t in (("A", "S3"), ("B", "Guardrails"), ("C", "Lambda"))]
+        self.add(item())
+        self.add(item(options=swapped, answer=["B"], analysis=analysis()))
+        self.assertNotIn("analysis", self.saved()[0])
+        self.add(item(analysis=analysis()))
+        self.assertIn("analysis", self.saved()[0])
+
+    def test_explain_updates_saved_questions(self):
+        self.add(item(answer_source="claude", explanation="old"))
+        aq.explain([{"id": "q0001", "analysis": analysis(), "explanation": "new"}], self.file)
+        q = self.saved()[0]
+        self.assertEqual((q["explanation"], q["analysis"]), ("new", analysis()))
+        with self.assertRaises(aq.Invalid):
+            aq.explain([{"id": "q0009", "analysis": analysis()}], self.file)
+
+    def test_headings_finds_sections_by_heading_then_body(self):
+        root = self.file.parent.parent
+        (root / "01_a").mkdir()
+        (root / "01_a" / "01_x.md").write_text("# T\n\n## Body\n\nuses Word Filter\n\n### Word filter\n\ntext\n\n## Other\n", encoding="utf-8")
+        rows, total = aq.headings("word  FILTER", root)
+        self.assertEqual(rows, [("01_a/01_x.md", "Word filter", ""), ("01_a/01_x.md", "Body", "uses Word Filter")])
+        self.assertEqual(total, 2)
+        self.assertEqual(aq.headings("missing", root), ([], 0))
+        self.assertEqual(len(aq.headings("word filter", root, limit=1)[0]), 1)
+
+
+if __name__ == "__main__":
+    unittest.main()

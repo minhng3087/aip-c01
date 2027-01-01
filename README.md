@@ -50,6 +50,9 @@ tests/
   skills/            Claude Code skills: aws-pdf-study-notes-ja (slides to notes),
                      extract-exam-questions (question images to questions.json)
   agents/            study-notes-reviewer (checks the notes against the slides)
+.githooks/
+  setup.sh           run once after cloning; sets the commit email and turns on the hooks
+  pre-commit, pre-push   stop commits made with another email
 .github/workflows/
   pages.yml          deploys the site to GitHub Pages on pushes to main (docs-only pushes are skipped)
 ```
@@ -63,6 +66,16 @@ tests/
 3. GitHub Actions rebuilds and deploys the site (about 3–5 minutes). Progress is shown in the **Actions** tab.
 
 One-time setup: **Settings → Pages → Build and deployment → Source = GitHub Actions**.
+
+## Commit email
+
+Run this once after cloning. It affects this repository only, not the global git settings:
+
+```bash
+sh .githooks/setup.sh
+```
+
+Commits and pushes are then refused unless the author and committer email is the one in `.githooks/identity.sh`.
 
 ## Local preview
 

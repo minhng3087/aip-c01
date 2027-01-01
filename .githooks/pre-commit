@@ -1,0 +1,15 @@
+#!/bin/sh
+# Stops a commit made with another email, and repairs this repository's setting.
+. "$(dirname "$0")/identity.sh"
+
+wrong=
+for who in AUTHOR COMMITTER; do
+  email=$(git var "GIT_${who}_IDENT" | sed 's/^.*<\(.*\)>.*$/\1/')
+  [ "$email" = "$ALLOWED_EMAIL" ] || { wrong=1; echo "pre-commit: wrong $who email: $email" >&2; }
+done
+[ -z "$wrong" ] && exit 0
+
+git config --local user.email "$ALLOWED_EMAIL"
+echo "pre-commit: user.email of this repository is now $ALLOWED_EMAIL. Run the commit again." >&2
+echo "If it still fails, the email comes from --author, an amended commit (add --reset-author) or GIT_*_EMAIL." >&2
+exit 1

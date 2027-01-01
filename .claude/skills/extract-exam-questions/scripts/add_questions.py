@@ -5,9 +5,11 @@
   python add_questions.py check            [--file questions/questions.json]
   python add_questions.py headings <keyword> [<keyword> ...]
 
-<batch.json> is a list of questions without "id". One invalid question rejects the whole batch,
+<batch.json> is a list of questions. "id" is the number printed in the image (71 -> "q0071"); without it the next free
+number is used. One invalid question rejects the whole batch,
 so the bank is never half-written. "source_images" of a new question are paths of image files: "add" copies them to
-images/<id>/<n>.<ext> next to the question file and saves those paths. Questions with the same text and options (in any order) are duplicates.
+images/<id>/<n>.<ext> next to the question file and saves those paths. Questions with the same text and options (in any order) are duplicates: one without "id", or with the id of
+the saved copy, is merged into it; one with a new id is saved under that id and reported.
 "explain" sets the analysis of saved questions: a list of {id, analysis, explanation?}.
 "headings" lists the chapter sections that mention each keyword, to pick analysis.refs without reading whole files.
 """
@@ -240,6 +242,20 @@ def merge(old, new):
     return "duplicate"
 
 
+def id_problems(items, bank):
+    """An id must be well formed and must not already belong to another question, saved or in the batch."""
+    out = []
+    taken = {q["id"]: identity(q) for q in bank}
+    for i, q in enumerate(items, 1):
+        if "id" not in q:
+            continue
+        if not isinstance(q["id"], str) or not re.fullmatch(r"q\d{4,}", q["id"]):
+            out.append(f"New question, position {i}: id must look like q0071")
+        elif taken.setdefault(q["id"], identity(q)) != identity(q):
+            out.append(f"New question, position {i}: {q['id']} is already another question")
+    return out
+
+
 def add(items, path):
     if not isinstance(items, list):
         raise Invalid("The batch file must be an array of questions")
@@ -249,28 +265,39 @@ def add(items, path):
     data = load(path)
     copies = {}
     bank = data["questions"]
-    known = {identity(q): q for q in bank}
-    next_id = max((int(q["id"][1:]) for q in bank), default=0) + 1
-    report = {k: [] for k in ("added", "duplicate", "updated", "conflict", "similar")}
+    if errors := id_problems(items, bank):
+        raise Invalid("\n".join(errors))
+    by_id = {q["id"]: q for q in bank}
+    known = {}
+    for q in bank:
+        known.setdefault(identity(q), q)
+    next_id = max((int(q["id"][1:]) for q in bank + [n for n in items if "id" in n]), default=0) + 1
+    report = {k: [] for k in ("added", "duplicate", "updated", "conflict", "repeated", "similar")}
     for new in items:
-        old = known.get(identity(new))
+        twin = known.get(identity(new))
+        old = by_id.get(new["id"]) if "id" in new else twin
         if old:
             attach_images(old, new["source_images"], path.parent, copies)
             kind = merge(old, new)
             note = f" (saved {old['answer']}, new image: {answer_texts(new)})" if kind == "conflict" else ""
             report[kind].append(f"{old['id']} <- {', '.join(new['source_images'])}{note}")
             continue
-        similar = find_similar(new, bank)
-        q = {"id": f"q{next_id:04d}", **{f: new[f] for f in FIELDS}, "source_images": []}
+        similar = None if twin else find_similar(new, bank)
+        q = {"id": new.get("id") or f"q{next_id:04d}", **{f: new[f] for f in FIELDS}, "source_images": []}
         attach_images(q, new["source_images"], path.parent, copies)
         if "analysis" in new:
             q["analysis"] = new["analysis"]
-        next_id += 1
+        next_id += "id" not in new
         bank.append(q)
-        known[identity(q)] = q
+        by_id[q["id"]] = q
+        known.setdefault(identity(q), q)
         report["added"].append(q["id"])
+        if twin:
+            differs = answer_texts(twin) != answer_texts(q)
+            report["repeated"].append(f"{q['id']} = {twin['id']}" + (" (DIFFERENT ANSWER)" if differs else ""))
         if similar:
             report["similar"].append(f"{q['id']} is similar to {similar}")
+    bank.sort(key=lambda q: int(q["id"][1:]))
     validate(bank, "After merging, position")
     (path.parent / "images").mkdir(parents=True, exist_ok=True)
     new_folders = {t.parent for t in copies if not t.parent.exists()}
@@ -326,7 +353,8 @@ def headings(keyword, root=ROOT, limit=6):
 
 
 LABELS = {"explained": "Analysis saved", "added": "Added", "duplicate": "Duplicate, skipped", "updated": "Answer updated from a better source",
-          "conflict": "DIFFERENT ANSWER, not changed", "similar": "Similar, needs a look"}
+          "conflict": "DIFFERENT ANSWER, not changed", "similar": "Similar, needs a look",
+          "repeated": "Same question under another number, both kept"}
 
 
 def main():

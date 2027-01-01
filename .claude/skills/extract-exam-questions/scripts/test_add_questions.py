@@ -102,6 +102,34 @@ class AddTest(unittest.TestCase):
         self.add(item(question="three"))
         self.assertEqual([q["id"] for q in self.saved()], ["q0002", "q0003"])
 
+    def test_given_ids_are_kept_and_sorted(self):
+        self.add(item(id="q0071", question="late"))
+        self.add(item(id="q0022", question="early"), item(question="no number"))
+        self.assertEqual([q["id"] for q in self.saved()], ["q0022", "q0071", "q0072"])
+        self.assertIn("q0022/1.png", self.images())
+
+    def test_a_repeated_question_with_its_own_id_is_kept(self):
+        self.add(item(id="q0022"))
+        report = self.add(item(id="q0071", source_images=[image("2.png")]))
+        self.assertEqual(report["repeated"], ["q0071 = q0022"])
+        self.assertEqual([q["source_images"] for q in self.saved()], [["images/q0022/1.png"], ["images/q0071/1.png"]])
+        report = self.add(item(id="q0072", answer=["B"]))
+        self.assertEqual(report["repeated"], ["q0072 = q0022 (DIFFERENT ANSWER)"])
+
+    def test_sending_the_same_id_again_is_a_duplicate(self):
+        self.add(item(id="q0022"), item(id="q0071"))
+        report = self.add(item(id="q0071"))
+        self.assertEqual((len(report["duplicate"]), report["added"], len(self.saved())), (1, [], 2))
+        self.assertTrue(report["duplicate"][0].startswith("q0071"))
+
+    def test_an_id_of_another_question_or_a_malformed_id_is_rejected(self):
+        self.add(item(id="q0001"))
+        for bad in ([item(id="q0001", question="other")], [item(id="71", question="x")], [item(id=71, question="x")],
+                    [item(id="q0002", question="x"), item(id="q0002", question="y")]):
+            with self.assertRaises(aq.Invalid):
+                self.add(*bad)
+        self.assertEqual(len(self.saved()), 1)
+
     def test_shuffled_options_are_a_duplicate_not_a_conflict(self):
         self.add(item())
         shuffled = item(options=[{"key": "A", "text": "S3"}, {"key": "B", "text": "guardrails "}, {"key": "C", "text": "Lambda"}],

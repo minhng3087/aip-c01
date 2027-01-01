@@ -25,6 +25,21 @@ function text(md){
   if(window.marked) n.innerHTML=marked.parse(md); else { n.textContent=md; n.style.whiteSpace='pre-wrap'; }
   return n;
 }
+// ---- diagrams: Mermaid loads after the page (defer); exam.css sets the colors, so a theme change needs no redraw ----
+const mermaidReady=new Promise(done=>addEventListener('DOMContentLoaded',done)).then(()=>mermaid.initialize({
+  startOnLoad:false,securityLevel:'strict',suppressErrorRendering:true,theme:'base',
+  fontFamily:getComputedStyle(document.body).fontFamily,themeVariables:{fontSize:'15px'},flowchart:{useMaxWidth:false,nodeSpacing:30,rankSpacing:34}}));
+mermaidReady.catch(()=>{});  // not loaded: reported where a diagram is missing
+const svgs={};  // by code: the screen is redrawn often, the diagram is not
+let svgCount=0;
+function diagram(code,label){
+  const n=el('div',{className:'diagram'}); n.setAttribute('role','img'); n.setAttribute('aria-label',label);
+  const put=svg=>{ n.innerHTML=svg; const g=n.firstElementChild; g.style.minWidth=g.getAttribute('width')*.75+'px'; };  // shrinks a little, then scrolls
+  if(svgs[code]) put(svgs[code]);
+  else mermaidReady.then(()=>mermaid.render('svg'+svgCount++,code)).then(({svg})=>put(svgs[code]=svg))
+    .catch(e=>{ console.warn(e); n.removeAttribute('role'); n.textContent='Không vẽ được sơ đồ'; });
+  return n;
+}
 const screen=(...kids)=>app.replaceChildren(...kids.filter(Boolean));
 
 // ---- which questions: '*' = all, '!' = answered wrong last time, otherwise a chapter folder ----
@@ -125,13 +140,25 @@ function options(q,shown,pick){
       el('div',{className:'body'},mark&&el('div',{className:'mark',textContent:mark}),text(o.text)));
     return el('div',{className:'opt'+cls},label,
       // open where it matters most: the right answer and the reader's own choice
-      why&&el('details',{className:'why',open:right||on},el('summary',{textContent:right?'Vì sao đúng':'Vì sao sai'}),text(why)));
+      why&&el('details',{className:'why',open:right||on},el('summary',{textContent:right?'Vì sao đúng':'Vì sao sai'}),
+        q.analysis.diagrams&&diagram(q.analysis.diagrams[o.key],'Sơ đồ đáp án '+o.key),text(why)));
   }));
+}
+// Needs by options; the first character of a cell is its mark
+function compare(q){
+  const cls=k=>q.answer.includes(k)?'yes':'', kind={'✓':'ok','✗':'bad','△':'part'};
+  const th=(scope,textContent,className='')=>el('th',{scope,textContent,className});
+  return el('div',{className:'compare'},el('table',{},
+    el('thead',{},el('tr',{},th('col','Yêu cầu'),...q.options.map(o=>th('col',o.key+(cls(o.key)&&' (đúng)'),cls(o.key))))),
+    el('tbody',{},...q.analysis.compare.map(r=>el('tr',{},th('row',r.need),...q.options.map(({key})=>{
+      const cell=r.cells[key];
+      return el('td',{className:cls(key)},el('b',{className:kind[cell[0]]||'',textContent:cell[0]}),cell.slice(1));
+    }))))));
 }
 function analysis(q){
   const a=q.analysis, tabs=[];
   const add=(name,...kids)=>tabs.push([name,el('div',{className:'card'},...kids)]);
-  add('Tóm tắt',el('strong',{textContent:'Đáp án: '+q.answer.join(', ')}),q.explanation&&text(q.explanation),
+  add('Tóm tắt',el('strong',{textContent:'Đáp án: '+q.answer.join(', ')}),a?.compare&&compare(q),q.explanation&&text(q.explanation),
     q.answer_source==='claude'&&el('p',{className:'warn',textContent:'⚠ Đáp án do Claude suy luận, chưa được đối chiếu với đáp án chính thức.'}),
     q.needs_review&&el('p',{className:'warn',textContent:'⚠ Câu này cần kiểm tra lại với ảnh gốc.'}));
   if(a) add('Phân tích đề',text(a.scenario),el('p',{},el('strong',{textContent:'Yêu cầu phải đáp ứng'})),

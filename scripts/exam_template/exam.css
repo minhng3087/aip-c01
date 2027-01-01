@@ -61,6 +61,27 @@ article code{background:var(--code);border-radius:4px;padding:1px 5px;font-size:
 .right .why{border-color:var(--ok)} .wrong .why{border-color:var(--bad)}
 .right .why summary,.wrong .why summary{color:inherit}
 
+/* Diagram of an option. Mermaid styles by id, hence !important */
+.diagram{margin:2px 20px 14px;padding:14px;overflow-x:auto;overflow-wrap:normal;background:var(--panel);border:1px solid var(--line);border-radius:10px;font-size:15px}
+.diagram svg{display:block;margin:0 auto;max-width:100%;height:auto;zoom:var(--size,1)}
+.diagram .node :is(rect,polygon,circle,path){fill:var(--code)!important;stroke:var(--muted)!important}
+.diagram .node.ok :is(rect,polygon,circle,path){fill:var(--ok-bg)!important;stroke:var(--ok)!important;stroke-width:2px!important}
+.diagram .node.bad :is(rect,polygon,circle,path){fill:var(--bad-bg)!important;stroke:var(--bad)!important;stroke-width:2px!important}
+.diagram .node.extra :is(rect,polygon,circle,path){fill:none!important;stroke-dasharray:5 4!important}
+.diagram .cluster rect{fill:none!important;stroke:var(--line)!important}
+.diagram :is(.nodeLabel,.edgeLabel,.cluster-label) {color:var(--ink)!important}
+.diagram :is(.edgeLabel,.edgeLabel p,.labelBkg){background:var(--panel)!important}
+.diagram .flowchart-link{stroke:var(--muted)!important}
+.diagram .marker{fill:var(--muted)!important;stroke:var(--muted)!important}
+
+/* Needs by options */
+.compare{overflow-x:auto;margin:14px 0 18px}
+.compare table{border-collapse:collapse;width:100%;font-size:.86em;line-height:1.5}
+.compare :is(th,td){border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top;min-width:112px}
+.compare thead th{background:var(--code)}
+.compare .yes,.compare thead .yes{background:var(--ok-bg)}
+.compare b.ok{color:var(--ok)} .compare b.bad{color:var(--bad)} .compare b.part{color:var(--warn)}
+
 /* Analysis */
 .tabs{display:flex;flex-wrap:wrap;gap:6px;margin:28px 0 12px}
 .tabs button[aria-selected=true]{background:var(--button);border-color:var(--button);color:#fff;font-weight:600}
@@ -108,6 +129,7 @@ article code{background:var(--code);border-radius:4px;padding:1px 5px;font-size:
 .state.ok{color:var(--ok)} .state.bad{color:var(--bad)} .state.hint{color:var(--muted);font-weight:400;font-size:14px}
 @media (max-width:700px){
   main{padding:12px 12px 130px} .card{padding:18px} .head select{width:100%}
+  .diagram{margin:2px 14px 12px;padding:10px}
   .opt label{padding:14px;gap:12px} .why summary{padding:10px 14px} .why .q{padding:2px 14px 14px}
   .bar{padding:8px 12px} .bar .in{flex-wrap:wrap;justify-content:space-between} .bar .state{flex:1 0 100%;order:-1} .bar .state.hint{display:none}
 }

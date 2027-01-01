@@ -1207,6 +1207,2199 @@
           }
         ]
       }
+    },
+    {
+      "id": "q0011",
+      "question": "A company is using Amazon Bedrock to design an application to help researchers apply for grants. The application is based on an Amazon Nova Pro foundation model (FM). The application contains four required inputs and must provide responses in a consistent text format. The company wants to receive a notification in Amazon Bedrock if a response contains bullying language. However, the company does not want to block all flagged responses.\n\nThe company creates an Amazon Bedrock flow that takes an input prompt and sends it to the Amazon Nova Pro FM. The Amazon Nova Pro FM provides a response.\n\nWhich additional steps must the company take to meet these requirements? (Choose two.)",
+      "options": [
+        {
+          "key": "A",
+          "text": "Use Amazon Bedrock Prompt Management to specify the required inputs as variables. Select an Amazon Nova Pro FM. Specify the output format for the response. Add the prompt to the prompts node of the flow."
+        },
+        {
+          "key": "B",
+          "text": "Create an Amazon Bedrock guardrail that applies the hate content filter. Set the filter response to block. Add the guardrail to the prompts node of the flow."
+        },
+        {
+          "key": "C",
+          "text": "Create an Amazon Bedrock prompt router. Specify an Amazon Nova Pro FM. Add the required inputs as variables to the input node of the flow. Add the prompt router to the prompts node. Add the output format to the output node."
+        },
+        {
+          "key": "D",
+          "text": "Create an Amazon Bedrock guardrail that applies the insults content filter. Set the filter response to detect. Add the guardrail to the prompts node of the flow."
+        },
+        {
+          "key": "E",
+          "text": "Create an Amazon Bedrock application inference profile that specifies an Amazon Nova Pro FM. Specify the output format for the response in the description. Include a tag for each of the input variables. Add the profile to the prompts node of the flow."
+        }
+      ],
+      "select": 2,
+      "answer": [
+        "A",
+        "D"
+      ],
+      "answer_source": "image",
+      "explanation": "Prompt Management cho phép công ty tạo một prompt template dùng lại được, khai báo bốn input bắt buộc dưới dạng variables và áp dụng output format nhất quán; flow có thể tham chiếu template đó từ prompts node. Bedrock guardrail với insults filter đặt ở chế độ detect (không phải block) sẽ đánh dấu nội dung bắt nạt/xúc phạm và tạo ra các phát hiện/thông báo mà không ngăn câu trả lời được trả về.",
+      "chapter": "01_generative_ai_fundamentals_and_bedrock",
+      "source_images": [
+        "7.png",
+        "8.png"
+      ],
+      "needs_review": false,
+      "analysis": {
+        "scenario": "Công ty đã có Amazon Bedrock flow gọi Nova Pro. Đề hỏi hai bước còn thiếu: chuẩn hóa input và output, và phát hiện ngôn ngữ bắt nạt mà không chặn.",
+        "requirements": [
+          "**Four required inputs** và **consistent text format**: cần prompt template có biến và định dạng output",
+          "Phát hiện **bullying language**: đúng loại content filter là **insults**",
+          "**Does not want to block** all flagged responses: filter phải ở chế độ **detect**",
+          "**Choose two**: mỗi đáp án lo một phần"
+        ],
+        "options": {
+          "A": "- Bốn input thành bốn variable `{{ }}`, còn output format nằm ngay trong prompt template.\n- Prompts node của flow dùng trực tiếp prompt đã lưu trong Prompt Management.",
+          "B": "- Filter **hate** nhắm vào nội dung phân biệt đối xử theo đặc điểm nhận dạng như chủng tộc, tôn giáo. Bullying thuộc loại **insults**.\n- **Block** chặn câu trả lời, trái với yêu cầu của đề.",
+          "C": "- Prompt router tự chọn giữa các model cùng họ để cân bằng chất lượng và chi phí. Ở đây chỉ dùng một model nên không cần.\n- Output node chỉ trả kết quả ra ngoài, không phải chỗ hướng dẫn model viết theo định dạng.",
+          "D": "- Filter **insults** bao gồm ngôn ngữ hạ nhục, chế giễu, tức là bullying.\n- **Detect** chỉ báo kết quả phát hiện trong trace, câu trả lời vẫn được trả về.",
+          "E": "- Application inference profile dùng để theo dõi chi phí và mức sử dụng model.\n- Description và tag chỉ là metadata, model không đọc được nên không định dạng được output."
+        },
+        "diagrams": {
+          "A": "flowchart LR\n  I[\"4 input bắt buộc\"] --> P[\"✓ Prompt Management<br/>4 variables + output format\"]:::ok --> N[\"Prompts node<br/>gọi Nova Pro\"] --> R[\"Câu trả lời<br/>đúng định dạng\"]",
+          "B": "flowchart LR\n  M[\"Nova Pro<br/>trả lời\"] --> G[\"✗ Filter hate<br/>sai loại, bullying là insults\"]:::bad --> X[\"✗ Block<br/>đề không muốn chặn\"]:::bad",
+          "C": "flowchart LR\n  I[\"Input node<br/>4 biến\"] --> P[\"✗ Prompt router<br/>để chọn model, không phải template\"]:::bad --> M[\"Nova Pro\"] --> O[\"✗ Output node<br/>không định dạng được câu trả lời\"]:::bad",
+          "D": "flowchart LR\n  M[\"Nova Pro<br/>trả lời\"] --> G[\"✓ Filter insults<br/>nhận ra bullying\"]:::ok --> T[\"✓ Detect<br/>báo trong trace\"]:::ok --> R[\"Câu trả lời<br/>vẫn được trả về\"]",
+          "E": "flowchart LR\n  T[\"✗ Description và tag<br/>chỉ là metadata\"]:::bad --> P[\"Application<br/>inference profile\"] --> M[\"Nova Pro<br/>không thấy định dạng\"]"
+        },
+        "compare": [
+          {
+            "need": "4 input bắt buộc",
+            "cells": {
+              "A": "✓ variables",
+              "B": "–",
+              "C": "△ có biến, không có template",
+              "D": "–",
+              "E": "✗ tag không phải biến"
+            }
+          },
+          {
+            "need": "Output nhất quán",
+            "cells": {
+              "A": "✓ ghi trong prompt",
+              "B": "–",
+              "C": "✗ đặt sai chỗ",
+              "D": "–",
+              "E": "✗ chỉ là description"
+            }
+          },
+          {
+            "need": "Phát hiện bullying",
+            "cells": {
+              "A": "–",
+              "B": "✗ sai loại filter",
+              "C": "–",
+              "D": "✓ filter insults",
+              "E": "–"
+            }
+          },
+          {
+            "need": "Không chặn câu trả lời",
+            "cells": {
+              "A": "–",
+              "B": "✗ block",
+              "C": "–",
+              "D": "✓ detect",
+              "E": "–"
+            }
+          }
+        ],
+        "note": "Chế độ detect không tự gửi cảnh báo qua email hay SNS. \"Notification in Amazon Bedrock\" ở đây nên hiểu là kết quả phát hiện hiện trong guardrail trace. Muốn cảnh báo chủ động thì phải xây thêm.",
+        "refs": [
+          {
+            "page": "01_generative_ai_fundamentals_and_bedrock/06_prompt_management_and_prompt_flows.md",
+            "heading": "Prompt Management の機能",
+            "why": "Variables, versioning và cách dùng prompt trong Flow"
+          },
+          {
+            "page": "01_generative_ai_fundamentals_and_bedrock/06_prompt_management_and_prompt_flows.md",
+            "heading": "Amazon Bedrock Flows とは",
+            "why": "Flow gồm các node và connection như thế nào"
+          },
+          {
+            "page": "01_generative_ai_fundamentals_and_bedrock/05_bedrock_guardrails.md",
+            "heading": "Guardrails の機能",
+            "why": "Guardrails lọc được những gì ở prompt và câu trả lời"
+          }
+        ]
+      }
+    },
+    {
+      "id": "q0012",
+      "question": "A healthcare company is using Amazon Bedrock to build a Retrieval Augmented Generation (RAG) application that helps practitioners make clinical decisions. The application must achieve high accuracy for patient information retrievals, identify hallucinations in generated content, and reduce human review costs.\n\nWhich solution will meet these requirements?",
+      "options": [
+        {
+          "key": "A",
+          "text": "Use Amazon Comprehend to analyze and classify RAG responses and to extract medical entities and relationships. Use AWS Step Functions to orchestrate automated evaluations. Configure Amazon CloudWatch metrics to track entity recognition confidence scores. Configure CloudWatch to send an alert when accuracy falls below specified thresholds."
+        },
+        {
+          "key": "B",
+          "text": "Implement automated large language model (LLM)-based evaluations that use a specialized model that is fine-tuned for medical content to assess all responses. Deploy AWS Lambda functions to parallelize evaluations. Publish results to Amazon CloudWatch metrics that track relevance and factual accuracy."
+        },
+        {
+          "key": "C",
+          "text": "Configure Amazon CloudWatch Synthetics to generate test queries that have known answers on a regular schedule, and track model success rates. Set up dashboards that compare synthetic test results against expected outcomes."
+        },
+        {
+          "key": "D",
+          "text": "Deploy a hybrid evaluation system that uses an automated LLM-as-a-judge evaluation to initially screen responses and targeted human reviews for edge cases. Use Amazon SageMaker Feature Store to maintain evaluation datasets. Use a built-in Amazon Bedrock evaluation to track retrieval precision and hallucination rates."
+        }
+      ],
+      "select": 1,
+      "answer": [
+        "D"
+      ],
+      "answer_source": "image",
+      "explanation": "Cách tiếp cận hybrid dùng LLM-as-a-judge tự động để đánh giá relevance, tính nhất quán với dữ kiện và hallucination, giúp sàng lọc ở quy mô lớn với độ chính xác cao và giảm nhu cầu review thủ công. Chỉ chuyển các trường hợp không chắc chắn hoặc edge case cho con người giúp giảm tối đa chi phí review. Tính năng đánh giá có sẵn của Amazon Bedrock đo trực tiếp retrieval precision và tỷ lệ hallucination cho workload RAG, cung cấp các metric chuyên dụng mà ít phải tự phát triển và ít operational overhead hơn.",
+      "chapter": "07_governance_and_qa",
+      "source_images": [
+        "9.png",
+        "10.png"
+      ],
+      "needs_review": false,
+      "analysis": {
+        "scenario": "Ứng dụng RAG hỗ trợ quyết định lâm sàng cần được đánh giá cả phần retrieval lẫn phần sinh nội dung. Đề hỏi cách đánh giá vừa đáng tin, vừa tốn ít công review của con người.",
+        "requirements": [
+          "**High accuracy** cho retrieval: phải đo được chất lượng của phần truy xuất",
+          "**Identify hallucinations**: phải so câu trả lời với ngữ cảnh đã truy xuất",
+          "**Reduce human review costs**: giảm chứ không bỏ hẳn, vì sai sót y tế rất nghiêm trọng"
+        ],
+        "options": {
+          "A": "- Confidence score của Comprehend cho biết độ chắc chắn khi nhận diện thực thể, không cho biết câu trả lời có đúng hay không.\n- Một câu bịa vẫn có thể chứa tên thuốc được nhận diện với score rất cao.",
+          "B": "- Phải tự fine-tune, host và bảo trì model giám khảo, trong khi Bedrock có sẵn tính năng đánh giá.\n- Chấm điểm tự động toàn bộ nhưng không có người kiểm tra các ca khó, rủi ro với quyết định lâm sàng.\n- Không đo riêng chất lượng retrieval.",
+          "C": "- CloudWatch Synthetics chạy canary để kiểm tra endpoint và luồng người dùng.\n- Chỉ kiểm tra được các câu hỏi biết trước đáp án, không phát hiện hallucination trong câu trả lời thật.",
+          "D": "- LLM-as-a-judge sàng lọc số lượng lớn, con người chỉ xem edge case nên chi phí review giảm.\n- RAG evaluation của Bedrock có metric cho cả retrieval lẫn sinh nội dung, ví dụ **faithfulness** để tìm hallucination."
+        },
+        "diagrams": {
+          "A": "flowchart LR\n  R[\"Câu trả lời RAG\"] --> C[\"Comprehend<br/>trích thực thể y tế\"] --> S[\"✗ Confidence score<br/>không phải độ đúng của nội dung\"]:::bad --> W[\"CloudWatch<br/>cảnh báo\"]",
+          "B": "flowchart TD\n  R[\"Mọi câu trả lời\"] --> L[\"Lambda<br/>chạy song song\"] --> M[\"✗ Model y tế tự fine-tune<br/>tốn công xây và bảo trì\"]:::bad --> W[\"CloudWatch metrics\"]\n  M --> H[\"✗ Thiếu người review<br/>cho ca khó\"]:::bad",
+          "C": "flowchart LR\n  S[\"CloudWatch Synthetics<br/>câu hỏi có sẵn đáp án\"] --> A[\"Ứng dụng RAG\"] --> D[\"Dashboard<br/>so kết quả\"]\n  U[\"Câu hỏi thật\"] --> A\n  A --> X[\"✗ Câu trả lời thật<br/>không được kiểm tra\"]:::bad",
+          "D": "flowchart TD\n  R[\"Câu trả lời RAG\"] --> J[\"✓ LLM-as-a-judge<br/>sàng lọc tự động\"]:::ok\n  J -->|\"Rõ ràng\"| P[\"Chấp nhận / loại\"]\n  J -->|\"Edge case\"| H[\"✓ Người review<br/>chỉ số ít ca\"]:::ok\n  R --> E[\"✓ Bedrock evaluation<br/>đo retrieval và hallucination\"]:::ok"
+        },
+        "compare": [
+          {
+            "need": "Đo chất lượng retrieval",
+            "cells": {
+              "A": "✗ không đo",
+              "B": "△ chỉ có relevance",
+              "C": "△ chỉ trên câu test",
+              "D": "✓ Bedrock evaluation"
+            }
+          },
+          {
+            "need": "Phát hiện hallucination",
+            "cells": {
+              "A": "✗ chỉ nhận diện thực thể",
+              "B": "✓ LLM chấm",
+              "C": "✗ không xem câu thật",
+              "D": "✓ LLM judge"
+            }
+          },
+          {
+            "need": "Giảm chi phí review",
+            "cells": {
+              "A": "△ không rõ ai review",
+              "B": "△ bỏ hẳn người review",
+              "C": "△ không thay được review",
+              "D": "✓ chỉ review edge case"
+            }
+          },
+          {
+            "need": "Ít phải tự xây",
+            "cells": {
+              "A": "△ tự ghép pipeline",
+              "B": "✗ fine-tune riêng",
+              "C": "△ tự viết bộ test",
+              "D": "△ tự nối luồng review"
+            }
+          }
+        ],
+        "note": "SageMaker Feature Store vốn để lưu feature cho machine learning, dùng nó để giữ evaluation dataset là lựa chọn không điển hình. Bedrock evaluation đọc dataset từ Amazon S3. Điểm quyết định của D là mô hình hybrid và Bedrock evaluation, không phải Feature Store.",
+        "refs": [
+          {
+            "page": "07_governance_and_qa/02_foundation_model_evaluation.md",
+            "heading": "ハイブリッドアプローチ",
+            "why": "Kết hợp đánh giá tự động với con người"
+          },
+          {
+            "page": "07_governance_and_qa/02_foundation_model_evaluation.md",
+            "heading": "LLM as a judge と RAG 評価ジョブ",
+            "why": "Bedrock hỗ trợ LLM-as-a-judge và RAG evaluation job thế nào"
+          },
+          {
+            "page": "01_generative_ai_fundamentals_and_bedrock/03_retrieval_augmented_generation_rag.md",
+            "heading": "RAG システムの測定",
+            "why": "Các metric đo RAG, trong đó faithfulness cho biết câu trả lời có bám ngữ cảnh không"
+          },
+          {
+            "page": "05_managing_models_with_sagemaker_ai/03_sagemaker_deployment_safeguards.md",
+            "heading": "SageMaker のその他の機能",
+            "why": "Mục đích thật sự của SageMaker Feature Store"
+          },
+          {
+            "page": "02_managing_data_for_generative_ai/07_amazon_comprehend.md",
+            "heading": "Amazon Comprehend Medical の概要",
+            "why": "Phiên bản Comprehend dành cho văn bản y tế (phương án A)"
+          }
+        ]
+      }
+    },
+    {
+      "id": "q0013",
+      "question": "Company configures a landing zone in AWS Control Tower. The company handles sensitive data that must remain within the European Union. The company must use only the eu-central-1 Region. The company uses SCPs to enforce data residency policies. GenAI developers at the company are assigned IAM roles that have full permissions for Amazon Bedrock.\n\nThe company must ensure that GenAI developers can use the Amazon Nova Pro model through Amazon Bedrock only by using cross-Region inference (CRI) and only in eu-central-1. The company enables model access for the GenAI developer IAM roles in Amazon Bedrock. However, when a GenAI developer attempts to invoke the model through the Amazon Bedrock Chat/Text playground, the GenAI developer receives the following error.\n\nUser: arn:aws:sts::123456789012:assumed-role/AssumedDevRole/DevUserName Action: bedrock:InvokeModelWithResponseStream\nOn resource(s): arn:aws:bedrock:eu-west-3::foundation-model/amazon.nova-pro-v1:0 Context: a service control policy explicitly denies the action\n\nThe company needs a solution to resolve the error. The solution must retain the company's existing governance controls and must provide precise access control. The solution must comply with the company's existing data residency policies.\n\nWhich combination of solutions will meet these requirements? (Choose two.)",
+      "options": [
+        {
+          "key": "A",
+          "text": "Add an AdministratorAccess policy to the GenAI developer IAM role."
+        },
+        {
+          "key": "B",
+          "text": "Extend the existing SCPs to enable CRI for the eu.amazon.nova-pro-v1:0 inference profile."
+        },
+        {
+          "key": "C",
+          "text": "Enable Amazon Bedrock model access for Amazon Nova Pro in the eu-west-3 Region."
+        },
+        {
+          "key": "D",
+          "text": "Validate that the GenAI developer IAM roles have permissions to invoke Amazon Nova Pro through the eu.amazon.nova-pro.v1:0 inference profile on all European Union AWS Regions that can serve the model."
+        },
+        {
+          "key": "E",
+          "text": "Extend the existing SCP to enable CRI for the eu.* inference profile."
+        }
+      ],
+      "select": 2,
+      "answer": [
+        "B",
+        "D"
+      ],
+      "answer_source": "image",
+      "explanation": "Mở rộng SCP để cho phép đúng EU cross-Region inference profile của Amazon Nova Pro giữ nguyên cơ chế quản trị Control Tower/SCP hiện có, đồng thời mở đường truy cập CRI như mong muốn thay vì gọi trực tiếp foundation model theo Region. Việc đảm bảo role của developer được phép gọi EU inference profile của Nova Pro ở mọi EU Region có thể phục vụ request CRI giúp tránh lỗi khi Bedrock chuyển inference sang một EU Region đủ điều kiện (như eu-west-3), trong khi điểm gọi của developer vẫn giới hạn ở eu-central-1.",
+      "chapter": "04_operational_efficiency_and_optimization",
+      "source_images": [
+        "11.png",
+        "12.png"
+      ],
+      "needs_review": false,
+      "analysis": {
+        "scenario": "Developer gọi Nova Pro từ eu-central-1, nhưng CRI chuyển request sang eu-west-3 và bị SCP chặn. Đề hỏi cách mở đúng đường CRI này mà không nới lỏng quản trị.",
+        "requirements": [
+          "Gỡ lỗi **explicit deny từ SCP**: phải sửa SCP, vì IAM policy không thắng được deny",
+          "**Precise access control**: chỉ mở cho đúng inference profile của Nova Pro",
+          "**Retain governance controls** và **data residency**: request chỉ chạy trong các EU Region",
+          "**Choose two**: một bước ở SCP, một bước ở IAM"
+        ],
+        "options": {
+          "A": "- Lỗi ghi rõ `a service control policy explicitly denies the action`. SCP đặt giới hạn tối đa cho account, nên AdministratorAccess cũng không vượt qua được.\n- Cấp quyền quá rộng, trái với precise access control.",
+          "B": "- SCP là nơi đang chặn nên phải sửa ở đây.\n- Chỉ mở đúng profile `eu.amazon.nova-pro-v1:0`. Tiền tố `eu.` giữ request trong các EU Region.",
+          "C": "- Lỗi đến từ SCP, không phải do chưa bật model access.\n- Với CRI không cần bật gì riêng ở Region đích.",
+          "D": "- Một lời gọi CRI cần quyền trên cả **inference profile** ở Region gọi và **foundation model** ở các Region đích.\n- SCP chỉ đặt giới hạn, không cấp quyền, nên vẫn phải kiểm tra IAM role.",
+          "E": "- `eu.*` mở CRI cho mọi model có EU profile, không chỉ Nova Pro.\n- Gỡ được lỗi nhưng không đạt **precise access control**."
+        },
+        "diagrams": {
+          "A": "flowchart LR\n  D[\"Developer<br/>eu-central-1\"] --> I[\"IAM<br/>AdministratorAccess\"] --> S[\"✗ SCP vẫn deny<br/>IAM không vượt được SCP\"]:::bad --> M[\"Nova Pro<br/>eu-west-3\"]",
+          "B": "flowchart LR\n  D[\"Developer<br/>eu-central-1\"] --> P[\"Profile<br/>eu.amazon.nova-pro-v1:0\"] --> S[\"✓ SCP cho phép<br/>đúng profile này\"]:::ok --> M[\"Nova Pro ở<br/>các EU Region\"]",
+          "C": "flowchart LR\n  D[\"Developer<br/>eu-central-1\"] --> P[\"EU inference<br/>profile\"] --> S[\"✗ SCP vẫn deny<br/>eu-west-3\"]:::bad --> M[\"Model access<br/>đã bật ở eu-west-3\"]",
+          "D": "flowchart LR\n  R[\"IAM role<br/>của developer\"] --> V[\"✓ Kiểm tra quyền<br/>trên inference profile\"]:::ok --> E[\"✓ Đủ quyền ở mọi<br/>EU Region đích\"]:::ok --> M[\"Nova Pro<br/>chạy được\"]",
+          "E": "flowchart TD\n  S[\"SCP cho phép<br/>eu.*\"] --> N[\"Nova Pro<br/>đúng nhu cầu\"]\n  S --> O[\"✗ Mọi model khác có EU profile<br/>mở quá rộng\"]:::bad"
+        },
+        "compare": [
+          {
+            "need": "Gỡ deny của SCP",
+            "cells": {
+              "A": "✗ SCP vẫn chặn",
+              "B": "✓ sửa đúng chỗ",
+              "C": "✗ SCP vẫn chặn",
+              "D": "– lo phần IAM",
+              "E": "✓ hết bị chặn"
+            }
+          },
+          {
+            "need": "Quyền ở mức IAM",
+            "cells": {
+              "A": "△ thừa quá nhiều",
+              "B": "– lo phần SCP",
+              "C": "–",
+              "D": "✓ đủ ở Region đích",
+              "E": "–"
+            }
+          },
+          {
+            "need": "Precise access control",
+            "cells": {
+              "A": "✗ toàn quyền",
+              "B": "✓ một profile",
+              "C": "–",
+              "D": "✓ chỉ Nova Pro",
+              "E": "✗ mọi model eu."
+            }
+          },
+          {
+            "need": "Dữ liệu ở trong EU",
+            "cells": {
+              "A": "–",
+              "B": "✓ tiền tố eu.",
+              "C": "–",
+              "D": "✓ chỉ EU Region",
+              "E": "✓ tiền tố eu."
+            }
+          }
+        ],
+        "note": "- Đề nói \"only in eu-central-1\", nhưng CRI có thể xử lý request ở EU Region khác như eu-west-3. Nên hiểu là **gọi từ** eu-central-1, còn dữ liệu vẫn ở trong EU.\n- Tên profile trong D viết là `nova-pro.v1:0`, khác với `nova-pro-v1:0` ở B và trong thông báo lỗi. Đây có vẻ là lỗi gõ của đề, câu chữ được giữ nguyên như ảnh.",
+        "refs": [
+          {
+            "page": "04_operational_efficiency_and_optimization/10_amazon_bedrock_cross_region_inference.md",
+            "heading": "Cross-Region Inference の概要",
+            "why": "SCP chặn Region làm CRI hỏng và cách xử lý"
+          },
+          {
+            "page": "04_operational_efficiency_and_optimization/10_amazon_bedrock_cross_region_inference.md",
+            "heading": "Geographic と Global の比較",
+            "why": "Vì sao chọn geographic CRI khi có yêu cầu data residency"
+          },
+          {
+            "page": "08_security_identity_and_compliance/05_aws_control_tower.md",
+            "heading": "Guardrails",
+            "why": "Control Tower dùng SCP để giới hạn Region"
+          }
+        ]
+      }
+    },
+    {
+      "id": "q0014",
+      "question": "A financial services company is developing a customer service AI assistant by using Amazon Bedrock. The AI assistant must not discuss investment advice with users. The AI assistant must block harmful content, mask personally identifiable information (PII), and maintain audit trails for compliance reporting. The AI assistant must apply content filtering to both user inputs and model responses based on content sensitivity.\n\nThe company requires an Amazon Bedrock guardrail configuration that will effectively enforce policies with minimal false positives. The solution must provide multiple handling strategies for multiple types of sensitive content.\n\nWhich solution will meet these requirements?",
+      "options": [
+        {
+          "key": "A",
+          "text": "Configure a single guardrail and set content filters to high for all categories. Set up denied topics for investment advice and include sample phrases to block. Set up sensitive information filters that apply the block action for all PII entities. Apply the guardrail to all model inference calls."
+        },
+        {
+          "key": "B",
+          "text": "Configure multiple guardrails by using tiered policies. Create one guardrail and set content filters to high.\nConfigure the guardrail to block PII for public interactions. Configure a second guardrail and set content filters to medium. Configure the second guardrail to mask PII for internal use. Configure multiple topic-specific guardrails to block investment advice and set up contextual grounding checks."
+        },
+        {
+          "key": "C",
+          "text": "Configure a guardrail and set content filters to medium for harmful content. Set up denied topics for investment advice and include clear definitions and sample phrases to block. Configure sensitive information filters to mask PII in responses and to block financial information in inputs. Enable both input and output evaluations that use custom blocked messages for audits."
+        },
+        {
+          "key": "D",
+          "text": "Create a separate guardrail for each use case. Create one guardrail that applies a harmful content filter. Create a guardrail to apply topic filters for investment advice. Create a guardrail to apply sensitive information filters to block PII. Use AWS Step Functions to chain the guardrails together sequentially. Use conditional logic based on content classification."
+        }
+      ],
+      "select": 1,
+      "answer": [
+        "C"
+      ],
+      "answer_source": "image",
+      "explanation": "Một Amazon Bedrock guardrail duy nhất có thể áp dụng nhiều loại policy với các cách xử lý khác nhau, trong khi vẫn quản lý đơn giản và giảm false positives. Content filters ở mức medium chặn nội dung độc hại hợp lý mà không quá khắt khe, denied topics có định nghĩa rõ ràng ngăn tư vấn đầu tư, và sensitive information filters vừa che được PII ở output vừa chặn được dữ liệu tài chính nhạy cảm ở input. Bật đánh giá cho cả request và response đảm bảo lọc từ đầu đến cuối và hỗ trợ khả năng audit cho compliance.",
+      "chapter": "01_generative_ai_fundamentals_and_bedrock",
+      "source_images": [
+        "13.png",
+        "14.png"
+      ],
+      "needs_review": false,
+      "analysis": {
+        "scenario": "Trợ lý AI tài chính cần một cấu hình guardrail vừa chặn nội dung độc hại và tư vấn đầu tư, vừa che PII. Điểm mấu chốt là nhiều cách xử lý khác nhau mà ít chặn nhầm.",
+        "requirements": [
+          "Không nói về **investment advice**: dùng denied topics",
+          "**Mask PII**: che đi, không phải chặn cả tin nhắn",
+          "**Minimal false positives**: filter ở mức vừa phải, định nghĩa topic rõ ràng",
+          "**Multiple handling strategies**: loại này che, loại kia chặn",
+          "Lọc **both user inputs and model responses** và có **audit trails**"
+        ],
+        "options": {
+          "A": "- Mức **high** lọc cả nội dung mà hệ thống chỉ hơi nghi ngờ, nên chặn nhầm nhiều.\n- **Block** mọi PII: khách chỉ cần nêu tên hay email là bị chặn. Đề yêu cầu **mask**.\n- Chỉ có một cách xử lý là chặn.",
+          "B": "- Guardrail cho public lại **block** PII, trong khi trợ lý phục vụ khách hàng cần **mask**.\n- Mỗi lời gọi model chỉ gắn trực tiếp được một guardrail, nên nhiều guardrail theo topic phải tự điều phối.\n- Contextual grounding check chống hallucination, đề không yêu cầu.",
+          "C": "- Một guardrail chứa đủ content filters, denied topics và sensitive information filters.\n- PII thì mask, thông tin tài chính ở input thì block: đúng nghĩa nhiều cách xử lý.\n- Mức **medium** cùng định nghĩa topic rõ ràng giúp giảm false positives.",
+          "D": "- Một guardrail đã chứa được cả ba loại policy, tách ra rồi nối bằng Step Functions là thừa.\n- Chạy tuần tự làm tăng latency.\n- PII bị **block**, không phải mask."
+        },
+        "diagrams": {
+          "A": "flowchart LR\n  U[\"Khách hàng\"] --> G[\"✗ Filter high<br/>dễ chặn nhầm\"]:::bad --> P[\"✗ Block mọi PII<br/>đề cần mask\"]:::bad --> M[\"Model\"]",
+          "B": "flowchart TD\n  U[\"Khách hàng\"] --> G1[\"✗ Guardrail public<br/>block PII, filter high\"]:::bad\n  E[\"Nội bộ\"] --> G2[\"Guardrail internal<br/>mask PII, filter medium\"]\n  G1 --> T[\"✗ Nhiều guardrail theo topic<br/>phải tự điều phối\"]:::bad\n  G2 --> T",
+          "C": "flowchart TD\n  U[\"Input\"] --> G1[\"✓ Một guardrail, filter medium<br/>chặn độc hại, đầu tư, tài chính\"]:::ok --> M[\"Model\"] --> G2[\"✓ Cùng guardrail ở output<br/>mask PII\"]:::ok --> R[\"Câu trả lời\"]",
+          "D": "flowchart TD\n  U[\"Input\"] --> S[\"✗ Step Functions<br/>nối tuần tự, thêm latency\"]:::bad --> G1[\"Guardrail<br/>nội dung độc hại\"] --> G2[\"Guardrail<br/>topic đầu tư\"] --> G3[\"✗ Guardrail PII<br/>block thay vì mask\"]:::bad"
+        },
+        "compare": [
+          {
+            "need": "Chặn tư vấn đầu tư",
+            "cells": {
+              "A": "✓ denied topics",
+              "B": "✓ nhưng tách nhiều guardrail",
+              "C": "✓ định nghĩa rõ ràng",
+              "D": "✓ guardrail riêng"
+            }
+          },
+          {
+            "need": "Mask PII",
+            "cells": {
+              "A": "✗ block hết",
+              "B": "△ chỉ mask nội bộ",
+              "C": "✓ mask ở response",
+              "D": "✗ block"
+            }
+          },
+          {
+            "need": "Ít false positives",
+            "cells": {
+              "A": "✗ high mọi loại",
+              "B": "△ public vẫn high",
+              "C": "✓ medium",
+              "D": "△ không nêu mức"
+            }
+          },
+          {
+            "need": "Nhiều cách xử lý",
+            "cells": {
+              "A": "✗ chỉ block",
+              "B": "✓ block và mask",
+              "C": "✓ block và mask",
+              "D": "✗ chỉ block"
+            }
+          },
+          {
+            "need": "Audit trails",
+            "cells": {
+              "A": "✗ không nhắc",
+              "B": "✗ không nhắc",
+              "C": "△ blocked message chưa đủ",
+              "D": "✗ không nhắc"
+            }
+          }
+        ],
+        "note": "Custom blocked messages chỉ là câu trả về cho người dùng khi bị chặn, tự nó không phải audit trail. Để có bằng chứng cho compliance reporting, thực tế cần bật thêm model invocation logging và AWS CloudTrail. C vẫn là phương án khớp nhất với các yêu cầu còn lại.",
+        "refs": [
+          {
+            "page": "01_generative_ai_fundamentals_and_bedrock/05_bedrock_guardrails.md",
+            "heading": "Guardrails の機能",
+            "why": "Topic filtering, che PII, blocked message và lọc hai chiều"
+          },
+          {
+            "page": "07_governance_and_qa/06_aws_cloudtrail.md",
+            "heading": "CloudTrail と生成 AI",
+            "why": "Nguồn audit trail thật sự cho các lời gọi Bedrock"
+          }
+        ]
+      }
+    },
+    {
+      "id": "q0015",
+      "question": "An ecommerce company is developing a generative AI (GenAI) solution that uses Amazon Bedrock with Anthropic Claude to recommend products to customers. Customers report that some of the recommended products are not available for sale on the website or are not relevant to the customer. Customers also report that the solutions takes a long time to generate some recommendations.\n\nThe company investigates the issues and finds that most interactions between customers and the product recommendation solution are unique. The company confirms that the solutions recommends products that are not in the company's product catalog. The company must resolve these issues.\n\nWhich solution will meet this requirement?",
+      "options": [
+        {
+          "key": "A",
+          "text": "Increase grounding within Amazon Bedrock Guardrails. Enable Automated Reasoning checks. Set up provisioned throughput."
+        },
+        {
+          "key": "B",
+          "text": "Use prompt engineering to restrict the model responses to relevant products. Use streaming techniques such as the InvokeModelWithResponseStream action to reduce perceived latency for the customers."
+        },
+        {
+          "key": "C",
+          "text": "Create an Amazon Bedrock knowledge base. Implement Retrieval Augmented Generation (RAG). Set the PerformanceConfigLatency parameter to optimized."
+        },
+        {
+          "key": "D",
+          "text": "Store product catalog data in Amazon OpenSearch Service. Validate the model's product recommendations against the product catalog. Use Amazon DynamoDB to implement response caching."
+        }
+      ],
+      "select": 1,
+      "answer": [
+        "C"
+      ],
+      "answer_source": "image",
+      "explanation": "Bedrock Knowledge Base với RAG giúp các gợi ý của Claude bám vào product catalog thực tế của công ty, nhờ đó tránh gợi ý sản phẩm không có bán và tăng độ liên quan vì chỉ truy xuất các sản phẩm đã được duyệt trong catalog làm ngữ cảnh. Dùng cấu hình hiệu năng tối ưu latency giúp giảm thời gian phản hồi end-to-end, giải quyết việc gợi ý chậm khi phần lớn tương tác là duy nhất và caching kém hiệu quả.",
+      "chapter": "01_generative_ai_fundamentals_and_bedrock",
+      "source_images": [
+        "15.png",
+        "16.png"
+      ],
+      "needs_review": false,
+      "analysis": {
+        "scenario": "Claude gợi ý sản phẩm không có trong catalog và trả lời chậm. Đề hỏi cách sửa cả hai, với manh mối là hầu hết tương tác đều không lặp lại.",
+        "requirements": [
+          "Chỉ gợi ý sản phẩm **có trong product catalog** và liên quan: model phải nhận được dữ liệu catalog",
+          "Giảm **thời gian sinh gợi ý**: cần giảm latency thật",
+          "**Most interactions are unique**: caching hầu như không có tác dụng"
+        ],
+        "options": {
+          "A": "- Guardrails kiểm tra câu trả lời sau khi sinh, không đưa catalog vào cho model. Chặn gợi ý sai không tạo ra gợi ý đúng.\n- Provisioned throughput đảm bảo thông lượng, không trực tiếp làm từng câu trả lời nhanh hơn.",
+          "B": "- Prompt không chứa catalog nên model vẫn không biết sản phẩm nào đang bán.\n- Streaming chỉ giảm **perceived latency**, tổng thời gian sinh không đổi.",
+          "C": "- Knowledge base truy xuất sản phẩm thật từ catalog làm ngữ cảnh, xử lý đúng nguyên nhân gốc.\n- Latency-optimized inference làm model trả lời nhanh hơn, có tác dụng cả với câu hỏi chưa từng gặp.",
+          "D": "- Đối chiếu sau khi sinh chỉ loại được gợi ý sai, không giúp model gợi ý đúng ngay từ đầu, lại thêm một bước xử lý.\n- Tương tác hầu hết là unique nên response caching hiếm khi trúng."
+        },
+        "diagrams": {
+          "A": "flowchart LR\n  U[\"Khách hàng\"] --> M[\"✗ Claude<br/>vẫn không có catalog\"]:::bad --> G[\"Guardrails<br/>kiểm tra sau khi sinh\"] --> R[\"Gợi ý sai<br/>bị chặn\"]",
+          "B": "flowchart LR\n  U[\"Khách hàng\"] --> P[\"✗ Prompt dặn dò<br/>không có dữ liệu catalog\"]:::bad --> M[\"Claude\"] --> S[\"✗ Streaming<br/>chỉ giảm cảm giác chờ\"]:::bad",
+          "C": "flowchart LR\n  U[\"Khách hàng\"] --> K[\"✓ Knowledge base<br/>truy xuất từ catalog\"]:::ok --> M[\"✓ Claude<br/>latency optimized\"]:::ok --> R[\"Gợi ý có bán,<br/>trả lời nhanh\"]",
+          "D": "flowchart TD\n  U[\"Khách hàng\"] --> C[\"✗ Cache DynamoDB<br/>câu hỏi unique nên hiếm khi trúng\"]:::bad --> M[\"Claude<br/>không có catalog\"] --> V[\"Đối chiếu với catalog<br/>trong OpenSearch\"] --> R[\"Chỉ loại được<br/>gợi ý sai\"]"
+        },
+        "compare": [
+          {
+            "need": "Model biết catalog",
+            "cells": {
+              "A": "✗ không có dữ liệu",
+              "B": "✗ chỉ có lời dặn",
+              "C": "✓ RAG",
+              "D": "△ chỉ kiểm tra sau"
+            }
+          },
+          {
+            "need": "Giảm latency thật",
+            "cells": {
+              "A": "✗ chỉ thêm thông lượng",
+              "B": "△ chỉ cảm giác nhanh",
+              "C": "✓ latency optimized",
+              "D": "✗ cache hiếm khi trúng"
+            }
+          },
+          {
+            "need": "Hợp với tương tác unique",
+            "cells": {
+              "A": "✓ không dựa vào cache",
+              "B": "✓ không dựa vào cache",
+              "C": "✓ không dựa vào cache",
+              "D": "✗ dựa vào cache"
+            }
+          }
+        ],
+        "note": "- Trong API, cấu hình này là `performanceConfig` với `latency` bằng `optimized`. Tên `PerformanceConfigLatency` trong đề chỉ cùng một khái niệm.\n- Latency-optimized inference chỉ hỗ trợ một số model và Region, nên cần kiểm tra phiên bản Claude đang dùng.",
+        "refs": [
+          {
+            "page": "01_generative_ai_fundamentals_and_bedrock/03_retrieval_augmented_generation_rag.md",
+            "heading": "Bedrock での RAG：Knowledge Bases",
+            "why": "Knowledge base lấy dữ liệu riêng của công ty làm ngữ cảnh thế nào"
+          },
+          {
+            "page": "04_operational_efficiency_and_optimization/05_building_responsive_ai_systems.md",
+            "heading": "並列リクエスト・ストリーミング・Latency-optimized inference",
+            "why": "Cách bật latency-optimized inference và chỉ số nó cải thiện"
+          },
+          {
+            "page": "04_operational_efficiency_and_optimization/04_intelligent_caching_systems_for_genai.md",
+            "heading": "Semantic Caching",
+            "why": "Cache chỉ có lợi khi prompt mới giống prompt cũ (phương án D)"
+          },
+          {
+            "page": "01_generative_ai_fundamentals_and_bedrock/05_bedrock_guardrails.md",
+            "heading": "Automated Reasoning Checks とは",
+            "why": "Automated Reasoning dùng cho kiểm tra theo policy (phương án A)"
+          }
+        ]
+      }
+    },
+    {
+      "id": "q0016",
+      "question": "A company is using AWS Lambda and REST APIs to build a reasoning agent to automate support workflows. The system must preserve memory across interactions, share the relevant agent state, and support event- driven invocation and synchronous invocation. The system must also enforce access control and session- based permissions.\n\nWhich combination of steps provides the MOST scalable solution? (Choose two.)",
+      "options": [
+        {
+          "key": "A",
+          "text": "Use Amazon Bedrock AgentCore to manage memory and session-aware reasoning. Deploy the agent with built-in identity support, event handling, and observability."
+        },
+        {
+          "key": "B",
+          "text": "Register the Lambda functions and the REST APIs as actions by using Amazon API Gateway and Amazon EventBridge. Enable Amazon Bedrock AgentCore to invoke the Lambda functions and the REST APIs without custom orchestration code."
+        },
+        {
+          "key": "C",
+          "text": "Use Amazon Bedrock Agents for reasoning and conversation management. Use AWS Step Functions and Amazon SQS queues for orchestration. Store the agent state in Amazon DynamoDB to maintain memory between steps."
+        },
+        {
+          "key": "D",
+          "text": "Deploy the reasoning logic as a container on Amazon ECS behind Amazon API Gateway. Use Amazon Aurora to store memory data and identity data."
+        },
+        {
+          "key": "E",
+          "text": "Build a custom RAG pipeline by using Amazon Kendra and Amazon Bedrock. Use AWS Lambda to orchestrate tool invocations. Store the agent state in Amazon S3."
+        }
+      ],
+      "select": 2,
+      "answer": [
+        "A",
+        "B"
+      ],
+      "answer_source": "image",
+      "explanation": "Amazon Bedrock AgentCore cung cấp memory theo session và chia sẻ agent state được quản lý sẵn, kèm kiểm soát identity, observability và hỗ trợ cả thực thi đồng bộ lẫn event-driven, nhờ đó không phải tự xây và mở rộng lớp lưu state. Đăng ký Lambda functions và REST APIs thành các action mà AgentCore gọi được qua tích hợp event và API giúp bỏ code orchestration tự viết và mở rộng gọn gàng khi workflow và tool tăng lên.",
+      "chapter": "03_agentic_ai",
+      "source_images": [
+        "17.png",
+        "18.png"
+      ],
+      "needs_review": false,
+      "analysis": {
+        "scenario": "Công ty có sẵn Lambda và REST API, muốn dựng reasoning agent có memory, state và phân quyền theo session. Đề hỏi hai bước tạo ra giải pháp dễ mở rộng nhất.",
+        "requirements": [
+          "**Preserve memory** và **share agent state** qua nhiều lần tương tác",
+          "Hỗ trợ cả **event-driven** và **synchronous invocation**",
+          "**Access control** và **session-based permissions**",
+          "**MOST scalable**: ưu tiên dịch vụ managed, không tự xây lớp state và orchestration",
+          "**Choose two**: một bước cho nền tảng agent, một bước để nối tool"
+        ],
+        "options": {
+          "A": "- AgentCore có sẵn **Memory** (short-term theo session và long-term), **Identity** và **Observability**.\n- Runtime là serverless nên tự mở rộng theo số session.",
+          "B": "- Lambda và REST API có sẵn trở thành tool cho agent, không phải viết lại.\n- API Gateway lo lời gọi synchronous, EventBridge lo event-driven.",
+          "C": "- Phải tự nối Step Functions, SQS và tự thiết kế bảng DynamoDB cho memory.\n- Không có phần nào lo session-based permissions.\n- AWS khuyến nghị chuyển từ Bedrock Agents sang AgentCore.",
+          "D": "- Phải tự viết logic suy luận, quản lý memory và identity trên Aurora.\n- Không có đường event-driven, và phải tự vận hành việc mở rộng ECS và database.",
+          "E": "- RAG với Kendra là để tìm tài liệu, không giải quyết memory hay phân quyền của agent.\n- S3 không có sẵn cơ chế quản lý session hay state của agent, mọi thứ phải tự viết trong Lambda."
+        },
+        "diagrams": {
+          "A": "flowchart TD\n  U[\"Yêu cầu hỗ trợ\"] --> R[\"✓ AgentCore<br/>chạy agent theo session\"]:::ok\n  R --> M[\"✓ Memory<br/>giữ ngữ cảnh và state\"]:::ok\n  R --> I[\"✓ Identity<br/>kiểm soát truy cập\"]:::ok\n  R --> O[\"Observability\"]",
+          "B": "flowchart TD\n  E[\"Event\"] --> EB[\"EventBridge<br/>event-driven\"] --> A[\"AgentCore\"]\n  S[\"Request\"] --> AP[\"API Gateway<br/>synchronous\"] --> A\n  A --> T[\"✓ Lambda và REST API là tool<br/>không cần code orchestration\"]:::ok",
+          "C": "flowchart TD\n  U[\"Yêu cầu\"] --> A[\"Bedrock Agents\"] --> S[\"✗ Step Functions + SQS<br/>tự nối orchestration\"]:::bad --> D[\"✗ DynamoDB<br/>tự quản lý memory\"]:::bad\n  A --> X[\"✗ Thiếu quyền<br/>theo session\"]:::bad",
+          "D": "flowchart LR\n  U[\"Yêu cầu\"] --> G[\"API Gateway\"] --> E[\"✗ Container ECS<br/>tự viết logic agent\"]:::bad --> A[\"✗ Aurora<br/>tự xây memory và identity\"]:::bad",
+          "E": "flowchart LR\n  U[\"Yêu cầu\"] --> L[\"✗ Lambda<br/>tự điều phối tool\"]:::bad --> K[\"Kendra + Bedrock<br/>chỉ tìm tài liệu\"]\n  L --> S[\"✗ State trong S3<br/>tự quản lý session\"]:::bad"
+        },
+        "compare": [
+          {
+            "need": "Memory và state",
+            "cells": {
+              "A": "✓ có sẵn",
+              "B": "– lo phần tool",
+              "C": "△ tự quản lý DynamoDB",
+              "D": "△ tự xây trên Aurora",
+              "E": "△ tự xây trên S3"
+            }
+          },
+          {
+            "need": "Event và synchronous",
+            "cells": {
+              "A": "✓ hỗ trợ cả hai",
+              "B": "✓ EventBridge, API Gateway",
+              "C": "△ tự ghép",
+              "D": "✗ chỉ có API",
+              "E": "△ tự ghép"
+            }
+          },
+          {
+            "need": "Quyền theo session",
+            "cells": {
+              "A": "✓ AgentCore Identity",
+              "B": "– do A lo",
+              "C": "✗ không nhắc",
+              "D": "△ tự xây",
+              "E": "✗ không nhắc"
+            }
+          },
+          {
+            "need": "MOST scalable",
+            "cells": {
+              "A": "✓ managed",
+              "B": "✓ không cần orchestration riêng",
+              "C": "△ nhiều phần tự nối",
+              "D": "✗ tự vận hành",
+              "E": "✗ nhiều code riêng"
+            }
+          }
+        ],
+        "note": "Trong tài liệu, thành phần biến Lambda và REST API thành tool cho agent là **AgentCore Gateway**, không phải EventBridge. Câu chữ của B hơi lỏng: nên hiểu API Gateway và EventBridge là các đường gọi, còn việc đăng ký tool do AgentCore Gateway đảm nhận. Nhận xét này dựa trên tài liệu trong repo và kiến thức sẵn có, chưa tra tài liệu AWS.",
+        "refs": [
+          {
+            "page": "03_agentic_ai/03_amazon_bedrock_agentcore.md",
+            "heading": "AgentCore Memory の追加",
+            "why": "Short-term và long-term memory lưu gì, theo session ra sao"
+          },
+          {
+            "page": "03_agentic_ai/03_amazon_bedrock_agentcore.md",
+            "heading": "AgentCore Gateway",
+            "why": "Biến REST API và Lambda thành tool cho agent"
+          },
+          {
+            "page": "03_agentic_ai/03_amazon_bedrock_agentcore.md",
+            "heading": "AgentCore Identity",
+            "why": "Quản lý identity và credential của agent"
+          },
+          {
+            "page": "03_agentic_ai/03_amazon_bedrock_agentcore.md",
+            "heading": "Bedrock Agents のインポート",
+            "why": "Vì sao AWS khuyến nghị AgentCore thay cho Bedrock Agents (phương án C)"
+          }
+        ]
+      }
+    },
+    {
+      "id": "q0017",
+      "question": "A financial services company is developing a Retrieval Augmented Generation (RAG) application to help investment analysts query complex financial relationships across multiple investment vehicles, market sectors, and regulatory environments. The dataset contains highly interconnected entities that have multi-hop relationships. The analysts must be able to examine the relationships holistically to provide accurate investment guidance. The application must deliver comprehensive answers that capture indirect relationships between financial entities. The application must produce responses in less than 3 seconds.\n\nWhich solution will meet these requirements with the LEAST operational overhead?",
+      "options": [
+        {
+          "key": "A",
+          "text": "Use Amazon Bedrock Knowledge Bases with Graph RAG and Amazon Neptune Analytics to store the financial data. Analyze the multi-hop relationships between entities and automatically identify related information across documents."
+        },
+        {
+          "key": "B",
+          "text": "Use Amazon Bedrock Knowledge Bases and an Amazon OpenSearch Service vector store to implement custom relationship identification logic that uses AWS Lambda functions to query multiple vector embeddings in sequence."
+        },
+        {
+          "key": "C",
+          "text": "Use an Amazon OpenSearch Serverless vector database with k-nearest neighbor (k-NN) searches. Implement manual relationship mapping in an application layer that runs in an Amazon EC2 Auto Scaling group."
+        },
+        {
+          "key": "D",
+          "text": "Use Amazon DynamoDB to store financial data in a custom indexing system. Use an AWS Lambda function to query relevant records based on input questions. Use Amazon SageMaker AI to generate responses."
+        }
+      ],
+      "select": 1,
+      "answer": [
+        "A"
+      ],
+      "answer_source": "image",
+      "explanation": "Graph RAG được thiết kế riêng cho các câu hỏi cần suy luận multi-hop trên các thực thể liên kết chặt chẽ, và Amazon Neptune Analytics cung cấp lưu trữ và duyệt đồ thị dạng managed, tối ưu cho truy vấn quan hệ. Dùng Amazon Bedrock Knowledge Bases với Graph RAG giảm tối đa code orchestration và ánh xạ quan hệ tự viết, đồng thời truy xuất nhanh và toàn diện các quan hệ gián tiếp để model tạo được câu trả lời đầy đủ trong mục tiêu latency thấp.",
+      "chapter": "11_database_services_you_should_know",
+      "source_images": [
+        "19.png",
+        "20.png"
+      ],
+      "needs_review": false,
+      "analysis": {
+        "scenario": "Dữ liệu tài chính gồm nhiều thực thể nối với nhau qua nhiều bước. Đề hỏi kiểu RAG nào trả lời được các quan hệ gián tiếp, nhanh và ít vận hành nhất.",
+        "requirements": [
+          "**Multi-hop relationships** và **indirect relationships**: cần đồ thị, vì vector search chỉ tìm đoạn văn gần nghĩa",
+          "Trả lời trong **less than 3 seconds**: tránh nhiều truy vấn nối tiếp",
+          "**LEAST operational overhead**: ưu tiên tính năng managed, không tự viết logic quan hệ"
+        ],
+        "options": {
+          "A": "- Knowledge Bases tự trích thực thể và quan hệ từ tài liệu rồi dựng graph trong Neptune Analytics.\n- Khi truy vấn, kết quả vector search được mở rộng theo các cạnh của graph, nên lấy được thông tin nối gián tiếp.",
+          "B": "- Vector store không lưu quan hệ giữa các thực thể, nên phải tự viết logic nhận diện.\n- Lambda truy vấn **in sequence**: mỗi bước nhảy thêm một lượt chờ, khó giữ dưới 3 giây.",
+          "C": "- k-NN chỉ trả về vector gần nhất, không đi theo quan hệ.\n- Phải tự ánh xạ quan hệ và vận hành EC2 Auto Scaling group, overhead rất cao.",
+          "D": "- DynamoDB là key-value store, không duyệt đồ thị. Multi-hop phải truy vấn nhiều lần.\n- Tự xây hệ thống index và tự host model trên SageMaker AI."
+        },
+        "diagrams": {
+          "A": "flowchart LR\n  Q[\"Câu hỏi\"] --> K[\"Bedrock<br/>Knowledge Bases\"] --> N[\"✓ Neptune Analytics<br/>đi theo quan hệ multi-hop\"]:::ok --> R[\"Câu trả lời có<br/>quan hệ gián tiếp\"]",
+          "B": "flowchart LR\n  Q[\"Câu hỏi\"] --> L[\"✗ Lambda<br/>tự viết logic quan hệ\"]:::bad --> O[\"✗ OpenSearch<br/>truy vấn nối tiếp nhiều lượt\"]:::bad --> M[\"Model\"]",
+          "C": "flowchart LR\n  Q[\"Câu hỏi\"] --> O[\"OpenSearch Serverless<br/>k-NN\"] --> E[\"✗ EC2 Auto Scaling<br/>ánh xạ quan hệ thủ công\"]:::bad --> R[\"Câu trả lời\"]",
+          "D": "flowchart LR\n  Q[\"Câu hỏi\"] --> L[\"Lambda\"] --> D[\"✗ DynamoDB<br/>index tự xây, không có graph\"]:::bad --> S[\"✗ SageMaker AI<br/>tự host model\"]:::bad"
+        },
+        "compare": [
+          {
+            "need": "Quan hệ multi-hop",
+            "cells": {
+              "A": "✓ graph có sẵn",
+              "B": "△ tự viết logic",
+              "C": "△ ánh xạ thủ công",
+              "D": "✗ không có graph"
+            }
+          },
+          {
+            "need": "Dưới 3 giây",
+            "cells": {
+              "A": "△ hợp lý, cần đo",
+              "B": "✗ truy vấn nối tiếp",
+              "C": "△ tùy code riêng",
+              "D": "△ tùy code riêng"
+            }
+          },
+          {
+            "need": "LEAST overhead",
+            "cells": {
+              "A": "✓ managed",
+              "B": "✗ code riêng",
+              "C": "✗ EC2 và code riêng",
+              "D": "✗ tự xây gần hết"
+            }
+          }
+        ],
+        "note": "Không có cam kết sẵn nào rằng Graph RAG luôn trả lời dưới 3 giây. Thời gian còn phụ thuộc model, độ dài câu trả lời và kích thước graph, nên thực tế phải đo. A vẫn là phương án duy nhất có sẵn cả graph lẫn RAG dạng managed.",
+        "refs": [
+          {
+            "page": "11_database_services_you_should_know/03_amazon_neptune.md",
+            "heading": "Neptune と生成 AI：Neptune Analytics とベクトル検索",
+            "why": "Neptune Analytics kết hợp graph với vector search"
+          },
+          {
+            "page": "18_notes_on_genai_architectural_tradeoffs/02_choosing_a_vector_store.md",
+            "heading": "選択肢の比較",
+            "why": "Khi nào chọn Neptune Analytics thay vì OpenSearch hay các vector store khác"
+          },
+          {
+            "page": "18_notes_on_genai_architectural_tradeoffs/02_choosing_a_vector_store.md",
+            "heading": "問題文のキーワードから選ぶ",
+            "why": "Từ khóa trong đề gợi ý vector store nào"
+          }
+        ]
+      }
+    },
+    {
+      "id": "q0018",
+      "question": "A healthcare company uses Amazon Bedrock to deploy an application that generates summaries of clinical documents. The application experiences inconsistent response quality with occasional factual hallucinations. Monthly costs exceed the company's projections by 40%. A GenAI developer must implement a near real-time monitoring solution to detect hallucinations, identify abnormal token consumption, and provide early warnings of cost anomalies. The solution must require minimal custom development work and maintenance overhead.\nWhich solution will meet these requirements?",
+      "options": [
+        {
+          "key": "A",
+          "text": "Configure Amazon CloudWatch alarms to monitor InputTokenCount and OutputTokenCount metrics to detect anomalies. Store model invocation logs in an Amazon S3 bucket. Use AWS Glue and Amazon Athena to identify potential hallucinations."
+        },
+        {
+          "key": "B",
+          "text": "Run Amazon Bedrock evaluation jobs that use LLM-based judgments to detect hallucinations. Configure Amazon CloudWatch to track token usage. Create an AWS Lambda function to process CloudWatch metrics. Configure the Lambda function to send usage pattern notifications."
+        },
+        {
+          "key": "C",
+          "text": "Configure Amazon Bedrock to store model invocation logs in an Amazon S3 bucket. Enable text output logging. Configure Amazon Bedrock guardrails to run contextual grounding checks to detect hallucinations. Create Amazon CloudWatch anomaly detection alarms for token usage metrics."
+        },
+        {
+          "key": "D",
+          "text": "Use AWS CloudTrail to log all Amazon Bedrock API calls. Create a custom dashboard in Amazon QuickSight to visualize token usage patterns. Use Amazon SageMaker Model Monitor to detect quality drift in generated summaries."
+        }
+      ],
+      "select": 1,
+      "answer": [
+        "C"
+      ],
+      "answer_source": "image",
+      "explanation": "Ghi invocation log của Amazon Bedrock vào Amazon S3 cung cấp prompt và output gốc để audit và điều tra mà tốn rất ít công. Bedrock guardrails với contextual grounding checks cung cấp tín hiệu phát hiện hallucination dạng managed gần như real time mà không cần xây pipeline đánh giá riêng. CloudWatch anomaly detection alarms trên các metric token usage tự động đánh dấu mức tiêu thụ bất thường và cảnh báo sớm bất thường chi phí mà không cần code xử lý riêng.",
+      "chapter": "07_governance_and_qa",
+      "source_images": [
+        "21.png",
+        "22.png"
+      ],
+      "needs_review": false,
+      "analysis": {
+        "scenario": "Ứng dụng tóm tắt tài liệu lâm sàng thỉnh thoảng bịa thông tin và vượt 40% chi phí dự kiến. Đề hỏi cách giám sát cả hai gần real time mà hầu như không phải viết code.",
+        "requirements": [
+          "**Near real-time**: phát hiện ngay khi có request, không chạy theo đợt",
+          "**Detect hallucinations**: so bản tóm tắt với tài liệu gốc",
+          "**Abnormal token consumption** và **early warnings of cost anomalies**: cần cảnh báo tự động theo mẫu bất thường",
+          "**Minimal custom development work and maintenance**: dùng tính năng có sẵn"
+        ],
+        "options": {
+          "A": "- Phần alarm token là hợp lý.\n- Glue và Athena chỉ truy vấn log bằng SQL, không biết bản tóm tắt có bịa hay không. Phải tự nghĩ ra logic và chạy sau khi có log.",
+          "B": "- Evaluation job chạy theo đợt trên một dataset, không phải near real-time cho từng request.\n- Lambda xử lý metric là code riêng, trong khi CloudWatch alarm làm được sẵn.",
+          "C": "- Contextual grounding check chấm điểm grounding của từng bản tóm tắt so với tài liệu gốc ngay lúc gọi model.\n- Anomaly detection alarm tự học mức bình thường của `InputTokenCount` và `OutputTokenCount`, không phải đặt ngưỡng tay.\n- Invocation log giữ prompt và output để điều tra.",
+          "D": "- CloudTrail cho biết ai gọi API nào, không đánh giá nội dung.\n- QuickSight dashboard phải có người xem, không tự cảnh báo sớm.\n- Model Monitor theo dõi model trên SageMaker AI endpoint, không phải model gọi qua Bedrock."
+        },
+        "diagrams": {
+          "A": "flowchart TD\n  B[\"Bedrock\"] --> W[\"CloudWatch alarm<br/>token\"]\n  B --> S[\"Invocation log<br/>trong S3\"] --> G[\"✗ Glue + Athena<br/>SQL không nhận ra hallucination\"]:::bad",
+          "B": "flowchart TD\n  B[\"Bedrock\"] --> E[\"✗ Evaluation job<br/>chạy theo đợt, không near real-time\"]:::bad\n  B --> W[\"CloudWatch<br/>token\"] --> L[\"✗ Lambda tự viết<br/>để gửi cảnh báo\"]:::bad",
+          "C": "flowchart TD\n  D[\"Tài liệu lâm sàng\"] --> B[\"Bedrock<br/>tóm tắt\"]\n  B --> G[\"✓ Contextual grounding check<br/>bắt hallucination từng request\"]:::ok\n  B --> W[\"✓ Anomaly detection alarm<br/>token bất thường\"]:::ok\n  B --> S[\"Invocation log<br/>trong S3\"]",
+          "D": "flowchart TD\n  B[\"Bedrock\"] --> C[\"CloudTrail<br/>log lời gọi API\"] --> Q[\"✗ QuickSight<br/>chỉ để xem, không cảnh báo\"]:::bad\n  B --> M[\"✗ Model Monitor<br/>dành cho SageMaker endpoint\"]:::bad"
+        },
+        "compare": [
+          {
+            "need": "Phát hiện hallucination",
+            "cells": {
+              "A": "✗ chỉ truy vấn SQL",
+              "B": "✓ LLM chấm",
+              "C": "✓ grounding check",
+              "D": "✗ sai công cụ"
+            }
+          },
+          {
+            "need": "Near real-time",
+            "cells": {
+              "A": "△ chỉ phần token",
+              "B": "✗ chạy theo đợt",
+              "C": "✓ từng request",
+              "D": "✗ chỉ có dashboard"
+            }
+          },
+          {
+            "need": "Cảnh báo token, chi phí",
+            "cells": {
+              "A": "✓ CloudWatch alarm",
+              "B": "△ qua Lambda",
+              "C": "✓ tự học mức bình thường",
+              "D": "✗ không cảnh báo"
+            }
+          },
+          {
+            "need": "Ít code riêng",
+            "cells": {
+              "A": "✗ tự viết phân tích",
+              "B": "✗ Lambda riêng",
+              "C": "✓ chủ yếu là cấu hình",
+              "D": "△ tự dựng dashboard"
+            }
+          }
+        ],
+        "note": "- Anomaly detection alarm theo dõi số token, tức là dấu hiệu gián tiếp của chi phí. Theo dõi theo số tiền thì dùng thêm AWS Cost Anomaly Detection, nhưng dịch vụ này không near real-time.\n- Contextual grounding check cần ứng dụng truyền tài liệu gốc làm grounding source, nên vẫn phải sửa một chút ở lời gọi model.",
+        "refs": [
+          {
+            "page": "01_generative_ai_fundamentals_and_bedrock/05_bedrock_guardrails.md",
+            "heading": "Guardrails の機能",
+            "why": "Contextual Grounding Check đo grounding và relevance"
+          },
+          {
+            "page": "07_governance_and_qa/05_amazon_cloudwatch.md",
+            "heading": "その他の監視対象",
+            "why": "Các chỉ số nên theo dõi cho GenAI: hallucination, token, invocation log"
+          },
+          {
+            "page": "05_managing_models_with_sagemaker_ai/06_sagemaker_model_monitor_and_clarify.md",
+            "heading": "SageMaker Model Monitor の概要",
+            "why": "Model Monitor theo dõi drift của model đã deploy (phương án D)"
+          },
+          {
+            "page": "07_governance_and_qa/02_foundation_model_evaluation.md",
+            "heading": "LLM as a judge と RAG 評価ジョブ",
+            "why": "Evaluation job dùng vào việc gì (phương án B)"
+          },
+          {
+            "page": "14_management_and_governance_services_you_should_know/02_aws_cost_anomaly_detection_and_cost_explorer.md",
+            "heading": "AWS Cost Anomaly Detection",
+            "why": "Phát hiện bất thường theo số tiền thay vì theo token"
+          }
+        ]
+      }
+    },
+    {
+      "id": "q0019",
+      "question": "A company is building a generative AI (GenAI) application that produces content based on a variety of internal and external data sources. The company wants to ensure that the generated output is fully traceable. The application must support data source registration and enable metadata tagging to attribute content to its original source. The application must also maintain audit logs of data access and usage throughout the pipeline.\nWhich solution will meet these requirements?",
+      "options": [
+        {
+          "key": "A",
+          "text": "Use AWS Lake Formation to catalog data sources and control access. Apply metadata tags directly in Amazon S3. Use AWS CloudTrail to monitor API activity."
+        },
+        {
+          "key": "B",
+          "text": "Use AWS Glue Data Catalog to register and tag data sources. Use Amazon CloudWatch Logs to monitor access patterns and application behavior."
+        },
+        {
+          "key": "C",
+          "text": "Store data in Amazon S3 and use object tagging for attribution. Use AWS Glue Data Catalog to manage schema information. Use AWS CloudTrail to log access to S3 buckets."
+        },
+        {
+          "key": "D",
+          "text": "Use AWS Glue Data Catalog to register all data sources. Apply metadata tags to attribute data sources. Use AWS CloudTrail to log access and activity across services."
+        }
+      ],
+      "select": 1,
+      "answer": [
+        "D"
+      ],
+      "answer_source": "image",
+      "explanation": "AWS Glue Data Catalog cung cấp nơi đăng ký data source tập trung và hỗ trợ gắn metadata tag để quy nội dung về nguồn gốc ban đầu. AWS CloudTrail ghi lại hoạt động API trên các dịch vụ AWS, tạo audit log về việc truy cập và sử dụng dữ liệu trong toàn bộ pipeline để hỗ trợ truy vết từ đầu đến cuối.",
+      "chapter": "02_managing_data_for_generative_ai",
+      "source_images": [
+        "23.png"
+      ],
+      "needs_review": false,
+      "analysis": {
+        "scenario": "Ứng dụng GenAI lấy dữ liệu từ nhiều nguồn trong và ngoài công ty, cần truy được nội dung về nguồn gốc. Đề hỏi cặp dịch vụ cho việc đăng ký nguồn kèm tag và ghi audit log.",
+        "requirements": [
+          "**Data source registration** cho cả nguồn nội bộ và bên ngoài: cần một catalog tập trung",
+          "**Metadata tagging** để quy nội dung về nguồn",
+          "**Audit logs** về truy cập và sử dụng **throughout the pipeline**: phải bao quát nhiều dịch vụ"
+        ],
+        "options": {
+          "A": "- Lake Formation chủ yếu lo phân quyền data lake, còn phần catalog thật ra là Glue Data Catalog.\n- Tag đặt **trong S3** nên tách rời catalog và không gắn được cho nguồn nằm ngoài S3.",
+          "B": "- Phần đăng ký và gắn tag đúng.\n- CloudWatch Logs chứa log do ứng dụng ghi ra, không tự ghi ai đã gọi API nào. Đó là việc của CloudTrail.",
+          "C": "- Object tagging chỉ dùng cho object trong S3, bỏ sót các nguồn khác.\n- Glue ở đây chỉ quản lý **schema**, không dùng để đăng ký và quy nguồn.\n- CloudTrail chỉ theo dõi **S3 buckets**, chưa phủ toàn pipeline.",
+          "D": "- Một catalog chung cho **all data sources**, metadata nằm ngay cạnh định nghĩa nguồn.\n- CloudTrail ghi hoạt động **across services**, khớp với throughout the pipeline."
+        },
+        "diagrams": {
+          "A": "flowchart LR\n  S[\"Nguồn nội bộ<br/>và bên ngoài\"] --> L[\"Lake Formation<br/>catalog và phân quyền\"] --> T[\"✗ Tag chỉ trong S3<br/>tách rời catalog\"]:::bad --> C[\"CloudTrail\"]",
+          "B": "flowchart LR\n  S[\"Nguồn nội bộ<br/>và bên ngoài\"] --> G[\"Glue Data Catalog<br/>đăng ký và gắn tag\"] --> W[\"✗ CloudWatch Logs<br/>không phải audit log API\"]:::bad",
+          "C": "flowchart LR\n  S[\"✗ Chỉ object trong S3<br/>bỏ sót nguồn khác\"]:::bad --> G[\"Glue Data Catalog<br/>chỉ quản lý schema\"] --> C[\"✗ CloudTrail<br/>chỉ log S3 buckets\"]:::bad",
+          "D": "flowchart LR\n  S[\"Nguồn nội bộ<br/>và bên ngoài\"] --> G[\"✓ Glue Data Catalog<br/>đăng ký mọi nguồn, gắn tag\"]:::ok --> A[\"Ứng dụng GenAI\"]\n  A --> C[\"✓ CloudTrail<br/>audit log mọi dịch vụ\"]:::ok\n  G --> C"
+        },
+        "compare": [
+          {
+            "need": "Đăng ký mọi nguồn",
+            "cells": {
+              "A": "△ thiên về data lake",
+              "B": "✓ Glue Data Catalog",
+              "C": "✗ chỉ S3",
+              "D": "✓ Glue Data Catalog"
+            }
+          },
+          {
+            "need": "Tag để quy nguồn",
+            "cells": {
+              "A": "△ chỉ trong S3",
+              "B": "✓ trong catalog",
+              "C": "△ chỉ object S3",
+              "D": "✓ trong catalog"
+            }
+          },
+          {
+            "need": "Audit toàn pipeline",
+            "cells": {
+              "A": "✓ CloudTrail",
+              "B": "✗ CloudWatch Logs",
+              "C": "△ chỉ S3",
+              "D": "✓ CloudTrail"
+            }
+          }
+        ],
+        "note": "- CloudTrail mặc định chỉ ghi management events. Muốn biết ai đọc object nào trong S3 (`GetObject`) thì phải bật thêm **data events**.\n- Catalog và tag chỉ cho biết nguồn của dữ liệu. Để nối từng câu trả lời với nguồn, ứng dụng vẫn phải truyền metadata đó qua pipeline, ví dụ dưới dạng citation.",
+        "refs": [
+          {
+            "page": "02_managing_data_for_generative_ai/04_aws_glue.md",
+            "heading": "Glue Crawler / Data Catalog",
+            "why": "Glue Data Catalog lưu gì và crawler đăng ký dữ liệu thế nào"
+          },
+          {
+            "page": "07_governance_and_qa/06_aws_cloudtrail.md",
+            "heading": "CloudTrail Events",
+            "why": "Management events và data events khác nhau thế nào, loại nào phải bật thêm"
+          },
+          {
+            "page": "07_governance_and_qa/06_aws_cloudtrail.md",
+            "heading": "CloudTrail と生成 AI",
+            "why": "CloudTrail dùng làm audit trail cho GenAI"
+          },
+          {
+            "page": "07_governance_and_qa/08_aws_lake_formation.md",
+            "heading": "Lake Formation とは",
+            "why": "Lake Formation được xây trên Glue và lo phân quyền (phương án A)"
+          }
+        ]
+      }
+    },
+    {
+      "id": "q0020",
+      "question": "A financial services company needs to build a document analysis system that uses Amazon Bedrock to process quarterly reports. The system must analyze financial data, perform sentiment analysis, and validate compliance across batches of reports. Each batch contains 5 reports. Each report requires multiple foundation model (FM) calls. The solution must finish the analysis within 10 seconds for each batch. Current sequential processing takes 45 seconds for each batch.\n\nWhich solution will meet these requirements?",
+      "options": [
+        {
+          "key": "A",
+          "text": "Use AWS Lambda functions with provisioned concurrency to process each analysis type sequentially.\n\nConfigure the Lambda function timeouts to 10 seconds. Configure automatic retries with exponential backoff."
+        },
+        {
+          "key": "B",
+          "text": "Use AWS Step Functions with a Parallel state to invoke separate AWS Lambda functions for each analysis type simultaneously. Configure Amazon Bedrock client timeouts. Use Amazon CloudWatch metrics to track execution time and model inference latency."
+        },
+        {
+          "key": "C",
+          "text": "Create an Amazon SQS queue to buffer analysis requests. Deploy multiple AWS Lambda functions with reserved concurrency. Configure each Lambda function to process different aspects of each report sequentially and then combine the results."
+        },
+        {
+          "key": "D",
+          "text": "Deploy an Amazon ECS cluster that runs containers that process each report sequentially. Use a load balancer to distribute batch workloads. Configure an auto-scaling policy based on CPU utilization to handle demand fluctuations."
+        }
+      ],
+      "select": 1,
+      "answer": [
+        "B"
+      ],
+      "answer_source": "image",
+      "explanation": "AWS Step Functions có thể chạy song song các loại phân tích bằng Parallel state, nên các chuỗi lời gọi FM cho phân tích tài chính, sentiment analysis và kiểm tra compliance được thực hiện đồng thời thay vì tuần tự. Việc song song hóa này là cách trực tiếp nhất để giảm thời gian end-to-end của mỗi batch từ 45 giây về phía yêu cầu 10 giây, trong khi orchestration vẫn được quản lý sẵn và hầu như không phải tự xử lý concurrency.",
+      "chapter": "06_more_tools_for_building_ai_applications",
+      "source_images": [
+        "24.png",
+        "25.png"
+      ],
+      "needs_review": false,
+      "analysis": {
+        "scenario": "Mỗi batch 5 báo cáo cần ba loại phân tích, chạy tuần tự mất 45 giây. Đề hỏi cách rút xuống trong 10 giây.",
+        "requirements": [
+          "**Within 10 seconds** cho mỗi batch: phải nhanh hơn ít nhất 4,5 lần, chỉ tối ưu nhỏ là không đủ",
+          "**Sequential** là nguyên nhân chậm: phải chạy song song",
+          "Ba loại phân tích **độc lập với nhau**, nên song song hóa được"
+        ],
+        "options": {
+          "A": "- Vẫn xử lý **sequentially**, nên không bỏ được nguyên nhân chậm.\n- Provisioned concurrency chỉ loại cold start, thời gian chờ FM không đổi.\n- Timeout 10 giây làm function bị ngắt giữa chừng, không làm nó chạy nhanh hơn. Retry còn kéo dài thêm.",
+          "B": "- Parallel state chạy ba nhánh phân tích cùng lúc, thời gian bằng nhánh chậm nhất thay vì tổng các nhánh.\n- Client timeout tránh một lời gọi Bedrock bị treo giữ cả batch.\n- CloudWatch cho biết nhánh nào đang chậm.",
+          "C": "- SQS giúp chịu tải, nhưng thời gian nằm trong queue cộng thêm vào latency.\n- Trong mỗi Lambda các phần vẫn chạy **sequentially**.\n- Phải tự viết bước gom kết quả.",
+          "D": "- Mỗi báo cáo vẫn xử lý **sequentially**.\n- Phần lớn thời gian là chờ Bedrock trả lời nên CPU thấp, auto scaling theo CPU gần như không kích hoạt.\n- Phải vận hành thêm ECS cluster và load balancer."
+        },
+        "diagrams": {
+          "A": "flowchart LR\n  B[\"Batch<br/>5 báo cáo\"] --> F[\"Phân tích<br/>tài chính\"] --> S[\"✗ Chờ xong mới tới<br/>sentiment\"]:::bad --> C[\"✗ Rồi mới tới compliance<br/>timeout ở 10 giây\"]:::bad",
+          "B": "flowchart TD\n  B[\"Batch 5 báo cáo\"] --> P[\"✓ Step Functions Parallel<br/>chạy cùng lúc\"]:::ok\n  P --> F[\"Lambda<br/>tài chính\"]\n  P --> S[\"Lambda<br/>sentiment\"]\n  P --> C[\"Lambda<br/>compliance\"]\n  F --> R[\"Gom kết quả\"]\n  S --> R\n  C --> R",
+          "C": "flowchart LR\n  B[\"Batch<br/>5 báo cáo\"] --> Q[\"SQS<br/>thêm thời gian chờ\"] --> L[\"✗ Lambda<br/>vẫn xử lý tuần tự\"]:::bad --> R[\"Tự gom<br/>kết quả\"]",
+          "D": "flowchart LR\n  B[\"Batch<br/>5 báo cáo\"] --> E[\"Load balancer\"] --> K[\"✗ Container ECS<br/>vẫn xử lý tuần tự\"]:::bad --> A[\"✗ Scale theo CPU<br/>CPU thấp vì chờ FM\"]:::bad"
+        },
+        "compare": [
+          {
+            "need": "Bỏ xử lý tuần tự",
+            "cells": {
+              "A": "✗ vẫn tuần tự",
+              "B": "✓ Parallel state",
+              "C": "✗ tuần tự trong Lambda",
+              "D": "✗ tuần tự từng báo cáo"
+            }
+          },
+          {
+            "need": "Xuống dưới 10 giây",
+            "cells": {
+              "A": "✗ timeout trước khi xong",
+              "B": "△ cần song song cả báo cáo",
+              "C": "✗ thêm chờ queue",
+              "D": "✗ không đủ nhanh"
+            }
+          },
+          {
+            "need": "Theo dõi latency",
+            "cells": {
+              "A": "✗ không nhắc",
+              "B": "✓ CloudWatch metrics",
+              "C": "✗ không nhắc",
+              "D": "✗ chỉ nhìn CPU"
+            }
+          }
+        ],
+        "note": "Chỉ chạy song song ba loại phân tích thì chưa chắc đạt 10 giây: nếu ba loại tốn thời gian bằng nhau, 45 giây chia 3 vẫn còn khoảng 15 giây. Thực tế nên chạy song song cả 5 báo cáo, ví dụ thêm **Map** state. B vẫn là phương án duy nhất bỏ được xử lý tuần tự.",
+        "refs": [
+          {
+            "page": "06_more_tools_for_building_ai_applications/04_aws_step_functions.md",
+            "heading": "Step Functions の状態（States）",
+            "why": "Parallel chạy các nhánh khác nhau, Map chạy cùng một bước cho từng phần tử"
+          },
+          {
+            "page": "03_agentic_ai/01_llm_agents_in_bedrock.md",
+            "heading": "Parallelization",
+            "why": "Mẫu chia việc độc lập để chạy song song rồi gom kết quả"
+          },
+          {
+            "page": "04_operational_efficiency_and_optimization/05_building_responsive_ai_systems.md",
+            "heading": "並列リクエスト・ストリーミング・Latency-optimized inference",
+            "why": "Các cách khác để giảm latency của ứng dụng AI"
+          }
+        ]
+      }
+    },
+    {
+      "id": "q0021",
+      "question": "A company is using Amazon Bedrock to build a customer-facing AI assistant to handle sensitive customer inquiries. The company must use defense-in-depth safety controls to block sophisticated prompt injection attacks. The company must keep audit logs of all safety interventions. The AI assistant must have cross-Region failover capabilities.\nWhich solution will meet these requirements?",
+      "options": [
+        {
+          "key": "A",
+          "text": "Configure Amazon Bedrock guardrails to use content filters to protect against prompt injection attacks. Set the content filters to high. Use a guardrail profile to implement cross-Region guardrail inference. Use Amazon CloudWatch Logs with custom metrics to capture detailed guardrail intervention events."
+        },
+        {
+          "key": "B",
+          "text": "Configure Amazon Bedrock guardrails to use content filters to protect against prompt injection attacks. Set the content filters to high. Use AWS WAF to block suspicious inputs. Use AWS CloudTrail to log API calls for audits."
+        },
+        {
+          "key": "C",
+          "text": "Deploy Amazon Comprehend custom classification to detect prompt injection attacks. Use Amazon API Gateway to validate requests. Use Amazon CloudWatch Logs with custom metrics to capture detailed intervention events."
+        },
+        {
+          "key": "D",
+          "text": "Configure Amazon Bedrock guardrails to use custom content filters to protect against harmful content. Set the content filters to high. Use word filters to protect against known attack patterns. Configure cross-Region guardrail replication to provide failover capabilities. Store logs in AWS CloudTrail for compliance auditing."
+        }
+      ],
+      "select": 1,
+      "answer": [
+        "B"
+      ],
+      "answer_source": "image",
+      "explanation": "Bedrock Guardrails là lớp an toàn ngay tại model, chặn input và output độc hại hoặc không an toàn. AWS WAF thêm một lớp kiểm soát bên ngoài ở edge, giúp chặn các prompt injection tinh vi trước khi chúng đến model, nhờ đó có defense in depth. AWS CloudTrail cung cấp audit log bất biến về hoạt động API liên quan đến guardrail và các lần can thiệp, phục vụ báo cáo tuân thủ. Khi cần failover, có thể gọi Bedrock ở Region phụ bằng cách định tuyến traffic sang endpoint khác.",
+      "chapter": "01_generative_ai_fundamentals_and_bedrock",
+      "source_images": [
+        "1.png",
+        "2.png"
+      ],
+      "needs_review": false,
+      "analysis": {
+        "scenario": "Trợ lý AI cho khách hàng bên ngoài cần nhiều lớp chống prompt injection, có audit log cho các lần can thiệp và failover liên Region. Câu hỏi muốn chọn tổ hợp dịch vụ phủ đủ ba yêu cầu này.",
+        "requirements": [
+          "**Defense-in-depth**: nhiều lớp bảo vệ, không chỉ một bộ lọc",
+          "Chặn **prompt injection** tinh vi",
+          "**Audit logs** cho mọi lần can thiệp an toàn",
+          "**Cross-Region failover**"
+        ],
+        "options": {
+          "A": "- Guardrails có bộ lọc prompt attack, thuộc nhóm content filters.\n- Là phương án duy nhất nêu tính năng cross-Region có thật (guardrail profile).\n- Theo đáp án trong ảnh, A bị loại vì chỉ có một lớp chặn là Guardrails. Xem thêm phần ghi chú.",
+          "B": "- Hai lớp độc lập: WAF lọc request ở edge, Guardrails lọc prompt tại model.\n- CloudTrail ghi `ApplyGuardrail` dưới dạng **data event**, gồm cả `GUARDRAIL_INTERVENED`, nhưng phải bật thêm.\n- Điểm hở: không nêu cơ chế cross-Region nào.",
+          "C": "- Comprehend custom classification phải tự gán nhãn và huấn luyện, trong khi Guardrails có sẵn bộ lọc prompt attack.\n- API Gateway chỉ kiểm tra định dạng request, không hiểu ý đồ của prompt.\n- Không có failover liên Region.",
+          "D": "- Bộ lọc nhắm vào **harmful content**, không phải prompt injection.\n- Word filters chỉ khớp từ hoặc cụm từ cố định, kẻ tấn công đổi cách viết là lọt.\n- \"Guardrail replication\" không phải tính năng của Guardrails; tính năng có thật là cross-Region inference qua guardrail profile."
+        },
+        "diagrams": {
+          "A": "flowchart TD\n  U[\"Prompt của khách\"] --> E[\"✗ Thiếu lớp chặn ở edge<br/>chỉ có một lớp\"]:::bad\n  E --> G[\"✓ Guardrails mức high<br/>lọc prompt attack\"]:::ok\n  G --> P[\"✓ Guardrail profile<br/>đánh giá ở nhiều Region\"]:::ok\n  G --> L[\"CloudWatch Logs<br/>ghi lần can thiệp\"]\n  G --> M[\"Bedrock model\"]:::extra",
+          "B": "flowchart TD\n  U[\"Prompt của khách\"] --> W[\"✓ AWS WAF<br/>lớp 1: lọc input đáng ngờ\"]:::ok\n  W --> G[\"✓ Guardrails mức high<br/>lớp 2: lọc prompt attack\"]:::ok\n  G --> M[\"Bedrock model\"]:::extra\n  G --> T[\"✓ CloudTrail<br/>audit lời gọi API\"]:::ok\n  M -.-> R[\"Region phụ<br/>phải tự định tuyến\"]:::extra",
+          "C": "flowchart TD\n  U[\"Prompt của khách\"] --> A[\"API Gateway<br/>kiểm tra định dạng\"]\n  A --> C[\"✗ Comprehend custom<br/>phải tự huấn luyện\"]:::bad\n  C --> M[\"Bedrock model\"]:::extra\n  C --> L[\"CloudWatch Logs<br/>ghi lần can thiệp\"]\n  M --> F[\"✗ Thiếu cross-Region failover\"]:::bad",
+          "D": "flowchart TD\n  U[\"Prompt của khách\"] --> G[\"✗ Lọc harmful content<br/>không nhắm prompt injection\"]:::bad\n  G --> W[\"✗ Word filters<br/>đổi cách viết là lọt\"]:::bad\n  W --> M[\"Bedrock model\"]:::extra\n  G --> R[\"✗ Guardrail replication<br/>không có tính năng này\"]:::bad\n  G --> T[\"CloudTrail<br/>audit log\"]"
+        },
+        "compare": [
+          {
+            "need": "Chặn prompt injection",
+            "cells": {
+              "A": "✓ content filters",
+              "B": "✓ Guardrails + WAF",
+              "C": "△ tự huấn luyện",
+              "D": "✗ sai mục tiêu lọc"
+            }
+          },
+          {
+            "need": "Nhiều lớp bảo vệ",
+            "cells": {
+              "A": "✗ chỉ Guardrails",
+              "B": "✓ edge và model",
+              "C": "△ API Gateway yếu",
+              "D": "△ cùng trong Guardrails"
+            }
+          },
+          {
+            "need": "Audit lần can thiệp",
+            "cells": {
+              "A": "✓ log chi tiết",
+              "B": "△ cần bật data event",
+              "C": "△ tự ghi log",
+              "D": "△ cần bật data event"
+            }
+          },
+          {
+            "need": "Cross-Region",
+            "cells": {
+              "A": "△ chỉ cho guardrail",
+              "B": "△ không nêu, tự làm",
+              "C": "✗ không có",
+              "D": "✗ tính năng không có"
+            }
+          }
+        ],
+        "note": "Đáp án B lấy từ ảnh, nhưng **A có lẽ hợp lý hơn** (đây là suy luận của Claude, không phải đáp án chính thức của AWS):\n\n| Điểm so sánh | A | B |\n|---|---|---|\n| Cross-Region | Nêu rõ guardrail profile | Không nhắc đến; lời giải trong ảnh tự thêm việc định tuyến sang Region phụ |\n| Nhiều lớp | Chỉ Guardrails | WAF + Guardrails |\n| Audit | CloudWatch Logs ghi chi tiết | CloudTrail chỉ ghi lần can thiệp khi bật data event cho `AWS::Bedrock::Guardrail` |\n\nTài liệu AWS mô tả guardrail profile là định tuyến việc đánh giá guardrail tới Region khác trong cùng khu vực địa lý, không gọi đó là failover cho cả ứng dụng. Vì vậy A cũng không khớp hoàn toàn.",
+        "refs": [
+          {
+            "page": "01_generative_ai_fundamentals_and_bedrock/05_bedrock_guardrails.md",
+            "heading": "Guardrails の機能",
+            "why": "Guardrails lọc được những gì ở prompt và câu trả lời"
+          },
+          {
+            "page": "08_security_identity_and_compliance/11_aws_waf.md",
+            "heading": "AWS WAF とは",
+            "why": "WAF chặn request ở lớp nào"
+          },
+          {
+            "page": "07_governance_and_qa/06_aws_cloudtrail.md",
+            "heading": "CloudTrail と生成 AI",
+            "why": "CloudTrail ghi gì về lời gọi Bedrock"
+          },
+          {
+            "page": "04_operational_efficiency_and_optimization/10_amazon_bedrock_cross_region_inference.md",
+            "heading": "Cross-Region Inference の概要",
+            "why": "Cách cross-Region inference hoạt động"
+          }
+        ]
+      }
+    },
+    {
+      "id": "q0022",
+      "question": "A company is designing a canary deployment strategy for a payment processing API. The system must support automated gradual traffic shifting between multiple Amazon Bedrock models based on real-time inference metrics, historical traffic patterns, and service health. The solution must be able to gradually increase traffic to new model versions. The system must increase traffic if metrics remain healthy and decrease traffic if the performance degrades below acceptable thresholds.\n\nThe company needs to comprehensively monitor inference latency and error rates during the deployment phase. The company must also be able to halt deployments and revert to a previous model version without any manual intervention.\n\nWhich solution will meet these requirements?",
+      "options": [
+        {
+          "key": "A",
+          "text": "Use Amazon Bedrock with provisioned throughput to host the versions of the model. Configure an Amazon EventBridge rule to invoke an AWS Step Functions workflow when a new model version is released. Configure the workflow to shift traffic in stages, wait for a specified time period, and invoke an AWS Lambda function to check Amazon CloudWatch performance metrics. Configure the workflow to increase traffic if the metrics meet thresholds and to trigger a traffic rollback if performance metrics fall below thresholds."
+        },
+        {
+          "key": "B",
+          "text": "Use AWS Lambda functions to invoke various Amazon Bedrock model versions. Use an Amazon API Gateway HTTP API with stage variables and weighted routing to shift traffic gradually to new model versions. Use Amazon CloudWatch to monitor performance metrics. Use external logic to adjust traffic between model versions and to roll back if performance falls below thresholds."
+        },
+        {
+          "key": "C",
+          "text": "Use Amazon SageMaker AI endpoint variants to represent multiple Amazon Bedrock model versions. Use variant weights to shift traffic. Use Amazon CloudWatch to monitor performance metrics. Use SageMaker Model Monitor to trigger AWS Lambda functions to roll back a model deployment if performance drops below a specified threshold. Configure an Amazon EventBridge rule to roll back model deployments if an anomaly is detected."
+        },
+        {
+          "key": "D",
+          "text": "Use Amazon OpenSearch Service to track inference logs. Configure OpenSearch Service to invoke an AWS Systems Manager Automation runbook to update Amazon Bedrock model endpoints to shift traffic based on the inference logs."
+        }
+      ],
+      "select": 1,
+      "answer": [
+        "A"
+      ],
+      "answer_source": "image",
+      "explanation": "Workflow Step Functions được EventBridge kích hoạt có thể tự động hóa việc chuyển traffic theo từng giai đoạn, các khoảng chờ và việc kiểm tra sức khỏe liên tục bằng cách đọc metric độ trễ và lỗi inference theo thời gian thực từ CloudWatch. Workflow tự động tăng traffic khi metric tốt và rollback ngay khi vượt ngưỡng, đáp ứng yêu cầu dừng và quay lại phiên bản cũ hoàn toàn tự động, không cần thao tác thủ công.",
+      "chapter": "06_more_tools_for_building_ai_applications",
+      "source_images": [
+        "3.png",
+        "4.png",
+        "5.png"
+      ],
+      "needs_review": false,
+      "analysis": {
+        "scenario": "API thanh toán cần canary deployment giữa nhiều model Bedrock. Câu hỏi thực chất hỏi dịch vụ nào điều phối được vòng lặp: chuyển traffic → chờ → đo → tăng tiếp hoặc rollback.",
+        "requirements": [
+          "Chuyển traffic **gradual** và **automated**",
+          "Quyết định dựa trên metric thời gian thực: latency, error rate",
+          "Dừng và rollback **without any manual intervention**",
+          "Model nằm trên **Amazon Bedrock**"
+        ],
+        "options": {
+          "A": "- Step Functions có sẵn `Wait`, `Choice` và gọi Lambda, khớp trực tiếp với vòng lặp canary.\n- Lambda đọc metric của Bedrock trong CloudWatch như `InvocationLatency`, `InvocationServerErrors`.\n- EventBridge khởi động quy trình, nên không cần người bấm.",
+          "B": "- HTTP API không có weighted routing; canary release là tính năng của REST API.\n- \"External logic\" để điều chỉnh và rollback là phần quan trọng nhất nhưng bị bỏ ngỏ.",
+          "C": "- Endpoint variant chứa model triển khai trên SageMaker AI, không đại diện cho model Bedrock được.\n- Model Monitor theo dõi chất lượng dữ liệu, chất lượng model và bias drift, không phải latency hay error rate.",
+          "D": "- OpenSearch dùng để tìm kiếm và phân tích log, không điều phối deployment.\n- Không có bước chuyển dần, khoảng chờ hay điều kiện rollback.\n- Bedrock không có \"model endpoint\" để runbook sửa trọng số traffic."
+        },
+        "diagrams": {
+          "A": "flowchart TD\n  E[\"EventBridge<br/>có phiên bản mới\"] --> S[\"✓ Step Functions<br/>tăng traffic một nấc\"]:::ok\n  S --> W[\"Wait<br/>chờ một khoảng\"]\n  W --> L[\"Lambda đọc<br/>CloudWatch metrics\"]\n  L --> C{\"Đạt ngưỡng?\"}\n  C -->|\"Có\"| S\n  C -->|\"Không\"| R[\"✓ Tự động rollback\"]:::ok",
+          "B": "flowchart TD\n  U[\"Request\"] --> A[\"✗ HTTP API<br/>không có weighted routing\"]:::bad\n  A --> L[\"Lambda\"]\n  L --> M[\"Các phiên bản<br/>Bedrock model\"]\n  M --> C[\"CloudWatch<br/>metrics\"]\n  C --> X[\"✗ External logic<br/>rollback phải tự xây\"]:::bad",
+          "C": "flowchart TD\n  U[\"Request\"] --> V[\"✗ SageMaker variants<br/>không chứa model Bedrock\"]:::bad\n  V --> C[\"CloudWatch<br/>metrics\"]\n  V --> M[\"✗ Model Monitor<br/>đo drift, không đo latency\"]:::bad\n  M --> L[\"Lambda / EventBridge<br/>rollback\"]",
+          "D": "flowchart TD\n  B[\"Log inference\"] --> O[\"OpenSearch Service<br/>phân tích log\"]\n  O --> S[\"SSM Automation<br/>runbook\"]\n  S --> E[\"✗ Sửa Bedrock endpoint<br/>không có trọng số traffic\"]:::bad\n  S --> N[\"✗ Thiếu các nấc chuyển<br/>và điều kiện rollback\"]:::bad"
+        },
+        "compare": [
+          {
+            "need": "Chuyển traffic dần",
+            "cells": {
+              "A": "✓ workflow từng nấc",
+              "B": "✗ HTTP API không hỗ trợ",
+              "C": "✗ sai loại model",
+              "D": "✗ không có nấc"
+            }
+          },
+          {
+            "need": "Theo dõi latency, lỗi",
+            "cells": {
+              "A": "✓ CloudWatch",
+              "B": "✓ CloudWatch",
+              "C": "△ Model Monitor lệch việc",
+              "D": "△ qua log"
+            }
+          },
+          {
+            "need": "Rollback tự động",
+            "cells": {
+              "A": "✓ nhánh trong workflow",
+              "B": "△ tự xây logic",
+              "C": "✗ không áp dụng được",
+              "D": "✗ không nêu"
+            }
+          }
+        ],
+        "note": "Bedrock không tự chia traffic giữa các model. Với A, ứng dụng vẫn cần một nơi lưu tỷ lệ traffic để workflow cập nhật. A cũng không nêu rõ cách dùng \"historical traffic patterns\", nhưng vẫn là phương án khớp nhất.",
+        "refs": [
+          {
+            "page": "06_more_tools_for_building_ai_applications/04_aws_step_functions.md",
+            "heading": "Step Functions の状態（States）",
+            "why": "Các state dùng để dựng vòng lặp canary"
+          },
+          {
+            "page": "05_managing_models_with_sagemaker_ai/03_sagemaker_deployment_safeguards.md",
+            "heading": "Deployment Guardrails と Shadow Tests",
+            "why": "Canary và auto-rollback của SageMaker, chỉ cho endpoint SageMaker"
+          },
+          {
+            "page": "05_managing_models_with_sagemaker_ai/06_sagemaker_model_monitor_and_clarify.md",
+            "heading": "SageMaker Model Monitor の概要",
+            "why": "Model Monitor theo dõi những gì"
+          }
+        ]
+      }
+    },
+    {
+      "id": "q0023",
+      "question": "A financial services company uses an AI application to process financial documents by using Amazon Bedrock. During business hours, the application handles approximately 10,000 requests each hour, which requires consistent throughput.\nThe company uses the CreateProvisionedModelThroughput API to purchase provisioned throughput. Amazon CloudWatch metrics show that the provisioned capacity is unused while on-demand requests are being throttled. The company finds the following code in the application:\n\n```python\nresponse = bedrock_runtime.invoke_model(modelId=\"anthropic.claude-v2\", body=json.dumps(payload))\n```\n\nThe company needs the application to use the provisioned throughput and to resolve the throttling issues.\n\nWhich solution will meet these requirements?",
+      "options": [
+        {
+          "key": "A",
+          "text": "Increase the number of model units (MUs) in the provisioned throughput configuration."
+        },
+        {
+          "key": "B",
+          "text": "Replace the model ID parameter with the ARN of the provisioned model that the CreateProvisionedModelThroughput API returns."
+        },
+        {
+          "key": "C",
+          "text": "Add exponential backoff retry logic to handle throttling exceptions during peak hours."
+        },
+        {
+          "key": "D",
+          "text": "Modify the application to use the InvokeModelWithResponseStream API instead of the InvokeModel API."
+        }
+      ],
+      "select": 1,
+      "answer": [
+        "B"
+      ],
+      "answer_source": "image",
+      "explanation": "Provisioned throughput chỉ được dùng khi ứng dụng gọi tài nguyên provisioned model, không phải chuỗi model ID on-demand cơ bản. Dùng ARN mà CreateProvisionedModelThroughput trả về sẽ bảo đảm request được định tuyến đến capacity đã mua, tránh bị throttle ở on-demand trong khi provisioned capacity nằm không.",
+      "chapter": "04_operational_efficiency_and_optimization",
+      "source_images": [
+        "6.png",
+        "7.png"
+      ],
+      "needs_review": false,
+      "analysis": {
+        "scenario": "Công ty đã mua Provisioned Throughput nhưng capacity nằm không, còn request on-demand bị throttle. Nguyên nhân nằm ở đoạn code: `modelId` đang là ID của base model.",
+        "requirements": [
+          "Ứng dụng phải **dùng đúng provisioned throughput** đã mua",
+          "Hết throttling",
+          "Manh mối: capacity **unused** + `modelId=\"anthropic.claude-v2\"`"
+        ],
+        "options": {
+          "A": "- Capacity hiện tại còn chưa được dùng, mua thêm MU chỉ tăng chi phí.\n- Request vẫn đi vào on-demand và vẫn bị throttle.",
+          "B": "- `modelId` quyết định request đi đâu: ID base model → on-demand, provisioned model ARN → capacity đã mua.\n- Chỉ cần đổi một tham số, lấy từ `provisionedModelArn` mà API trả về.",
+          "C": "- Retry giúp giảm lỗi tạm thời nhưng request vẫn đi vào on-demand.\n- Provisioned capacity vẫn bị bỏ phí.",
+          "D": "- Streaming chỉ đổi cách nhận kết quả (từng phần), không đổi nơi xử lý request.\n- Vẫn dùng ID base model thì vẫn là on-demand."
+        },
+        "diagrams": {
+          "A": "flowchart LR\n  A[\"App<br/>modelId = base ID\"] --> O[\"✗ On-demand<br/>vẫn bị throttle\"]:::bad\n  P[\"✗ Thêm MU<br/>vẫn không ai dùng\"]:::bad",
+          "B": "flowchart LR\n  A[\"App\"] --> I[\"✓ modelId =<br/>provisioned model ARN\"]:::ok\n  I --> P[\"✓ Provisioned capacity<br/>throughput ổn định\"]:::ok",
+          "C": "flowchart LR\n  A[\"App<br/>modelId = base ID\"] --> O[\"✗ On-demand<br/>bị throttle\"]:::bad\n  O -->|\"backoff rồi gọi lại\"| A\n  P[\"✗ Provisioned capacity<br/>vẫn bỏ không\"]:::bad",
+          "D": "flowchart LR\n  A[\"App<br/>InvokeModelWithResponseStream\"] --> O[\"✗ modelId vẫn là base ID<br/>vẫn vào on-demand\"]:::bad\n  O --> R[\"Nhận kết quả<br/>từng phần\"]"
+        },
+        "compare": [
+          {
+            "need": "Dùng capacity đã mua",
+            "cells": {
+              "A": "✗ vẫn nằm không",
+              "B": "✓ trỏ đúng ARN",
+              "C": "✗ vẫn nằm không",
+              "D": "✗ vẫn nằm không"
+            }
+          },
+          {
+            "need": "Hết throttling",
+            "cells": {
+              "A": "✗ vẫn on-demand",
+              "B": "✓ rời on-demand",
+              "C": "△ chỉ giảm lỗi",
+              "D": "✗ vẫn on-demand"
+            }
+          }
+        ],
+        "note": "",
+        "refs": [
+          {
+            "page": "04_operational_efficiency_and_optimization/03_maximizing_resource_utilization_and_throughput.md",
+            "heading": "Provisioned Throughput・使用率モニタリング・Auto-scaling",
+            "why": "Phải truyền provisioned model ARN làm modelID khi inference"
+          }
+        ]
+      }
+    },
+    {
+      "id": "q0024",
+      "question": "A company is building an AI advisory application by using Amazon Bedrock. The application will provide recommendations to customers. The company needs the application to explain its reasoning process and cite specific sources for data. The application must retrieve information from company data sources and show step-by-step reasoning for recommendations. The application must also link data claims to source documents and maintain response latency under 3 seconds.\n\nWhich solution will meet these requirements with the LEAST operational overhead?",
+      "options": [
+        {
+          "key": "A",
+          "text": "Use Amazon Bedrock Knowledge Bases with source attribution enabled. Use the Anthropic Claude Messages API with RAG to set high-relevance thresholds for source documents. Store reasoning and citations in Amazon S3 for auditing purposes."
+        },
+        {
+          "key": "B",
+          "text": "Use Amazon Bedrock with Anthropic Claude models and extended thinking. Configure a 4,000-token thinking budget. Store reasoning traces and citations in Amazon DynamoDB for auditing purposes."
+        },
+        {
+          "key": "C",
+          "text": "Configure Amazon SageMaker AI with a custom Anthropic Claude model. Use the model's reasoning parameter and AWS Lambda to process responses. Add source citations from a separate Amazon RDS database."
+        },
+        {
+          "key": "D",
+          "text": "Use Amazon Bedrock with Anthropic Claude models and chain-of-thought reasoning. Configure custom retrieval tracking with the Amazon Bedrock Knowledge Bases API. Use Amazon CloudWatch to monitor response latency metrics."
+        }
+      ],
+      "select": 1,
+      "answer": [
+        "A"
+      ],
+      "answer_source": "image",
+      "explanation": "Amazon Bedrock Knowledge Bases cung cấp khả năng truy xuất được quản lý từ nguồn dữ liệu của công ty, có sẵn source attribution, nên ứng dụng liên kết được các nhận định về tài liệu cụ thể mà ít phải tự xây. Dùng Claude với RAG giúp ứng dụng tạo lời giải thích có cấu trúc về việc bằng chứng truy xuất được hỗ trợ khuyến nghị ra sao, đồng thời giữ luồng truy xuất và sinh câu trả lời được quản lý và độ trễ thấp so với tự xây retrieval tracking hoặc tự host model.",
+      "chapter": "01_generative_ai_fundamentals_and_bedrock",
+      "source_images": [
+        "8.png",
+        "9.png"
+      ],
+      "needs_review": false,
+      "analysis": {
+        "scenario": "Ứng dụng tư vấn phải truy xuất dữ liệu công ty, trích dẫn nguồn, trình bày lập luận và trả lời dưới 3 giây. Câu hỏi muốn cách có sẵn citation mà ít phải vận hành nhất.",
+        "requirements": [
+          "Truy xuất từ **company data sources**",
+          "Liên kết nhận định với **tài liệu nguồn**",
+          "Trình bày lập luận **step-by-step**",
+          "Độ trễ **dưới 3 giây**",
+          "**LEAST operational overhead**: ưu tiên tính năng có sẵn"
+        ],
+        "options": {
+          "A": "- Knowledge Bases lo sẵn ingest, embedding, truy xuất và trả về nguồn của từng đoạn.\n- Claude viết lập luận dựa trên các đoạn đã truy xuất.\n- Lọc theo độ liên quan giúp giảm context thừa.",
+          "B": "- Không có bước truy xuất dữ liệu công ty, nên không có nguồn thật để trích dẫn.\n- Thinking budget 4.000 token tăng độ trễ, khó giữ dưới 3 giây.",
+          "C": "- Claude không được phân phối dưới dạng trọng số để tự triển khai bản tùy chỉnh trên SageMaker AI.\n- Citation lấy từ RDS tách rời, không gắn với nội dung model đã dùng.\n- Nhiều thành phần phải tự vận hành.",
+          "D": "- CoT đáp ứng phần lập luận và có truy xuất qua Knowledge Bases.\n- Thua A ở chỗ tự viết retrieval tracking, trong khi attribution đã có sẵn.\n- CloudWatch chỉ đo độ trễ, không làm giảm độ trễ."
+        },
+        "diagrams": {
+          "A": "flowchart TD\n  U[\"Câu hỏi\"] --> K[\"✓ Knowledge Bases<br/>truy xuất + nguồn có sẵn\"]:::ok\n  K --> C[\"✓ Claude + RAG<br/>lập luận theo tài liệu\"]:::ok\n  C --> R[\"Khuyến nghị<br/>kèm citation\"]\n  C --> S[\"S3<br/>lưu để audit\"]",
+          "B": "flowchart TD\n  U[\"Câu hỏi\"] --> N[\"✗ Thiếu truy xuất<br/>dữ liệu công ty\"]:::bad\n  N --> C[\"✗ Extended thinking<br/>4.000 token, tăng độ trễ\"]:::bad\n  C --> D[\"DynamoDB<br/>lưu reasoning\"]",
+          "C": "flowchart TD\n  U[\"Câu hỏi\"] --> S[\"✗ SageMaker AI<br/>không tự host Claude được\"]:::bad\n  S --> L[\"Lambda<br/>xử lý câu trả lời\"]\n  D[\"✗ RDS riêng<br/>citation rời nội dung\"]:::bad --> L\n  L --> R[\"Khuyến nghị\"]",
+          "D": "flowchart TD\n  U[\"Câu hỏi\"] --> K[\"Knowledge Bases API<br/>truy xuất\"]\n  K --> T[\"✗ Custom tracking<br/>tự xây phần đã có sẵn\"]:::bad\n  T --> C[\"Claude + CoT<br/>lập luận từng bước\"]\n  C --> W[\"CloudWatch<br/>chỉ đo độ trễ\"]"
+        },
+        "compare": [
+          {
+            "need": "Truy xuất dữ liệu công ty",
+            "cells": {
+              "A": "✓ Knowledge Bases",
+              "B": "✗ không có",
+              "C": "✗ RDS tách rời",
+              "D": "✓ Knowledge Bases"
+            }
+          },
+          {
+            "need": "Trích dẫn nguồn",
+            "cells": {
+              "A": "✓ có sẵn",
+              "B": "✗ không có nguồn",
+              "C": "△ tự ghép",
+              "D": "△ tự theo dõi"
+            }
+          },
+          {
+            "need": "Lập luận từng bước",
+            "cells": {
+              "A": "△ cần prompt thêm",
+              "B": "✓ extended thinking",
+              "C": "△ tự xử lý",
+              "D": "✓ CoT"
+            }
+          },
+          {
+            "need": "Ít vận hành",
+            "cells": {
+              "A": "✓ được quản lý",
+              "B": "△ thiếu RAG",
+              "C": "✗ tự host",
+              "D": "△ code tùy chỉnh"
+            }
+          }
+        ],
+        "note": "A không nói rõ cách tạo lập luận từng bước: vẫn phải yêu cầu Claude trình bày trong prompt. Cụm \"Messages API ... to set high-relevance thresholds\" cũng diễn đạt lỏng, vì lọc độ liên quan thuộc bước truy xuất chứ không phải Messages API. Không phương án nào bảo đảm chắc chắn mức dưới 3 giây.",
+        "refs": [
+          {
+            "page": "01_generative_ai_fundamentals_and_bedrock/03_retrieval_augmented_generation_rag.md",
+            "heading": "RAG システムの測定",
+            "why": "Chỉ số đánh giá citation trong RAG"
+          },
+          {
+            "page": "01_generative_ai_fundamentals_and_bedrock/08_prompt_engineering.md",
+            "heading": "Zero-shot / Few-shot / Chain of Thought",
+            "why": "Cách yêu cầu model lập luận từng bước"
+          }
+        ]
+      }
+    },
+    {
+      "id": "q0025",
+      "question": "A financial services company uses multiple foundation models (FMs) through Amazon Bedrock for its generative AI (GenAI) applications. To comply with a new regulation for GenAI use with sensitive financial data, the company needs a token management solution.\nThe token management solution must proactively alert when applications approach model-specific token limits. The solution must also process more than 5,000 requests each minute and maintain token usage metrics to allocate costs across business units.\nWhich solution will meet these requirements?",
+      "options": [
+        {
+          "key": "A",
+          "text": "Develop model-specific tokenizers in an AWS Lambda function. Configure the Lambda function to estimate token usage before sending requests to Amazon Bedrock. Configure the Lambda function to publish metrics to Amazon CloudWatch and trigger alarms when requests approach thresholds. Store detailed token usage in Amazon DynamoDB to report costs."
+        },
+        {
+          "key": "B",
+          "text": "Implement Amazon Bedrock Guardrails with token quota policies. Capture metrics on rejected requests. Configure Amazon EventBridge rules to trigger notifications based on Amazon Bedrock Guardrails metrics. Use Amazon CloudWatch dashboards to visualize token usage trends across models."
+        },
+        {
+          "key": "C",
+          "text": "Deploy an Amazon SQS dead-letter queue for failed requests. Configure an AWS Lambda function to analyze token-related failures. Use Amazon CloudWatch Logs Insights to generate reports on token usage patterns based on error logs from Amazon Bedrock API responses."
+        },
+        {
+          "key": "D",
+          "text": "Use Amazon API Gateway to create a proxy for all Amazon Bedrock API calls. Configure request throttling based on custom usage plans with predefined token quotas. Configure API Gateway to reject requests that will exceed token limits."
+        }
+      ],
+      "select": 1,
+      "answer": [
+        "A"
+      ],
+      "answer_source": "image",
+      "explanation": "Ước lượng token trước khi gọi Amazon Bedrock cần logic tokenization riêng cho từng model, để ứng dụng chủ động phát hiện khi một request sắp chạm hoặc vượt giới hạn token của model. Đưa số ước lượng và mức dùng thực tế lên Amazon CloudWatch cho phép cảnh báo gần thời gian thực theo ngưỡng của từng model. Lưu mức dùng token của từng request kèm business unit vào Amazon DynamoDB hỗ trợ phân bổ chi phí ở quy mô yêu cầu (hơn 5.000 request mỗi phút).",
+      "chapter": "04_operational_efficiency_and_optimization",
+      "source_images": [
+        "10.png",
+        "11.png"
+      ],
+      "needs_review": false,
+      "analysis": {
+        "scenario": "Công ty dùng nhiều FM và cần quản lý token: cảnh báo **trước khi** chạm giới hạn của từng model, đồng thời giữ số liệu để chia chi phí cho các business unit.",
+        "requirements": [
+          "**Proactively alert**: biết trước khi request lỗi",
+          "Giới hạn **model-specific**: mỗi model đếm token khác nhau",
+          "Hơn 5.000 request/phút",
+          "Số liệu token để **phân bổ chi phí** theo business unit"
+        ],
+        "options": {
+          "A": "- Ước lượng trước khi gọi model nên cảnh báo được sớm.\n- CloudWatch alarm đặt ngưỡng riêng cho từng model.\n- DynamoDB lưu theo request và business unit, chịu được lượng ghi lớn.",
+          "B": "- Guardrails lọc nội dung, **không có token quota policy**.\n- Đếm request bị từ chối là biết sau khi sự việc đã xảy ra.",
+          "C": "- DLQ chỉ nhận request **đã lỗi**, tức là bị động.\n- Error log thiếu token của các request thành công, nên không chia chi phí được.",
+          "D": "- Usage plan của API Gateway tính theo **số request**, không theo token.\n- Từ chối request không phải là cảnh báo sớm.\n- Không có phần lưu token để chia chi phí."
+        },
+        "diagrams": {
+          "A": "flowchart TD\n  U[\"Request của<br/>business unit\"] --> L[\"✓ Lambda<br/>ước lượng token theo model\"]:::ok\n  L --> B[\"Bedrock FMs\"]\n  L --> C[\"✓ CloudWatch alarm<br/>báo khi gần ngưỡng\"]:::ok\n  L --> D[\"✓ DynamoDB<br/>token theo business unit\"]:::ok",
+          "B": "flowchart TD\n  U[\"Request\"] --> G[\"✗ Guardrails<br/>không có token quota\"]:::bad\n  G --> M[\"✗ Metric bị từ chối<br/>biết quá muộn\"]:::bad\n  M --> E[\"EventBridge<br/>gửi thông báo\"]\n  M --> C[\"CloudWatch<br/>dashboard\"]",
+          "C": "flowchart TD\n  U[\"Request\"] --> B[\"Bedrock\"]\n  B -->|\"lỗi\"| Q[\"✗ SQS DLQ<br/>chỉ thấy request đã lỗi\"]:::bad\n  Q --> L[\"Lambda<br/>phân tích lỗi\"]\n  B --> I[\"✗ Logs Insights<br/>thiếu request thành công\"]:::bad",
+          "D": "flowchart TD\n  U[\"Request\"] --> A[\"✗ API Gateway usage plan<br/>đếm request, không đếm token\"]:::bad\n  A --> B[\"Bedrock\"]\n  A --> R[\"Từ chối khi vượt\"]\n  A --> N[\"✗ Thiếu cảnh báo sớm<br/>và số liệu chi phí\"]:::bad"
+        },
+        "compare": [
+          {
+            "need": "Cảnh báo trước",
+            "cells": {
+              "A": "✓ ước lượng + alarm",
+              "B": "✗ sau khi từ chối",
+              "C": "✗ sau khi lỗi",
+              "D": "✗ chỉ từ chối"
+            }
+          },
+          {
+            "need": "Theo token từng model",
+            "cells": {
+              "A": "✓ tokenizer riêng",
+              "B": "✗ không có quota",
+              "C": "✗ chỉ từ error log",
+              "D": "✗ tính theo request"
+            }
+          },
+          {
+            "need": "Chia chi phí",
+            "cells": {
+              "A": "✓ DynamoDB",
+              "B": "△ chỉ có dashboard",
+              "C": "✗ thiếu dữ liệu",
+              "D": "✗ không lưu token"
+            }
+          }
+        ],
+        "note": "Trong thực tế không nhất thiết phải tự viết tokenizer: Bedrock có **CountTokens API** cho các model được hỗ trợ, và CloudWatch có sẵn `InputTokenCount`, `OutputTokenCount`. Tokenizer tự viết chỉ cho số ước lượng, nên đối chiếu với số token thực tế trong câu trả lời của Bedrock.",
+        "refs": [
+          {
+            "page": "04_operational_efficiency_and_optimization/01_token_efficiency.md",
+            "heading": "トークンの見積もりと追跡（Token Estimation and Tracking）",
+            "why": "CountTokens API và metric token trong CloudWatch"
+          },
+          {
+            "page": "01_generative_ai_fundamentals_and_bedrock/05_bedrock_guardrails.md",
+            "heading": "Guardrails の機能",
+            "why": "Danh sách tính năng Guardrails, không có token quota"
+          },
+          {
+            "page": "06_more_tools_for_building_ai_applications/02_amazon_api_gateway.md",
+            "heading": "Amazon API Gateway と生成 AI アプリケーション",
+            "why": "Vai trò của usage plan trong ứng dụng GenAI"
+          }
+        ]
+      }
+    },
+    {
+      "id": "q0026",
+      "question": "A retail company is developing a customer service application that must process 10,000 daily queries about products, orders, and warranties. The application must be able to respond to queries about 50,000 product documents that are updated every day. The application must integrate with an order management API to check the status of orders and to help process returns. The application must maintain context throughout multi-turn interactions with customers. The company must collect complete audit trails for application responses.\n\nWhich solution will meet these requirements with the LEAST operational overhead?",
+      "options": [
+        {
+          "key": "A",
+          "text": "Deploy a fine-tuned Amazon Bedrock Anthropic Claude model for each product category. Create AWS Lambda functions to connect each model to the order management API. Store conversation history in Amazon DynamoDB."
+        },
+        {
+          "key": "B",
+          "text": "Create a custom model that uses continued pre-training on Amazon Bedrock to handle all product documentation. Set up an Amazon API Gateway REST API that uses AWS Lambda functions to connect the model to the order management API."
+        },
+        {
+          "key": "C",
+          "text": "Use Amazon SageMaker AI with containers to deploy models. Use Amazon Kendra to search product documents. Use AWS Step Functions to orchestrate calls to the order management API."
+        },
+        {
+          "key": "D",
+          "text": "Use an Amazon Bedrock agent with action groups to integrate with the order management API. Associate an Amazon Bedrock knowledge base with the agent to search product documentation by using Retrieval Augmented Generation (RAG). Enable trace events to capture audit trails."
+        }
+      ],
+      "select": 1,
+      "answer": [
+        "D"
+      ],
+      "answer_source": "image",
+      "explanation": "Amazon Bedrock agent cung cấp khả năng xử lý hội thoại nhiều lượt được quản lý, giữ ngữ cảnh tương tác trong khi điều phối việc dùng tool. Action groups cho phép agent gọi order management API để xem trạng thái đơn hàng và xử lý trả hàng mà không cần xây lớp điều phối riêng. Gắn Bedrock knowledge base cho phép RAG được quản lý trên 50.000 tài liệu sản phẩm cập nhật thường xuyên, và trace events cung cấp audit trail đầy đủ về các bước lập luận, lời gọi tool và câu trả lời của agent với ít công vận hành.",
+      "chapter": "03_agentic_ai",
+      "source_images": [
+        "12.png",
+        "13.png"
+      ],
+      "needs_review": false,
+      "analysis": {
+        "scenario": "Chatbot chăm sóc khách hàng cần bốn thứ: tra tài liệu thay đổi hằng ngày, gọi API đơn hàng, nhớ hội thoại và có audit trail. Câu hỏi muốn dịch vụ được quản lý gom đủ cả bốn.",
+        "requirements": [
+          "50.000 tài liệu **updated every day**: hợp với RAG, không hợp với huấn luyện lại",
+          "Gọi **order management API**",
+          "Giữ ngữ cảnh **multi-turn**",
+          "**Audit trails** cho câu trả lời",
+          "**LEAST operational overhead**"
+        ],
+        "options": {
+          "A": "- Fine-tune đưa kiến thức vào trọng số model, tài liệu đổi hằng ngày là phải huấn luyện lại.\n- Mỗi danh mục một model nhân số thứ phải vận hành.\n- Không có audit trail.",
+          "B": "- Continued pre-training cũng phải chạy lại khi tài liệu đổi.\n- Model tùy chỉnh không tự trích đúng dữ liệu mới nhất.\n- Không nêu cách giữ hội thoại và audit.",
+          "C": "- Kendra tìm tài liệu được, nhưng phải tự quản container, model và Step Functions.\n- Không nêu cách giữ hội thoại nhiều lượt và audit.",
+          "D": "- Action group gọi API đơn hàng, knowledge base lo RAG.\n- Agent giữ ngữ cảnh theo `sessionId`.\n- Trace cho thấy lập luận, tool đã gọi và tài liệu đã truy xuất."
+        },
+        "diagrams": {
+          "A": "flowchart TD\n  D[\"Tài liệu đổi hằng ngày\"] --> F[\"✗ Fine-tune lại<br/>cho từng danh mục\"]:::bad\n  F --> M[\"Nhiều Claude model\"]\n  M --> L[\"Lambda\"]\n  L --> O[\"Order API\"]\n  M --> H[\"DynamoDB<br/>lịch sử hội thoại\"]\n  M --> T[\"✗ Thiếu audit trail\"]:::bad",
+          "B": "flowchart TD\n  D[\"Tài liệu đổi hằng ngày\"] --> P[\"✗ Continued pre-training<br/>phải chạy lại liên tục\"]:::bad\n  P --> M[\"Custom model\"]\n  M --> L[\"API Gateway + Lambda\"]\n  L --> O[\"Order API\"]\n  M --> T[\"✗ Thiếu giữ hội thoại<br/>và audit trail\"]:::bad",
+          "C": "flowchart TD\n  U[\"Khách hàng\"] --> S[\"✗ SageMaker containers<br/>tự vận hành\"]:::bad\n  S --> K[\"Kendra<br/>tìm tài liệu\"]\n  S --> F[\"Step Functions\"]\n  F --> O[\"Order API\"]\n  S --> T[\"✗ Thiếu giữ hội thoại<br/>và audit trail\"]:::bad",
+          "D": "flowchart TD\n  U[\"Khách hàng\"] --> A[\"✓ Bedrock agent<br/>giữ ngữ cảnh session\"]:::ok\n  A --> G[\"✓ Action groups<br/>gọi Order API\"]:::ok\n  A --> K[\"✓ Knowledge base<br/>RAG trên tài liệu\"]:::ok\n  A --> T[\"✓ Trace events<br/>vết cho audit\"]:::ok"
+        },
+        "compare": [
+          {
+            "need": "Tài liệu đổi hằng ngày",
+            "cells": {
+              "A": "✗ huấn luyện lại",
+              "B": "✗ huấn luyện lại",
+              "C": "✓ Kendra",
+              "D": "✓ knowledge base"
+            }
+          },
+          {
+            "need": "Gọi API đơn hàng",
+            "cells": {
+              "A": "△ tự nối Lambda",
+              "B": "△ tự nối Lambda",
+              "C": "△ tự điều phối",
+              "D": "✓ action groups"
+            }
+          },
+          {
+            "need": "Nhớ hội thoại",
+            "cells": {
+              "A": "△ tự quản DynamoDB",
+              "B": "✗ không nêu",
+              "C": "✗ không nêu",
+              "D": "✓ theo session"
+            }
+          },
+          {
+            "need": "Audit trail",
+            "cells": {
+              "A": "✗ không nêu",
+              "B": "✗ không nêu",
+              "C": "✗ không nêu",
+              "D": "△ trace, tự lưu lại"
+            }
+          }
+        ],
+        "note": "Trace được trả về trong response của `InvokeAgent` khi bật `enableTrace`, không tự lưu lâu dài. Để có audit trail đầy đủ, ứng dụng phải ghi trace vào nơi như S3 hoặc CloudWatch Logs. Knowledge base cũng cần được sync sau khi tài liệu thay đổi.",
+        "refs": [
+          {
+            "page": "03_agentic_ai/01_llm_agents_in_bedrock.md",
+            "heading": "エージェントはどうやって使うツールを判断するか",
+            "why": "Agent chọn action group và knowledge base thế nào"
+          },
+          {
+            "page": "07_governance_and_qa/01_bedrock_agent_tracing.md",
+            "heading": "Bedrock Agents Classic Tracing",
+            "why": "Trace cho biết những gì"
+          },
+          {
+            "page": "01_generative_ai_fundamentals_and_bedrock/02_fine_tuning_and_lora.md",
+            "heading": "Continued Pre-Training",
+            "why": "So sánh fine-tuning và continued pre-training"
+          },
+          {
+            "page": "13_machine_learning_services_you_should_know/02_amazon_kendra.md",
+            "heading": "Amazon Kendra とは",
+            "why": "Kendra làm được gì"
+          }
+        ]
+      }
+    },
+    {
+      "id": "q0027",
+      "question": "An ecommerce company is using Amazon Bedrock to build a generative AI (GenAI) application. The application uses AWS Step Functions to orchestrate a multi-agent workflow to produce detailed product descriptions. The workflow consists of three sequential states: a description generator, a technical specifications validator, and a brand voice consistency checker. Each state produces intermediate reasoning traces and outputs that are passed to the next state. The application uses an Amazon S3 bucket for process storage and to store outputs.\n\nDuring testing, the company discovers that outputs between Step Functions states frequently exceed the 256 KB quota and cause workflow failures.\n\nA GenAI Developer needs to revise the application architecture to efficiently handle the Step Functions 256 KB quota and maintain workflow observability. The revised architecture must preserve the existing multi-agent reasoning and acting (ReAct) pattern.\n\nWhich solution will meet these requirements with the LEAST operational overhead?",
+      "options": [
+        {
+          "key": "A",
+          "text": "Store intermediate outputs in Amazon DynamoDB. Pass only references between states. Create a Map state that retrieves the complete data from DynamoDB when required for each agent's processing step."
+        },
+        {
+          "key": "B",
+          "text": "Configure an Amazon Bedrock integration to use the S3 bucket URI in the input parameter for large outputs. Use the ResultPath field and the ResultSelector field to route S3 references between the agent steps while maintaining the sequential validation workflow."
+        },
+        {
+          "key": "C",
+          "text": "Use AWS Lambda functions to compress outputs to less than 256 KB before each agent state. Configure each agent task to decompress the outputs before processing and to compress results before passing them to the next state."
+        },
+        {
+          "key": "D",
+          "text": "Configure a separate Step Functions state machine to handle each agent's processing. Use Amazon EventBridge to coordinate the execution flow between state machines. Use S3 references for the outputs as event data."
+        }
+      ],
+      "select": 1,
+      "answer": [
+        "B"
+      ],
+      "answer_source": "image",
+      "explanation": "Truyền tham chiếu đến object Amazon S3 giữa các state của Step Functions giúp tránh giới hạn payload 256 KB mà vẫn giữ nguyên workflow ReAct nhiều agent tuần tự. Các trường của Step Functions như ResultPath và ResultSelector cho phép workflow chỉ lấy và chuyển tiếp S3 URI cùng metadata chính cần cho observability, còn toàn bộ trace và output trung gian vẫn nằm trong S3 để audit và debug, với rất ít điều phối thêm.",
+      "chapter": "06_more_tools_for_building_ai_applications",
+      "source_images": [
+        "14.png",
+        "15.png"
+      ],
+      "needs_review": false,
+      "analysis": {
+        "scenario": "Workflow ba agent tuần tự bị lỗi vì output giữa các state vượt 256 KB. Câu hỏi muốn cách truyền **tham chiếu** thay cho dữ liệu, tận dụng bucket S3 đã có.",
+        "requirements": [
+          "Không vượt giới hạn **256 KB** giữa các state",
+          "Giữ **observability** của workflow",
+          "Giữ nguyên mẫu **ReAct** nhiều agent, tuần tự",
+          "**LEAST operational overhead**: dùng S3 và tích hợp có sẵn"
+        ],
+        "options": {
+          "A": "- Truyền tham chiếu là đúng hướng, nhưng thêm DynamoDB trong khi đã có S3.\n- Item DynamoDB tối đa 400 KB, output lớn vẫn có thể không vừa.\n- `Map` dùng để lặp qua danh sách, không phải để đọc dữ liệu cho bước tuần tự.",
+          "B": "- Tích hợp `InvokeModel` của Step Functions nhận `S3Uri` cho cả `Input` và `Output`.\n- `ResultSelector` chọn phần cần giữ, `ResultPath` đặt nó vào state.\n- Vẫn một state machine, nên lịch sử thực thi còn nguyên.",
+          "C": "- Nén không bảo đảm xuống dưới 256 KB, output lớn hơn sẽ lại lỗi.\n- Thêm code nén/giải nén ở mọi bước.\n- Dữ liệu nén trong lịch sử thực thi không đọc được, giảm observability.",
+          "D": "- S3 reference giải quyết được giới hạn.\n- Nhưng tách thành ba state machine cộng EventBridge làm vết thực thi bị chia nhỏ, khó theo dõi.\n- Nhiều thành phần phải quản lý hơn."
+        },
+        "diagrams": {
+          "A": "flowchart TD\n  G[\"Agent 1<br/>tạo mô tả\"] --> D[\"✗ DynamoDB<br/>thêm kho, item tối đa 400 KB\"]:::bad\n  D --> M[\"✗ Map state<br/>dùng để lặp, sai mục đích\"]:::bad\n  M --> V[\"Agent 2<br/>kiểm tra thông số\"]\n  V --> B[\"Agent 3<br/>kiểm tra brand voice\"]",
+          "B": "flowchart TD\n  G[\"Agent 1<br/>tạo mô tả\"] -->|\"chỉ S3 URI\"| V[\"Agent 2<br/>kiểm tra thông số\"]\n  V -->|\"chỉ S3 URI\"| B[\"Agent 3<br/>kiểm tra brand voice\"]\n  S[\"✓ S3 có sẵn<br/>giữ output và trace đầy đủ\"]:::ok\n  G --> S\n  V --> S\n  R[\"✓ ResultSelector, ResultPath<br/>chuyển tham chiếu\"]:::ok --> V",
+          "C": "flowchart TD\n  G[\"Agent 1\"] --> Z[\"✗ Lambda nén<br/>không chắc dưới 256 KB\"]:::bad\n  Z --> X[\"✗ Giải nén, nén lại<br/>thêm code mỗi bước\"]:::bad\n  X --> V[\"Agent 2\"]\n  V --> B[\"Agent 3\"]",
+          "D": "flowchart TD\n  G[\"State machine 1<br/>Agent 1\"] --> E[\"✗ EventBridge<br/>thêm lớp điều phối\"]:::bad\n  E --> V[\"State machine 2<br/>Agent 2\"]\n  V --> E2[\"✗ Vết thực thi<br/>bị chia nhỏ\"]:::bad\n  E2 --> B[\"State machine 3<br/>Agent 3\"]"
+        },
+        "compare": [
+          {
+            "need": "Tránh giới hạn 256 KB",
+            "cells": {
+              "A": "△ item tối đa 400 KB",
+              "B": "✓ truyền S3 URI",
+              "C": "✗ không bảo đảm",
+              "D": "✓ truyền S3 URI"
+            }
+          },
+          {
+            "need": "Giữ observability",
+            "cells": {
+              "A": "✓ một workflow",
+              "B": "✓ một workflow",
+              "C": "△ dữ liệu bị nén",
+              "D": "✗ vết bị chia"
+            }
+          },
+          {
+            "need": "Ít vận hành",
+            "cells": {
+              "A": "✗ thêm DynamoDB",
+              "B": "✓ dùng S3 có sẵn",
+              "C": "✗ code mỗi bước",
+              "D": "✗ ba workflow"
+            }
+          }
+        ],
+        "note": "`Input` và `Output` dạng `S3Uri` là tính năng của tích hợp `InvokeModel` trong Step Functions. Nếu một agent chạy bằng Lambda thay vì tích hợp này, Lambda phải tự ghi output vào S3 và trả về URI.",
+        "refs": [
+          {
+            "page": "06_more_tools_for_building_ai_applications/04_aws_step_functions.md",
+            "heading": "データサイズの上限と Bedrock 統合",
+            "why": "Giới hạn 256 KB và cách đẩy dữ liệu sang S3/DynamoDB"
+          },
+          {
+            "page": "06_more_tools_for_building_ai_applications/04_aws_step_functions.md",
+            "heading": "ReAct パターンと生成 AI",
+            "why": "Step Functions điều phối mẫu ReAct"
+          }
+        ]
+      }
+    },
+    {
+      "id": "q0028",
+      "question": "A company provides a service that helps users from around the world discover new restaurants. The service has 50 million monthly active users. The company wants to implement a semantic search solution across a database that contains 20 million restaurants and 200 million reviews. The company currently stores the data in a PostgresQL database.\n\nThe solution must support complex natural language queries and return results for at least 95% of queries within 500 ms. The solution must maintain data freshness for restaurant details that update hourly. The solution must also scale cost-effectively during peak usage periods.\n\nWhich solution will meet these requirements with the LEAST development effort?",
+      "options": [
+        {
+          "key": "A",
+          "text": "Migrate the restaurant data to Amazon OpenSearch Service. Implement keyword-based search rules that use custom analyzers and relevance tuning to find restaurants based on attributes such as cuisine type, feature, and location. Create Amazon API Gateway HTTP API endpoints to transform user queries into structured search parameters."
+        },
+        {
+          "key": "B",
+          "text": "Migrate the restaurant data to Amazon OpenSearch Service. Use a foundation model (FM) in Amazon Bedrock to generate vector embeddings from restaurant descriptions, reviews, and menu items. When users submit natural language queries, convert the queries to embeddings by using the same FM. Perform k-nearest neighbors (k-NN) searches to find semantically similar results."
+        },
+        {
+          "key": "C",
+          "text": "Keep the restaurant data in PostgreSQL and implement a pgvector extension. Use a foundation model (FM) in Amazon Bedrock to generate vector embeddings from restaurant data. Store the vector embeddings directly in PostgreSQL. Create an AWS Lambda function to convert natural language queries to vector representations by using the same FM. Configure the Lambda function to perform similarity searches within the database."
+        },
+        {
+          "key": "D",
+          "text": "Migrate restaurant data to an Amazon Bedrock knowledge base by using a custom ingestion pipeline. Configure the knowledge base to automatically generate embeddings from restaurant information. Use the Amazon Bedrock Retrieve API with built-in vector search capabilities to query the knowledge base directly by using natural language input."
+        }
+      ],
+      "select": 1,
+      "answer": [
+        "B"
+      ],
+      "answer_source": "image",
+      "explanation": "Amazon OpenSearch Service với tìm kiếm vector (k-NN) là cách đơn giản để thêm semantic search ở quy mô rất lớn với truy vấn độ trễ thấp, đồng thời việc làm mới dữ liệu hằng giờ vẫn dễ quản lý nhờ cập nhật index gần thời gian thực. Tạo embedding bằng Amazon Bedrock cho cả nội dung nhà hàng/review lẫn truy vấn người dùng giúp khớp ý định ngôn ngữ tự nhiên phức tạp mà không phải xây nhiều logic phân tích truy vấn, giảm công phát triển so với việc triển khai và tinh chỉnh semantic retrieval trong PostgreSQL hoặc xây luồng ingest và phục vụ knowledge base tùy chỉnh.",
+      "chapter": "02_managing_data_for_generative_ai",
+      "source_images": [
+        "16.png",
+        "17.png",
+        "18.png"
+      ],
+      "needs_review": false,
+      "analysis": {
+        "scenario": "Dịch vụ tìm nhà hàng cần semantic search trên 220 triệu bản ghi, p95 dưới 500 ms, dữ liệu cập nhật hằng giờ. Câu hỏi cân giữa quy mô, độ trễ và công phát triển.",
+        "requirements": [
+          "**Semantic search**, truy vấn ngôn ngữ tự nhiên phức tạp: cần vector",
+          "20 triệu nhà hàng + 200 triệu review",
+          "Ít nhất 95% truy vấn **dưới 500 ms**",
+          "Dữ liệu nhà hàng cập nhật **hằng giờ**",
+          "Co giãn tiết kiệm lúc cao điểm",
+          "**LEAST development effort**"
+        ],
+        "options": {
+          "A": "- Đây là tìm theo **từ khóa**, không phải semantic search.\n- Analyzer và luật relevance phải tự tinh chỉnh liên tục.\n- API Gateway không tự hiểu và chuyển ngôn ngữ tự nhiên thành tham số.",
+          "B": "- k-NN của OpenSearch chia shard nên mở rộng theo số node, giữ độ trễ thấp.\n- Dùng **cùng một FM** cho dữ liệu và truy vấn để hai vector so sánh được.\n- Index cập nhật gần thời gian thực, đủ cho chu kỳ hằng giờ.",
+          "C": "- Không phải chuyển dữ liệu và hợp với quy mô vừa.\n- Với 220 triệu bản ghi, index vector lớn dùng chung tài nguyên với database giao dịch, khó giữ 500 ms lúc cao điểm.\n- Phải tự viết Lambda truy vấn và tinh chỉnh index.",
+          "D": "- Retrieve API tự tạo embedding cho truy vấn, phần này rất gọn.\n- Nhưng phải xây **custom ingestion pipeline** đưa 220 triệu bản ghi từ PostgreSQL vào và đồng bộ hằng giờ.\n- Knowledge Bases hướng đến RAG trên tài liệu hơn là tìm kiếm sản phẩm lưu lượng lớn."
+        },
+        "diagrams": {
+          "A": "flowchart TD\n  U[\"Truy vấn tự nhiên\"] --> A[\"✗ API Gateway<br/>không tự hiểu ý định\"]:::bad\n  A --> O[\"✗ OpenSearch từ khóa<br/>không phải semantic\"]:::bad\n  O --> R[\"Kết quả khớp chữ\"]",
+          "B": "flowchart TD\n  D[\"Nhà hàng, review, menu\"] --> E[\"Bedrock FM<br/>tạo embedding\"]\n  E --> O[\"✓ OpenSearch k-NN<br/>chia shard, độ trễ thấp\"]:::ok\n  U[\"Truy vấn tự nhiên\"] --> F[\"✓ Cùng FM<br/>embedding truy vấn\"]:::ok\n  F --> O\n  O --> R[\"Kết quả gần nghĩa\"]",
+          "C": "flowchart TD\n  D[\"Dữ liệu nhà hàng\"] --> E[\"Bedrock FM<br/>tạo embedding\"]\n  E --> P[\"✗ PostgreSQL + pgvector<br/>220 triệu bản ghi, dễ quá tải\"]:::bad\n  U[\"Truy vấn tự nhiên\"] --> L[\"Lambda tự viết<br/>embedding + tìm\"]\n  L --> P",
+          "D": "flowchart TD\n  D[\"PostgreSQL\"] --> I[\"✗ Custom pipeline<br/>tự xây, đồng bộ hằng giờ\"]:::bad\n  I --> K[\"Knowledge base<br/>tự tạo embedding\"]\n  U[\"Truy vấn tự nhiên\"] --> R[\"Retrieve API\"]\n  R --> K"
+        },
+        "compare": [
+          {
+            "need": "Semantic search",
+            "cells": {
+              "A": "✗ chỉ từ khóa",
+              "B": "✓ vector k-NN",
+              "C": "✓ vector pgvector",
+              "D": "✓ vector"
+            }
+          },
+          {
+            "need": "Quy mô + dưới 500 ms",
+            "cells": {
+              "A": "✓ OpenSearch",
+              "B": "✓ chia shard",
+              "C": "△ khó ở quy mô này",
+              "D": "△ thêm lớp trung gian"
+            }
+          },
+          {
+            "need": "Dữ liệu mới hằng giờ",
+            "cells": {
+              "A": "△ cần đồng bộ",
+              "B": "△ cần đồng bộ",
+              "C": "✓ cùng database",
+              "D": "△ pipeline riêng"
+            }
+          },
+          {
+            "need": "Ít công phát triển",
+            "cells": {
+              "A": "✗ tự viết luật",
+              "B": "△ tự gọi FM",
+              "C": "△ Lambda, tinh chỉnh",
+              "D": "△ pipeline riêng"
+            }
+          }
+        ],
+        "note": "Câu này gây tranh cãi giữa B và D. D có phần truy vấn gọn hơn vì Retrieve API tự tạo embedding; điểm trừ là \"custom ingestion pipeline\". B cũng không miễn phí: vẫn phải chuyển dữ liệu và tạo lại embedding khi dữ liệu đổi. Nhận định về độ trễ của C và D là suy luận, không dựa trên số đo.",
+        "refs": [
+          {
+            "page": "02_managing_data_for_generative_ai/08_amazon_opensearch_service.md",
+            "heading": "ベクトルストアとしての OpenSearch",
+            "why": "OpenSearch làm vector store"
+          },
+          {
+            "page": "18_notes_on_genai_architectural_tradeoffs/02_choosing_a_vector_store.md",
+            "heading": "問題文のキーワードから選ぶ",
+            "why": "Chọn vector store theo từ khóa trong đề"
+          },
+          {
+            "page": "02_managing_data_for_generative_ai/10_amazon_rds_and_aurora.md",
+            "heading": "ベクトルストアとしての Amazon Aurora",
+            "why": "pgvector hợp với trường hợp nào"
+          }
+        ]
+      }
+    },
+    {
+      "id": "q0029",
+      "question": "A medical company uses Amazon Bedrock to power a clinical documentation summarization system. The system produces inconsistent summaries when handling complex clinical documents. The system performed well on simple clinical documents.\nThe company needs a solution that diagnoses inconsistencies, compares prompt performance against established metrics, and maintains historical records of prompt versions.\nWhich solution will meet these requirements?",
+      "options": [
+        {
+          "key": "A",
+          "text": "Create multiple prompt variants by using Prompt management in Amazon Bedrock. Manually test the prompts with simple clinical documents. Deploy the highest performing version by using the Amazon Bedrock console."
+        },
+        {
+          "key": "B",
+          "text": "Implement version control for prompts in a code repository with a test suite that contains complex clinical documents and quantifiable evaluation metrics. Use an automated testing framework to compare prompt versions and document performance patterns."
+        },
+        {
+          "key": "C",
+          "text": "Deploy each new prompt version to separate Amazon Bedrock API endpoints. Split production traffic between the endpoints. Configure Amazon CloudWatch to capture response metrics and user feedback for automatic version selection."
+        },
+        {
+          "key": "D",
+          "text": "Create a custom prompt evaluation flow in Amazon Bedrock Flows that applies the same clinical document inputs to different prompt variants. Use Amazon Comprehend Medical to analyze and score the factual accuracy of each version."
+        }
+      ],
+      "select": 1,
+      "answer": [
+        "B"
+      ],
+      "answer_source": "image",
+      "explanation": "Quản lý phiên bản prompt trong repository lưu lại đầy đủ lịch sử thay đổi prompt, còn bộ test dựng từ tài liệu lâm sàng phức tạp với các metric đo được cho phép so sánh nhất quán giữa các phiên bản để chẩn đoán chỗ phát sinh sự không nhất quán. Tự động hóa việc đánh giá giúp dễ theo dõi xu hướng hiệu năng theo thời gian và tránh regression khi prompt thay đổi.",
+      "chapter": "01_generative_ai_fundamentals_and_bedrock",
+      "source_images": [
+        "19.png",
+        "20.png"
+      ],
+      "needs_review": false,
+      "analysis": {
+        "scenario": "Hệ thống tóm tắt hồ sơ lâm sàng ổn với tài liệu đơn giản nhưng không nhất quán với tài liệu **phức tạp**. Câu hỏi muốn quy trình kiểm thử prompt có hệ thống.",
+        "requirements": [
+          "**Diagnoses inconsistencies**: phải test bằng tài liệu phức tạp, nơi lỗi xảy ra",
+          "So sánh prompt theo **established metrics**",
+          "Lưu **lịch sử phiên bản** prompt"
+        ],
+        "options": {
+          "A": "- Test bằng tài liệu **đơn giản**, đúng loại mà hệ thống vốn đã chạy tốt, nên không lộ lỗi.\n- Test thủ công, không có metric định lượng.",
+          "B": "- Test đúng loại tài liệu gây lỗi.\n- Metric định lượng cho phép so sánh các phiên bản trên cùng thước đo.\n- Repository giữ toàn bộ lịch sử prompt.",
+          "C": "- Prompt không được deploy thành \"endpoint\" riêng trong Bedrock.\n- Thử trên traffic thật với nội dung y tế là rủi ro.\n- Metric vận hành và phản hồi người dùng không chỉ ra vì sao tóm tắt sai.",
+          "D": "- Ý tưởng chạy cùng input qua nhiều prompt là tốt.\n- Comprehend Medical **trích xuất thực thể y tế**, không chấm độ chính xác của bản tóm tắt.\n- Không nêu cách lưu lịch sử phiên bản."
+        },
+        "diagrams": {
+          "A": "flowchart TD\n  P[\"Prompt management<br/>nhiều variant\"] --> T[\"✗ Test thủ công<br/>bằng tài liệu đơn giản\"]:::bad\n  T --> N[\"✗ Không lộ lỗi<br/>ở tài liệu phức tạp\"]:::bad\n  N --> D[\"Deploy qua console\"]",
+          "B": "flowchart TD\n  G[\"✓ Repository<br/>lịch sử phiên bản prompt\"]:::ok --> A[\"Framework test tự động\"]\n  S[\"✓ Bộ test<br/>tài liệu phức tạp\"]:::ok --> A\n  A --> M[\"✓ Metric định lượng<br/>so sánh phiên bản\"]:::ok\n  M --> R[\"Ghi lại mẫu lỗi\"]",
+          "C": "flowchart TD\n  U[\"Traffic thật\"] --> E[\"✗ Endpoint cho từng prompt<br/>Bedrock không có\"]:::bad\n  E --> C[\"CloudWatch<br/>metric + phản hồi\"]\n  C --> V[\"✗ Tự chọn phiên bản<br/>không chẩn đoán được lỗi\"]:::bad",
+          "D": "flowchart TD\n  D[\"Cùng tài liệu\"] --> F[\"Bedrock Flows<br/>nhiều prompt variant\"]\n  F --> C[\"✗ Comprehend Medical<br/>trích thực thể, không chấm điểm\"]:::bad\n  C --> N[\"✗ Thiếu lịch sử phiên bản\"]:::bad"
+        },
+        "compare": [
+          {
+            "need": "Chẩn đoán lỗi",
+            "cells": {
+              "A": "✗ chỉ tài liệu đơn giản",
+              "B": "✓ tài liệu phức tạp",
+              "C": "✗ chỉ thấy triệu chứng",
+              "D": "△ cùng input"
+            }
+          },
+          {
+            "need": "So theo metric",
+            "cells": {
+              "A": "✗ thủ công",
+              "B": "✓ tự động",
+              "C": "△ metric vận hành",
+              "D": "✗ sai công cụ"
+            }
+          },
+          {
+            "need": "Lịch sử phiên bản",
+            "cells": {
+              "A": "✓ có quản lý version",
+              "B": "✓ repository",
+              "C": "✗ không nêu",
+              "D": "✗ không nêu"
+            }
+          }
+        ],
+        "note": "Prompt management của Bedrock cũng quản lý được phiên bản, nên A sai ở cách test chứ không phải ở công cụ. Đề không yêu cầu LEAST overhead, vì vậy việc B tự dựng framework không bị trừ điểm.",
+        "refs": [
+          {
+            "page": "01_generative_ai_fundamentals_and_bedrock/06_prompt_management_and_prompt_flows.md",
+            "heading": "Prompt Management の機能",
+            "why": "Variant và quản lý phiên bản prompt"
+          },
+          {
+            "page": "01_generative_ai_fundamentals_and_bedrock/06_prompt_management_and_prompt_flows.md",
+            "heading": "Flows でプロンプトを使う",
+            "why": "Dùng prompt trong Flows"
+          },
+          {
+            "page": "02_managing_data_for_generative_ai/07_amazon_comprehend.md",
+            "heading": "Amazon Comprehend Medical の概要",
+            "why": "Comprehend Medical trích xuất những gì"
+          },
+          {
+            "page": "07_governance_and_qa/03_deployment_validation_systems.md",
+            "heading": "AI 固有の出力検証",
+            "why": "Các chỉ số kiểm tra output của AI"
+          }
+        ]
+      }
+    },
+    {
+      "id": "q0030",
+      "question": "A company uses Amazon Bedrock to generate technical content for customers. The company has recently experienced a surge in hallucination outputs when the company's model generates summaries of long technical documents. The model outputs include inaccurate or fabricated details. The company's current solution uses a large foundation model (FM) with a basic one-shot prompt that includes the full document in a single input.\n\nThe company needs a solution that will reduce hallucinations and meet factual accuracy goals. The solution must process more than 1,000 documents each hour and deliver summaries within 3 seconds for each document.\n\nWhich combination of solutions will meet these requirements? (Choose two.)",
+      "options": [
+        {
+          "key": "A",
+          "text": "Implement zero-shot chain-of-thought (CoT) instructions that require step-by-step reasoning with explicit fact verification before the model generates each summary."
+        },
+        {
+          "key": "B",
+          "text": "Use Retrieval Augmented Generation (RAG) with an Amazon Bedrock knowledge base. Apply semantic chunking and tuned embeddings to ground summaries in source content."
+        },
+        {
+          "key": "C",
+          "text": "Configure Amazon Bedrock guardrails to block any generated output that matches patterns that are associated with hallucinated content."
+        },
+        {
+          "key": "D",
+          "text": "Increase the temperature parameter in Amazon Bedrock."
+        },
+        {
+          "key": "E",
+          "text": "Prompt the Amazon Bedrock model to summarize each full document in one pass."
+        }
+      ],
+      "select": 2,
+      "answer": [
+        "B",
+        "C"
+      ],
+      "answer_source": "image",
+      "explanation": "Dùng Bedrock knowledge base với RAG, semantic chunking và embedding đã tinh chỉnh giúp mỗi bản tóm tắt dựa trên các đoạn nguồn truy xuất được, thay vì buộc model suy luận trên cả tài liệu dài trong một prompt; cách này trực tiếp giảm hallucination và giúp đạt mục tiêu chính xác mà vẫn giữ độ trễ thấp. Thêm Bedrock guardrails làm lớp kiểm soát output giúp giảm thêm ảnh hưởng của hallucination ở quy mô lớn bằng cách ngăn các mẫu giống hallucination đã biết đến tay người dùng, là một lớp dự phòng an toàn mà không cần hậu xử lý tùy chỉnh nặng.",
+      "chapter": "01_generative_ai_fundamentals_and_bedrock",
+      "source_images": [
+        "21.png",
+        "22.png"
+      ],
+      "needs_review": false,
+      "analysis": {
+        "scenario": "Model bịa chi tiết khi tóm tắt tài liệu dài vì nhồi cả tài liệu vào một prompt. Cần chọn **hai** giải pháp giảm hallucination mà vẫn trả kết quả trong 3 giây.",
+        "requirements": [
+          "Giảm **hallucination**, tăng độ chính xác",
+          "Hơn 1.000 tài liệu/giờ",
+          "Mỗi bản tóm tắt **trong 3 giây**: tránh cách sinh thêm nhiều token",
+          "Chọn **hai** giải pháp bổ trợ nhau"
+        ],
+        "options": {
+          "A": "- CoT có thể giúp lập luận tốt hơn, nhưng sinh thêm nhiều token nên khó giữ 3 giây.\n- Model tự kiểm tra bằng chính nó, vẫn dùng cả tài liệu dài và không có lớp kiểm chứng bên ngoài.",
+          "B": "- Semantic chunking chia theo ý, nên model nhận đúng đoạn liên quan thay vì cả tài liệu.\n- Nội dung tóm tắt dựa trên đoạn nguồn cụ thể, giảm chỗ để bịa.",
+          "C": "- Là lớp kiểm tra **sau khi sinh**, bổ trợ cho B.\n- Tính năng Guardrails thật sự phù hợp là **contextual grounding check**, so câu trả lời với nguồn.",
+          "D": "- Temperature cao làm output **ngẫu nhiên** hơn, dễ bịa hơn.\n- Hướng đúng là giảm temperature.",
+          "E": "- Đây chính là cách hiện tại đang gây lỗi.\n- Không thêm grounding hay bước kiểm tra nào."
+        },
+        "diagrams": {
+          "A": "flowchart LR\n  D[\"Cả tài liệu dài\"] --> C[\"✗ CoT + tự kiểm tra<br/>thêm token, tăng độ trễ\"]:::bad\n  C --> S[\"Bản tóm tắt\"]",
+          "B": "flowchart TD\n  D[\"Tài liệu dài\"] --> K[\"✓ Semantic chunking<br/>chia theo ý\"]:::ok\n  K --> B[\"✓ Knowledge base<br/>lấy đoạn liên quan\"]:::ok\n  B --> M[\"Bedrock FM\"]\n  M --> S[\"Tóm tắt bám nguồn\"]",
+          "C": "flowchart LR\n  M[\"Bedrock FM\"] --> G[\"✓ Guardrails<br/>kiểm tra output\"]:::ok\n  G -->|\"đạt\"| S[\"Trả bản tóm tắt\"]\n  G -->|\"không đạt\"| X[\"Chặn\"]",
+          "D": "flowchart LR\n  T[\"✗ Tăng temperature\"]:::bad --> R[\"Output ngẫu nhiên hơn\"]\n  R --> H[\"✗ Dễ bịa hơn\"]:::bad",
+          "E": "flowchart LR\n  D[\"Cả tài liệu dài\"] --> P[\"✗ Một lượt duy nhất<br/>giống cách hiện tại\"]:::bad\n  P --> H[\"✗ Vẫn hallucination\"]:::bad"
+        },
+        "compare": [
+          {
+            "need": "Giảm hallucination",
+            "cells": {
+              "A": "△ tự kiểm tra",
+              "B": "✓ bám đoạn nguồn",
+              "C": "△ chặn ở đầu ra",
+              "D": "✗ làm tệ hơn",
+              "E": "✗ như hiện tại"
+            }
+          },
+          {
+            "need": "Trong 3 giây",
+            "cells": {
+              "A": "✗ thêm token",
+              "B": "✓ ít context hơn",
+              "C": "✓ lớp kiểm tra nhẹ",
+              "D": "– không liên quan",
+              "E": "△ prompt dài"
+            }
+          }
+        ],
+        "note": "- C diễn đạt không khớp tính năng thật: Guardrails không có danh sách \"mẫu hallucination\" để so khớp. Cách đúng là **contextual grounding check**, cần truyền nguồn vào để so sánh.\n- Vì vậy có thể gặp nguồn khác chọn A và B. Lý do loại A ở đây là độ trễ, đây là suy luận chứ không phải số đo.\n- Với B, RAG chỉ lấy một phần tài liệu nên bản tóm tắt có thể bỏ sót ý nếu truy xuất chưa tốt.",
+        "refs": [
+          {
+            "page": "01_generative_ai_fundamentals_and_bedrock/03_retrieval_augmented_generation_rag.md",
+            "heading": "チャンキングの詳細",
+            "why": "Semantic chunking so với các cách chia khác"
+          },
+          {
+            "page": "01_generative_ai_fundamentals_and_bedrock/03_retrieval_augmented_generation_rag.md",
+            "heading": "RAG のメリットとデメリット",
+            "why": "RAG giảm hallucination ra sao"
+          },
+          {
+            "page": "01_generative_ai_fundamentals_and_bedrock/05_bedrock_guardrails.md",
+            "heading": "Guardrails の機能",
+            "why": "Contextual grounding check"
+          },
+          {
+            "page": "04_operational_efficiency_and_optimization/07_optimizing_for_specific_use_cases.md",
+            "heading": "パラメータ調整と A/B テスト",
+            "why": "Ý nghĩa của temperature"
+          }
+        ]
+      }
     }
   ]
 }

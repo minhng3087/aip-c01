@@ -116,6 +116,17 @@ class AddTest(unittest.TestCase):
         report = self.add(item(id="q0072", answer=["B"]))
         self.assertEqual(report["repeated"], ["q0072 = q0022 (DIFFERENT ANSWER)"])
 
+    def test_repeated_questions_name_each_other_in_their_notes(self):
+        self.add(item(id="q0022", analysis=analysis(note="old")), item(id="q0030", question="other", analysis=analysis()))
+        self.add(item(id="q0071", analysis=analysis()))
+        notes = lambda: [q["analysis"]["note"] for q in self.saved()]
+        expected = ["**Câu trùng:** nội dung giống câu 71 (q0071).\n\nold", "", "**Câu trùng:** nội dung giống câu 22 (q0022)."]
+        self.assertEqual(notes(), expected)
+        aq.explain([{"id": "q0022", "analysis": analysis(note="old")}], self.file)  # a rewritten note keeps the line
+        self.assertEqual(notes(), expected)
+        self.add(item(id="q0080", analysis=analysis()))
+        self.assertEqual(notes()[0], "**Câu trùng:** nội dung giống câu 71 (q0071), câu 80 (q0080).\n\nold")
+
     def test_sending_the_same_id_again_is_a_duplicate(self):
         self.add(item(id="q0022"), item(id="q0071"))
         report = self.add(item(id="q0071"))

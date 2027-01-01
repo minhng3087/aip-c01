@@ -151,7 +151,7 @@ To correct an answer, rewrite an analysis, fix a copying mistake, or handle an a
 - **Several questions in one image:** split them. **One question across several images:** join them, dropping lines repeated where the images overlap.
 - **Answers in another image** (an answer page at the end): match them by question number before writing the batch.
 - **Blurry, covered or cut-off text:** write exactly the string `[không đọc được]` in place of the unreadable part (the script looks for this string), keep the readable part, do not guess.
-- **The same question under two numbers** (71 repeats 22): save both, each with its own `id`, images and analysis. The script reports the pair; mention it in the report.
+- **The same question under two numbers** (71 repeats 22): save both, each with its own `id`, images and analysis. The script reports the pair and starts the `note` of both with a `**Câu trùng:**` line, so do not write that line yourself. Mention the pair in the report. If the script says `DIFFERENT ANSWER`, ask the user which answer is right.
 - **The script says an `id` is already another question:** the images come from another question set or the number was misread. Check the image, then ask the user.
 - **The same question, with the same number, in several images:** put all copies in the batch; the script merges them and prefers the answer found in an image. Copies without an answer do not need solving: write `answer: []`, `answer_source: "none"`.
 - **Ordering, matching and fill-in questions:** do not save them; list them in the report.

@@ -35,6 +35,7 @@ VISUALS = {"diagrams", "compare"}  # part of every new analysis; questions saved
 MARKS = ("✓", "✗", "△", "–")
 # The page sets the colors, so a diagram only names a class. Statements start a line or follow a semicolon.
 FORBIDDEN = re.compile(r"%%\{|(?:^|;)\s*(?:classDef|style|linkStyle|click)\b", re.M)
+REPEAT_NOTE = re.compile(r"\A\*\*Câu trùng:\*\*[^\n]*\n*")
 HEADING = re.compile(r"^#{2,3} +(.+?)\s*#*\s*$", re.M)
 
 
@@ -242,6 +243,20 @@ def merge(old, new):
     return "duplicate"
 
 
+def note_repeats(bank):
+    """Start the note of every repeated question with the numbers of its copies. Safe to run again."""
+    groups = {}
+    for q in bank:
+        groups.setdefault(identity(q), []).append(q)
+    for group in groups.values():
+        for q in group:
+            if "analysis" not in q:
+                continue
+            others = ", ".join(f"câu {int(o['id'][1:])} ({o['id']})" for o in group if o is not q)
+            line = f"**Câu trùng:** nội dung giống {others}." if others else ""
+            q["analysis"]["note"] = "\n\n".join(filter(None, [line, REPEAT_NOTE.sub("", q["analysis"]["note"])]))
+
+
 def id_problems(items, bank):
     """An id must be well formed and must not already belong to another question, saved or in the batch."""
     out = []
@@ -298,6 +313,7 @@ def add(items, path):
         if similar:
             report["similar"].append(f"{q['id']} is similar to {similar}")
     bank.sort(key=lambda q: int(q["id"][1:]))
+    note_repeats(bank)
     validate(bank, "After merging, position")
     (path.parent / "images").mkdir(parents=True, exist_ok=True)
     new_folders = {t.parent for t in copies if not t.parent.exists()}
@@ -329,6 +345,7 @@ def explain(items, path):
             raise Invalid(f"No question {new['id']}")
         q.update(new)
         validate([q], f"{new['id']}, position", need_visuals=True)
+    note_repeats(data["questions"])
     validate(data["questions"], "After editing, position")
     save(data, path)
     return {"explained": [new["id"] for new in items]}

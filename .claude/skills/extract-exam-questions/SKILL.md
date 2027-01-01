@@ -168,7 +168,7 @@ Ask every question with the AskUserQuestion tool, never in the text of a message
 
 ## Publicity
 
-`questions.json` and `questions/images/` are in a public repo, and `exam.html` is deployed to GitHub Pages on every push to `main`. Commit or push only when the user asks. If the images have a watermark or copyright notice, mention in the report that pushing publishes the images too.
+`questions.json` is in a public repo, and `exam.html` is deployed to GitHub Pages on every push to `main`. Commit or push only when the user asks. `questions/images/` is in `.gitignore`: the source images stay on this machine only, so never force-add them.
 
 ## Report
 

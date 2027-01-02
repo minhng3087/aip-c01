@@ -22,6 +22,7 @@ def item(**kw):
         "options": [{"key": "A", "text": "Guardrails"}, {"key": "B", "text": "Lambda"}, {"key": "C", "text": "S3"}],
         "select": 1, "answer": ["A"], "answer_source": "image", "explanation": "",
         "chapter": "", "source_images": [image("1.png")], "needs_review": False,
+        "vi": {"question": "Dịch vụ nào?", "options": {"A": "vi A", "B": "vi B", "C": "vi C"}},
     }
     return {**copy.deepcopy(base), **kw}
 
@@ -63,6 +64,30 @@ class AddTest(unittest.TestCase):
         self.assertEqual([q["source_images"] for q in self.saved()],
                          [["images/q0001/1.png", "images/q0001/2.jpg"], ["images/q0002/1.png"]])
         self.assertEqual(self.images(), {"q0001/1.png": b"b.PNG", "q0001/2.jpg": b"a.jpg", "q0002/1.png": b"1.png"})
+
+    def test_a_new_question_needs_a_translation_of_every_option(self):
+        plain = {k: v for k, v in item().items() if k != "vi"}
+        for bad in (plain, item(vi={"question": "x", "options": {"A": "a"}}), item(vi={"question": "", "options": item()["vi"]["options"]})):
+            with self.assertRaises(aq.Invalid):
+                self.add(bad)
+        self.assertFalse(self.file.exists())
+
+    def test_a_copy_takes_the_translation_in_its_own_option_order(self):
+        self.add(item(id="q0001"))
+        turned = item(id="q0002", options=[{"key": "A", "text": "S3"}, {"key": "B", "text": "Guardrails"}, {"key": "C", "text": "Lambda"}], answer=["B"])
+        del turned["vi"]
+        self.add(turned)
+        self.assertEqual(self.saved()[1]["vi"], {"question": "Dịch vụ nào?", "options": {"A": "vi C", "B": "vi A", "C": "vi B"}})
+
+    def test_translate_sets_the_translation_of_a_saved_question(self):
+        self.add(item())
+        vi = {"question": "Mới", "options": {"A": "1", "B": "2", "C": "3"}}
+        aq.translate([{"id": "q0001", "vi": vi}], self.file)
+        self.assertEqual(self.saved()[0]["vi"], vi)
+        for bad in ({"id": "q0009", "vi": vi}, {"id": "q0001", "vi": {"question": "x"}}, {"id": "q0001"}):
+            with self.assertRaises(aq.Invalid):
+                aq.translate([bad], self.file)
+        self.assertEqual(self.saved()[0]["vi"], vi)
 
     def test_the_same_image_is_not_copied_twice(self):
         self.add(item(), item(source_images=[image("copy.png", b"1.png"), image("2.png")]))
@@ -168,7 +193,7 @@ class AddTest(unittest.TestCase):
 
     def test_same_question_with_other_options_is_added_and_flagged(self):
         self.add(item())
-        r = self.add(item(options=[{"key": "A", "text": "X"}, {"key": "B", "text": "Y"}]))
+        r = self.add(item(options=[{"key": "A", "text": "X"}, {"key": "B", "text": "Y"}], vi={"question": "x", "options": {"A": "X", "B": "Y"}}))
         self.assertEqual((len(r["added"]), len(r["similar"])), (1, 1))
 
     def test_one_invalid_item_rejects_the_whole_batch(self):

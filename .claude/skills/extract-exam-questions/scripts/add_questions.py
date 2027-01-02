@@ -2,6 +2,7 @@
 
   python add_questions.py add <batch.json> [--file questions/questions.json]
   python add_questions.py explain <file.json> [--file questions/questions.json]
+  python add_questions.py translate <file.json> [--file questions/questions.json]
   python add_questions.py check            [--file questions/questions.json]
   python add_questions.py headings <keyword> [<keyword> ...]
 
@@ -11,6 +12,7 @@ so the bank is never half-written. "source_images" of a new question are paths o
 images/<id>/<n>.<ext> next to the question file and saves those paths. Questions with the same text and options (in any order) are duplicates: one without "id", or with the id of
 the saved copy, is merged into it; one with a new id is saved under that id and reported.
 "explain" sets the analysis of saved questions: a list of {id, analysis, explanation?}.
+"translate" sets the Vietnamese translation of saved questions: a list of {id, vi}.
 "headings" lists the chapter sections that mention each keyword, to pick analysis.refs without reading whole files.
 """
 import argparse
@@ -99,11 +101,21 @@ def analysis_problems(a, keys, answer, need_visuals):
     return out
 
 
+def translation_problems(vi, keys):
+    """"vi" is the Vietnamese text shown under the original: {question, options: {key: text}}."""
+    if not isinstance(vi, dict) or set(vi) != {"question", "options"}:
+        return ["vi must have exactly the fields options, question"]
+    out = [] if is_text(vi["question"]) else ["vi.question is empty"]
+    if not (isinstance(vi["options"], dict) and set(vi["options"]) == set(keys) and all(map(is_text, vi["options"].values()))):
+        out.append("vi.options must translate every option: " + ", ".join(keys))
+    return out
+
+
 def problems(q, need_visuals=False):
     if not isinstance(q, dict):
         return ["not an object"]
     out = [f"missing field {f}" for f in FIELDS if f not in q]
-    out += [f"unknown field {f}" for f in q if f not in FIELDS and f not in ("id", "analysis")]
+    out += [f"unknown field {f}" for f in q if f not in FIELDS and f not in ("id", "analysis", "vi")]
     if out:
         return out
     if not is_text(q["question"]):
@@ -135,6 +147,8 @@ def problems(q, need_visuals=False):
         out.append("source_images must have at least 1 image name")
     if "analysis" in q:
         out += analysis_problems(q["analysis"], keys, answer if isinstance(answer, list) else [], need_visuals)
+    if "vi" in q:
+        out += translation_problems(q["vi"], keys)
     if type(q["needs_review"]) is not bool:
         out.append("needs_review must be true/false")
     elif not q["needs_review"] and UNREADABLE in json.dumps(q, ensure_ascii=False):
@@ -189,6 +203,13 @@ def copy_analysis(old, new):
     """Copy the analysis when the option keys mean the same in both; otherwise its texts would name the wrong options."""
     if "analysis" in new and [norm(o["text"]) for o in old["options"]] == [norm(o["text"]) for o in new["options"]]:
         old["analysis"] = new["analysis"]
+
+
+def copy_translation(old, new):
+    """Copy the translation of the same question; the options may be in another order."""
+    if "vi" in new and "vi" not in old:
+        by_text = {norm(o["text"]): new["vi"]["options"][o["key"]] for o in new["options"]}
+        old["vi"] = {"question": new["vi"]["question"], "options": {o["key"]: by_text[norm(o["text"])] for o in old["options"]}}
 
 
 def image_problems(items):
@@ -294,6 +315,7 @@ def add(items, path):
         if old:
             attach_images(old, new["source_images"], path.parent, copies)
             kind = merge(old, new)
+            copy_translation(old, new)
             note = f" (saved {old['answer']}, new image: {answer_texts(new)})" if kind == "conflict" else ""
             report[kind].append(f"{old['id']} <- {', '.join(new['source_images'])}{note}")
             continue
@@ -302,6 +324,8 @@ def add(items, path):
         attach_images(q, new["source_images"], path.parent, copies)
         if "analysis" in new:
             q["analysis"] = new["analysis"]
+        for source in filter(None, (new, twin)):
+            copy_translation(q, source)
         next_id += "id" not in new
         bank.append(q)
         by_id[q["id"]] = q
@@ -312,6 +336,8 @@ def add(items, path):
             report["repeated"].append(f"{q['id']} = {twin['id']}" + (" (DIFFERENT ANSWER)" if differs else ""))
         if similar:
             report["similar"].append(f"{q['id']} is similar to {similar}")
+    if bare := [i for i in report["added"] if "vi" not in by_id[i]]:
+        raise Invalid("New questions need a Vietnamese translation (vi): " + ", ".join(bare))
     bank.sort(key=lambda q: int(q["id"][1:]))
     note_repeats(bank)
     validate(bank, "After merging, position")
@@ -351,6 +377,22 @@ def explain(items, path):
     return {"explained": [new["id"] for new in items]}
 
 
+def translate(items, path):
+    data = load(path)
+    bank = {q["id"]: q for q in data["questions"]}
+    if not isinstance(items, list):
+        raise Invalid("The translate file must be an array of {id, vi}")
+    for new in items:
+        if not isinstance(new, dict) or set(new) != {"id", "vi"}:
+            raise Invalid("Every item must have id and vi, nothing else")
+        if new["id"] not in bank:
+            raise Invalid(f"No question {new['id']}")
+        bank[new["id"]]["vi"] = new["vi"]
+        validate([bank[new["id"]]], f"{new['id']}, position")
+    save(data, path)
+    return {"translated": [new["id"] for new in items]}
+
+
 def headings(keyword, root=ROOT, limit=6):
     """Sections (## or ###) that mention the keyword: (page, heading, first matching line). Heading matches come first."""
     key = norm(keyword)
@@ -369,7 +411,7 @@ def headings(keyword, root=ROOT, limit=6):
     return [h[2:] for h in hits[:limit]], len(hits)
 
 
-LABELS = {"explained": "Analysis saved", "added": "Added", "duplicate": "Duplicate, skipped", "updated": "Answer updated from a better source",
+LABELS = {"explained": "Analysis saved", "translated": "Translation saved", "added": "Added", "duplicate": "Duplicate, skipped", "updated": "Answer updated from a better source",
           "conflict": "DIFFERENT ANSWER, not changed", "similar": "Similar, needs a look",
           "repeated": "Same question under another number, both kept"}
 
@@ -382,8 +424,10 @@ def main():
     p_add.add_argument("batch", type=Path)
     p_explain = sub.add_parser("explain")
     p_explain.add_argument("batch", type=Path)
+    p_translate = sub.add_parser("translate")
+    p_translate.add_argument("batch", type=Path)
     p_check = sub.add_parser("check")
-    for p in (p_add, p_explain, p_check):
+    for p in (p_add, p_explain, p_translate, p_check):
         p.add_argument("--file", type=Path, default=DEFAULT_FILE)
     p_headings = sub.add_parser("headings")
     p_headings.add_argument("keywords", nargs="+")
@@ -396,8 +440,8 @@ def main():
                 print(f"  {page} | {heading}" + (f" | {line[:140]}" if line else ""))
         return 0
     try:
-        if args.cmd in ("add", "explain"):
-            report = {"add": add, "explain": explain}[args.cmd](json.loads(args.batch.read_text(encoding="utf-8-sig")), args.file)
+        if args.cmd in ("add", "explain", "translate"):
+            report = {"add": add, "explain": explain, "translate": translate}[args.cmd](json.loads(args.batch.read_text(encoding="utf-8-sig")), args.file)
             for k, rows in report.items():
                 if rows:
                     print(f"{LABELS[k]} ({len(rows)}): " + "; ".join(rows))
@@ -416,6 +460,9 @@ def main():
     plain = [q["id"] for q in bank if "analysis" in q and "diagrams" not in q["analysis"]]
     if plain:
         print("No diagrams or table yet: " + ", ".join(plain))
+    untranslated = [q["id"] for q in bank if "vi" not in q]
+    if untranslated:
+        print("No Vietnamese translation yet: " + ", ".join(untranslated))
     missing = missing_images(bank, args.file)
     if missing:
         print("Missing image files: " + ", ".join(missing))

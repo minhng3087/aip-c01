@@ -38,6 +38,9 @@ select{padding:7px 10px;max-width:100%}
 .q pre{background:var(--code);padding:12px;border-radius:6px;overflow-x:auto}
 article code{background:var(--code);border-radius:4px;padding:1px 5px;font-size:.88em}
 
+/* Vietnamese translation, under the original */
+.q.vi{margin-top:.8em;padding-left:14px;border-left:3px solid var(--line);font-size:.94em;color:var(--muted)}
+
 .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:24px 28px}
 .pick{margin:22px 0 10px;font-size:15px;color:var(--muted)}
 

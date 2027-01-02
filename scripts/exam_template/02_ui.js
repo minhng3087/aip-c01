@@ -103,6 +103,7 @@ function run(){
   const go=i=>{ s.i=i; keep(); run(); scrollTo(0,0); };
   const flag=btn(s.flags[q.id]?'★ Đã đánh dấu':'☆ Đánh dấu',()=>{ s.flags[q.id]=!s.flags[q.id]; keep(); run(); });
   flag.setAttribute('aria-pressed',!!s.flags[q.id]);
+  const vi=q.vi && btn(look.vi?'Ẩn tiếng Việt':'Xem tiếng Việt',()=>{ look.vi=!look.vi; save('look',look); run(); document.getElementById('vi').focus({preventScroll:true}); },{id:'vi'});
   const full=sel.length===q.select, ok=C.isCorrect(q,sel);
   const redo=shown && btn('Làm lại',()=>{ clear(q.id); keep(); run(); scrollTo(0,0); });
   const check=!shown && btn('Xem đáp án',()=>{
@@ -113,8 +114,8 @@ function run(){
   state.setAttribute('role','status');
   const top=app.querySelector('.grid')?.scrollTop, side=summary(go);
   screen(el('div',{className:'cols'},el('div',{className:'main-col'},
-    el('div',{className:'head'},el('strong',{textContent:`Câu ${s.i+1}/${n}`}),flag,el('span',{className:'sp'}),filterBox()),
-    el('div',{className:'card'},text(q.question)),
+    el('div',{className:'head'},el('strong',{textContent:`Câu ${s.i+1}/${n}`}),flag,vi,el('span',{className:'sp'}),filterBox()),
+    el('div',{className:'card'},text(q.question),translated(q.vi?.question)),
     el('p',{className:'pick',textContent:`Chọn ${q.select} đáp án`}),
     options(q,shown,key=>choose(q,key)),
     shown && analysis(q)),side),
@@ -122,6 +123,11 @@ function run(){
       btn('← Trước',()=>go(s.i-1),{id:'prev',disabled:s.i===0}),state,redo,check,
       btn('Sau →',()=>go(s.i+1),{id:'next',className:shown?'main':'',disabled:s.i===n-1}))));
   reveal(side.querySelector('.grid'),top);
+}
+// The Vietnamese text under the original, when the reader has turned it on
+function translated(t){
+  if(!look.vi||!t) return null;
+  const n=text(t); n.classList.add('vi'); return n;
 }
 function choose(q,key){
   s.answers[q.id]=C.toggle(q,s.answers[q.id],key); keep(); run();
@@ -137,7 +143,7 @@ function options(q,shown,pick){
       el('input',{type:q.select>1?'checkbox':'radio',name:'o-'+q.id,value:o.key,checked:on,
         disabled:shown||(q.select>1&&!on&&sel.length>=q.select),onchange:()=>pick(o.key)}),
       el('span',{className:'k',textContent:o.key}),
-      el('div',{className:'body'},mark&&el('div',{className:'mark',textContent:mark}),text(o.text)));
+      el('div',{className:'body'},mark&&el('div',{className:'mark',textContent:mark}),text(o.text),translated(q.vi?.options[o.key])));
     return el('div',{className:'opt'+cls},label,
       // open where it matters most: the right answer and the reader's own choice
       why&&el('details',{className:'why',open:right||on},el('summary',{textContent:right?'Vì sao đúng':'Vì sao sai'}),
@@ -186,7 +192,7 @@ document.addEventListener('keydown',e=>{
   if(o){ e.preventDefault(); choose(q,o.key); }
 });
 
-// ---- text size and light / dark, remembered on this device ----
+// ---- text size, light / dark and translation (look.vi), remembered on this device ----
 const look=load('look',{size:1}), root=document.documentElement;
 const isDark=()=>look.theme ? look.theme==='dark' : matchMedia('(prefers-color-scheme: dark)').matches;
 function drawLook(){

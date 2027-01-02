@@ -33,6 +33,10 @@ When adding new questions, **do not read `questions.json`** (not even to see a s
     { "key": "B", "text": "Use AWS Lambda." },
     { "key": "C", "text": "Use Amazon Comprehend." }
   ],
+  "vi": {
+    "question": "Một công ty cần ... Giải pháp nào đáp ứng các yêu cầu này? (Chọn HAI.)",
+    "options": { "A": "Dùng Amazon Bedrock Guardrails.", "B": "Dùng AWS Lambda.", "C": "Dùng Amazon Comprehend." }
+  },
   "select": 2,
   "answer": ["A", "C"],
   "answer_source": "image",
@@ -68,6 +72,7 @@ When adding new questions, **do not read `questions.json`** (not even to see a s
 |---|---|
 | `id` | The question number in the image, four digits: 71 → `q0071`. It must match the image even when the question repeats an earlier one. Omit it only when the image has no number (the script then takes the next one) |
 | `question`, `options` | Copy verbatim from the image, in the image's language; do not translate, reword, or add bullets or bold for readability. Join lines broken only by the image width with a space; keep deliberate line breaks (a line that ends early before a new sentence) as `\n`. Drop the question number and website labels ("Correct answer", "Your answer"...). Write tables and code in Markdown |
+| `vi` | Vietnamese translation of `question` and of every option, shown under the original when the learner turns it on. See "Translating the question" |
 | `key` | The letter in the image. If the image has no letters, assign A, B, C... from top to bottom |
 | `select` | Number of answers to choose |
 | `answer`, `answer_source` | See "Determining the answer" |
@@ -76,6 +81,13 @@ When adding new questions, **do not read `questions.json`** (not even to see a s
 | `chapter` | Name of the chapter folder at the repo root that best matches the knowledge being tested. If several match, choose the chapter with a file about the service or technique in the correct answer. If none matches, `""` |
 | `source_images` | Full paths of all image files containing this question, in reading order (question, options, answer). For an image sent in the chat, use the path given with it (`[Image: source: ...]` or "also saved at"). The script copies each file to `questions/images/<id>/<n>.<ext>` and saves that path, so do not copy or rename images yourself. If an image has no file on disk, ask the user for the file |
 | `needs_review` | `true` when some text is unreadable, part of the question is missing, the question depends on a figure, or you are not sure you read it correctly |
+
+## Translating the question
+
+- Translate everything, adding and dropping nothing: no hints about the answer, no corrections of a wrong option. Keep the line breaks, numbers and code of the original.
+- Keep service, feature, API, metric and parameter names in English, and the terms learners meet in the exam (prompt, guardrail, throughput, chunking, fine-tune...).
+- Keep deciding keywords in capitals with the original in parentheses: `với ÍT công sức vận hành NHẤT (LEAST)`, `TIẾT KIỆM CHI PHÍ NHẤT (MOST cost-effectively)`.
+- A question repeated under another number may omit `vi`: the script copies the saved translation.
 
 ## Determining the answer
 

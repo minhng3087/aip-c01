@@ -15,7 +15,7 @@ When adding new questions, **do not read `questions.json`** (not even to see a s
 
 1. **List the images** (images sent directly in the chat are already visible, no need to Read them again) in file name order (natural numbers: 2 before 10). Convert formats Read cannot open (HEIC...) to PNG in the scratchpad first.
 2. **Read each image**, at most about 10 images per round. If the text is too small, crop and enlarge that area and read it again.
-3. **Write the batch**, a JSON array, to the scratchpad, following the structure below.
+3. **Check every answer against the AWS documentation** (see that section), then **write the batch**, a JSON array, to the scratchpad, following the structure below.
 4. **Compare** the batch with the images: all questions, all options, correct line breaks, correct error-prone words (NOT, LEAST, MOST, numbers, service names), correct answers.
 5. **Save:** `python .claude/skills/extract-exam-questions/scripts/add_questions.py add <batch.json>`. If it prints `ERROR`, nothing in the batch was saved: fix the batch and run it again. If the user wants another file, add `--file <path>`.
 6. If images remain, repeat from step 2. Leave a question cut off in the last image of a round for the next batch.
@@ -40,6 +40,16 @@ When adding new questions, **do not read `questions.json`** (not even to see a s
   "select": 2,
   "answer": ["A", "C"],
   "answer_source": "image",
+  "aws_docs": {
+    "verdict": "confirmed",
+    "docs": [
+      {
+        "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/guardrails-content-filters.html",
+        "quote": "<one sentence copied verbatim from the page>",
+        "why": "Content filter chặn được cả prompt lẫn câu trả lời"
+      }
+    ]
+  },
   "explanation": "Guardrails lọc nội dung độc hại, Comprehend phát hiện PII.",
   "analysis": {
     "scenario": "Công ty cần chặn nội dung độc hại...",
@@ -76,6 +86,7 @@ When adding new questions, **do not read `questions.json`** (not even to see a s
 | `key` | The letter in the image. If the image has no letters, assign A, B, C... from top to bottom |
 | `select` | Number of answers to choose |
 | `answer`, `answer_source` | See "Determining the answer" |
+| `aws_docs` | Required for every question with an answer. See "Checking the answer against the AWS documentation". Omit it only when `answer` is `[]` |
 | `explanation` | Always in **Vietnamese**. If the image has an explanation, translate all of its points, keep service names and terms as they are, and add nothing of your own. If not, write 1–2 sentences giving the reason for the answer. For a question with `answer: []`, use `""` |
 | `analysis` | See "Writing the analysis". Omit this field for a question with `answer: []` |
 | `chapter` | Name of the chapter folder at the repo root that best matches the knowledge being tested. If several match, choose the chapter with a file about the service or technique in the correct answer. If none matches, `""` |
@@ -87,7 +98,7 @@ When adding new questions, **do not read `questions.json`** (not even to see a s
 - Translate everything, adding and dropping nothing: no hints about the answer, no corrections of a wrong option. Keep the line breaks, numbers and code of the original.
 - Keep service, feature, API, metric and parameter names in English, and the terms learners meet in the exam (prompt, guardrail, throughput, chunking, fine-tune...).
 - Keep deciding keywords in capitals with the original in parentheses: `với ÍT công sức vận hành NHẤT (LEAST)`, `TIẾT KIỆM CHI PHÍ NHẤT (MOST cost-effectively)`.
-- A question repeated under another number may omit `vi`: the script copies the saved translation.
+- A question repeated under another number may omit `vi`: the script copies the saved translation (and `aws_docs`, when the answer is the same).
 
 ## Determining the answer
 
@@ -98,9 +109,40 @@ When adding new questions, **do not read `questions.json`** (not even to see a s
 | No answer | Solve it yourself, `answer_source: "claude"`, `explanation` is 1–2 Vietnamese sentences giving the reason |
 | No answer and not enough information to solve it | `answer: []`, `answer_source: "none"`, `needs_review: true` |
 
-If the answer in the image looks wrong: still record it as in the image, and state the mismatch in `note` and in the report. Third-party question sites are not an official AWS source, so do not call theirs the "official answer".
+If the answer in the image looks wrong: still record it in `answer` as in the image, set the `verdict` that the AWS documentation gives, and state the mismatch in `note` and in the report. Third-party question sites are not an official AWS source, so do not call theirs the "official answer".
 
 When solving it yourself: identify the main requirement first, eliminate options without a tool that meets it, and only then consider LEAST effort and the secondary requirements.
+
+## Checking the answer against the AWS documentation
+
+Every question with an answer gets an `aws_docs`, whether the answer comes from the image or from Claude. Do this before writing the `analysis`, so that the analysis rests on what was found.
+
+1. **Find the page** with WebSearch, `allowed_domains: ["docs.aws.amazon.com", "aws.amazon.com"]`, about the point that decides between the answer and its closest rival, not about the service in general.
+2. **Read the page itself**, not the search excerpt: `curl -s <url with .html replaced by .md>` returns any docs.aws.amazon.com page as Markdown (strip the HTML yourself on aws.amazon.com). A page that moved returns a short redirect text: search again. Questions about the same service can share a page.
+3. **Look for evidence against the answer too**: limits, unsupported features, and whether another option fits the page better.
+4. **Write `aws_docs`**, usually with 1–3 pages:
+
+| Field | How to fill it in |
+|---|---|
+| `verdict` | See the next table |
+| `answer`, `reason` | Only with `contradicts`: the option keys the documentation supports (as many as `select`), and 1–2 Vietnamese sentences why they win |
+| `docs[].url` | The page opened in step 2, on docs.aws.amazon.com if possible, otherwise aws.amazon.com. With `#section` if there is one |
+| `docs[].quote` | One sentence or table row copied verbatim from the page, in English. The script opens the page and rejects a quote that is not there |
+| `docs` order | With `contradicts`, put first the quote that best shows why the two answers differ: the page shows it beside them |
+| `docs[].why` | Short Vietnamese sentence: what the quote proves about this question. Name the service, not the option letter |
+
+| `verdict` | When |
+|---|---|
+| `confirmed` | The pages support the point that decides between the options, and none of them conflicts with the answer |
+| `partial` | The answer is still the best option, but a detail in it conflicts with the pages, it leaves a requirement unmet, or only Claude's reasoning rules out the closest rival |
+| `contradicts` | The answer cannot work as written, or the pages fit another option better |
+| `not_found` | No page deals with the deciding point after two different searches |
+
+A target that no option guarantees (latency, accuracy percentage) does not lower the verdict; mention it in `note`. The AIP-C01 exam guide on docs.aws.amazon.com is official, but its lists are examples: it can favor an option, not prove that another one fails. A service closed to new customers keeps its verdict and gets a line in `note`. Repeated questions with the same answer get the same verdict.
+
+For every verdict except `confirmed`, `note` says what the documentation does not support or what it contradicts. Choose the verdict from the pages, not from how sure you feel: a lower verdict is a correct result, a `confirmed` that the quotes do not prove is a mistake.
+
+With `contradicts`, save both answers: `answer` stays as in the image, `aws_docs.answer` is that of the documentation. The page shows them side by side and grades by the documentation, so write `analysis` (diagrams, `options`, `compare`) for `aws_docs.answer`, and `explanation` for the answer in the image. Do not ask the user which one to keep; list these questions in the report. If Claude solved the question itself, correct the answer instead.
 
 ## Writing the analysis
 
@@ -120,13 +162,7 @@ Every question with an answer must have an `analysis`, even when the answer come
 
 Each output line is `file | heading | first matching line`. If the excerpt is not enough to write `why`, read only that section. If there are no results, try a shorter word once; if there is still nothing, skip it.
 
-**Look up the AWS documentation** only for one of these reasons; otherwise write from existing knowledge:
-
-- Claude solved the question and is not sure of the answer.
-- The answer in the image looks wrong or contradicts the notes in the repo.
-- The analysis needs a specific detail you are not sure of (metric name, dimension, limit, whether a feature is supported) and that detail decides whether an option is right or wrong.
-
-Look up at most 2 pages per question, asking exactly what you need to know; group the lookups when several questions need them. Drop an uncertain detail that is not worth looking up; do not write it from memory. If Claude inferred the answer without looking it up, or the AWS documentation does not fully support it, say so clearly in `note`; do not write as if it were certain.
+Drop a detail you could not confirm in the AWS documentation, or say in `note` that it is not confirmed; do not write it from memory as if it were certain.
 
 ## Drawing the diagrams and comparison table
 
@@ -139,7 +175,7 @@ Look up at most 2 pages per question, asking exactly what you need to know; grou
 
 | Class | Use for | Label |
 |---|---|---|
-| `:::ok` | The step that makes the option right. A correct answer must have at least one | Starts with `✓` |
+| `:::ok` | The step that makes the option right. A correct answer (`aws_docs.answer` if there is one) must have at least one | Starts with `✓` |
 | `:::bad` | A wrong step, or a needed step the option **lacks**. A wrong answer must have at least one | Starts with `✗` and a short reason; for a missing step write `✗ Thiếu ...` |
 | `:::extra` | A component the option does not mention, added for clarity | No mark |
 
@@ -163,7 +199,7 @@ To correct an answer, rewrite an analysis, fix a copying mistake, or handle an a
 - **Several questions in one image:** split them. **One question across several images:** join them, dropping lines repeated where the images overlap.
 - **Answers in another image** (an answer page at the end): match them by question number before writing the batch.
 - **Blurry, covered or cut-off text:** write exactly the string `[không đọc được]` in place of the unreadable part (the script looks for this string), keep the readable part, do not guess.
-- **The same question under two numbers** (71 repeats 22): save both, each with its own `id`, images and analysis. The script reports the pair and starts the `note` of both with a `**Câu trùng:**` line, so do not write that line yourself. Mention the pair in the report. If the script says `DIFFERENT ANSWER`, ask the user which answer is right.
+- **The same question under two numbers** (71 repeats 22): save both, each with its own `id`, images and analysis. The script reports the pair and starts the `note` of both with a `**Câu trùng:**` line, so do not write that line yourself. Mention the pair in the report. If the script says `DIFFERENT ANSWER`, the AWS documentation decides: one of the two gets `contradicts`. Ask the user only when the documentation does not settle it.
 - **The script says an `id` is already another question:** the images come from another question set or the number was misread. Check the image, then ask the user.
 - **The same question, with the same number, in several images:** put all copies in the batch; the script merges them and prefers the answer found in an image. Copies without an answer do not need solving: write `answer: []`, `answer_source: "none"`.
 - **Ordering, matching and fill-in questions:** do not save them; list them in the report.
@@ -173,7 +209,7 @@ To correct an answer, rewrite an analysis, fix a copying mistake, or handle an a
 
 Ask every question with the AskUserQuestion tool, never in the text of a message or the report. This applies to `editing.md` too.
 
-- Ask only what the user must decide: which answer to keep when the image contradicts the AWS documentation or a saved answer, an `id` that already belongs to another question, an image with no file on disk.
+- Ask only what the user must decide: which answer to keep when two images of the same question differ, an `id` that already belongs to another question, an image with no file on disk.
 - Save the batch first (with the answer in the image) when the question does not block saving, then ask.
 - Write the question in Vietnamese so that it can be understood alone: the question number, what it is about, what the image says and what contradicts it.
 - After the user chooses, do not ask about the same point again.
@@ -184,4 +220,4 @@ Ask every question with the AskUserQuestion tool, never in the text of a message
 
 ## Report
 
-Reply briefly in Vietnamese: number of questions added and the total; number of duplicates or updated questions; questions repeated under another number; the `id`s whose answers Claude inferred; the `id`s to check, with the reason; questions with differing answers (the user decides which to keep); images or questions that could not be saved.
+Reply briefly in Vietnamese: number of questions added and the total; number of duplicates or updated questions; questions repeated under another number; the `id`s whose answers Claude inferred; the `id`s whose `verdict` is not `confirmed`, by verdict; the `id`s to check, with the reason; for each `contradicts`, the answer in the image and that of the documentation; questions whose images differ and the documentation does not settle (the user decides); images or questions that could not be saved.

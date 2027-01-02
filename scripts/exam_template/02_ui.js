@@ -113,7 +113,9 @@ function run(){
   const check=!shown && btn('Xem đáp án',()=>{
     s.checked[q.id]=1; keep(); const last=load('last',{}); last[q.id]=+C.isCorrect(q,s.answers[q.id]); save('last',last); run();
   },{className:'main',id:'check',disabled:!full});
-  const state=shown ? el('span',{className:'state '+(ok?'ok':'bad'),textContent:(ok?'✓ Đúng':'✕ Sai')+' · Đáp án '+q.answer.join(', ')})
+  const state=shown ? el('span',{className:'state '+(ok?'ok':'bad'),textContent:C.isImageAnswer(q,sel)
+      ? `✕ Trùng đáp án theo ảnh (${q.imageAnswer.join(', ')}), khác doc AWS · Đáp án ${q.answer.join(', ')}`
+      : (ok?'✓ Đúng':'✕ Sai')+' · Đáp án '+q.answer.join(', ')})
     : el('span',{className:'state hint',textContent:full?'Enter để xem đáp án':q.select>1?`Đã chọn ${sel.length}/${q.select}`:'Bấm vào đáp án hoặc gõ phím A, B, C...'});
   state.setAttribute('role','status');
   const top=app.querySelector('.grid')?.scrollTop, side=summary(go);
@@ -142,15 +144,17 @@ function options(q,shown,pick){
   return el('div',{},...q.options.map(o=>{
     const on=sel.includes(o.key), right=q.answer.includes(o.key), why=shown && q.analysis?.options[o.key];
     const cls=shown ? ' fixed'+(right?' right':' wrong') : on?' sel':'';
+    const image=!!q.imageAnswer?.includes(o.key);
     const mark=shown && (right ? '✓ Đáp án đúng' : '✕ Sai')+(on?' · bạn chọn':'');
+    const from=shown && q.imageAnswer && [right&&'Theo doc AWS',image&&'Theo ảnh'].filter(Boolean);
     const label=el('label',{},
       el('input',{type:q.select>1?'checkbox':'radio',name:'o-'+q.id,value:o.key,checked:on,
         disabled:shown||(q.select>1&&!on&&sel.length>=q.select),onchange:()=>pick(o.key)}),
       el('span',{className:'k',textContent:o.key}),
-      el('div',{className:'body'},mark&&el('div',{className:'mark',textContent:mark}),text(o.text),translated(q.vi?.options[o.key])));
+      el('div',{className:'body'},mark&&el('div',{className:'mark'},mark,...(from||[]).map(t=>el('span',{className:'from',textContent:t}))),text(o.text),translated(q.vi?.options[o.key])));
     return el('div',{className:'opt'+cls},label,
       // open where it matters most: the right answer and the reader's own choice
-      why&&el('details',{className:'why',open:right||on},el('summary',{textContent:right?'Vì sao đúng':'Vì sao sai'}),
+      why&&el('details',{className:'why',open:right||image||on},el('summary',{textContent:right?'Vì sao đúng':'Vì sao sai'}),
         q.analysis.diagrams&&diagram(q.analysis.diagrams[o.key],'Sơ đồ đáp án '+o.key),text(why)));
   }));
 }
@@ -159,21 +163,41 @@ function compare(q){
   const cls=k=>q.answer.includes(k)?'yes':'', kind={'✓':'ok','✗':'bad','△':'part'};
   const th=(scope,textContent,className='')=>el('th',{scope,textContent,className});
   return el('div',{className:'compare'},el('table',{},
-    el('thead',{},el('tr',{},th('col','Yêu cầu'),...q.options.map(o=>th('col',o.key+(cls(o.key)&&' (đúng)'),cls(o.key))))),
+    el('thead',{},el('tr',{},th('col','Yêu cầu'),...q.options.map(o=>th('col',o.key+(cls(o.key)&&(q.imageAnswer?' (doc AWS)':' (đúng)'))+(q.imageAnswer?.includes(o.key)?' (ảnh)':''),cls(o.key))))),
     el('tbody',{},...q.analysis.compare.map(r=>el('tr',{},th('row',r.need),...q.options.map(({key})=>{
       const cell=r.cells[key];
       return el('td',{className:cls(key)},el('b',{className:kind[cell[0]]||'',textContent:cell[0]}),cell.slice(1));
     }))))));
 }
+// What the check against the AWS documentation found, when it did not confirm the answer
+const DOCS_WARN={partial:'Tài liệu AWS chỉ xác nhận một phần đáp án này, xem Lưu ý.',
+  not_found:'Chưa tìm thấy tài liệu AWS xác nhận đáp án này.'};
+// The two answers side by side, each with its reason and where it comes from
+function rivals(q){
+  const side=(cls,name,keys,...kids)=>el('div',{className:cls},el('div',{className:'muted',textContent:name}),
+    el('strong',{textContent:'Đáp án '+keys.join(', ')}),...kids);
+  const {docs,reason}=q.aws_docs, [d]=docs;
+  return el('div',{},el('p',{className:'warn',textContent:'⚠ Hai nguồn cho đáp án khác nhau. Trang chấm theo doc AWS.'}),
+    el('div',{className:'rivals'},
+      side('image','Theo ảnh',q.imageAnswer,text(q.explanation),el('p',{className:'muted',textContent:'Nguồn: ảnh chụp đề, không phải đáp án chính thức của AWS'})),
+      side('docs','Theo doc AWS',q.answer,text(reason),el('blockquote',{textContent:d.quote}),
+        el('a',{href:d.url,target:'_blank',rel:'noopener',textContent:'Mở trang AWS ↗'}))));
+}
 function analysis(q){
   const a=q.analysis, tabs=[];
   const add=(name,...kids)=>tabs.push([name,el('div',{className:'card'},...kids)]);
-  add('Tóm tắt',el('strong',{textContent:'Đáp án: '+q.answer.join(', ')}),a?.compare&&compare(q),q.explanation&&text(q.explanation),
+  add('Tóm tắt',q.imageAnswer?rivals(q):el('strong',{textContent:'Đáp án: '+q.answer.join(', ')}),
+    a?.compare&&compare(q),!q.imageAnswer&&q.explanation&&text(q.explanation),
     q.answer_source==='claude'&&el('p',{className:'warn',textContent:'⚠ Đáp án do Claude suy luận, chưa được đối chiếu với đáp án chính thức.'}),
+    DOCS_WARN[q.aws_docs?.verdict]&&el('p',{className:'warn',textContent:'⚠ '+DOCS_WARN[q.aws_docs.verdict]}),
     q.needs_review&&el('p',{className:'warn',textContent:'⚠ Câu này cần kiểm tra lại với ảnh gốc.'}));
   if(a) add('Phân tích đề',text(a.scenario),el('p',{},el('strong',{textContent:'Yêu cầu phải đáp ứng'})),
     el('ol',{},...a.requirements.map(t=>el('li',{},...text(t).childNodes))));
   if(a?.note) add('Lưu ý',text(a.note));
+  const docs=q.aws_docs?.docs||[];
+  if(docs.length) add(`Doc AWS (${docs.length})`,el('ul',{className:'refs'},...docs.map(d=>el('li',{},
+    el('a',{href:d.url,target:'_blank',rel:'noopener',textContent:d.url.replace(/^https:\/\//,'')}),
+    el('blockquote',{textContent:d.quote}),el('div',{textContent:d.why})))));
   if(a?.refs.length) add(`Tài liệu (${a.refs.length})`,el('ul',{className:'refs'},...a.refs.map(l=>el('li',{},
     el('a',{href:l.href,target:'_blank',textContent:l.heading||l.page}),
     l.heading&&el('div',{className:'muted',textContent:l.page}),el('div',{textContent:l.why})))));

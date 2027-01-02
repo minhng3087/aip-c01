@@ -3,6 +3,8 @@
   python add_questions.py add <batch.json> [--file questions/questions.json]
   python add_questions.py explain <file.json> [--file questions/questions.json]
   python add_questions.py translate <file.json> [--file questions/questions.json]
+  python add_questions.py cite <file.json> [--file questions/questions.json]
+  python add_questions.py quotes <file.json>
   python add_questions.py check            [--file questions/questions.json]
   python add_questions.py headings <keyword> [<keyword> ...]
 
@@ -13,15 +15,22 @@ images/<id>/<n>.<ext> next to the question file and saves those paths. Questions
 the saved copy, is merged into it; one with a new id is saved under that id and reported.
 "explain" sets the analysis of saved questions: a list of {id, analysis, explanation?}.
 "translate" sets the Vietnamese translation of saved questions: a list of {id, vi}.
+"cite" sets the check against the AWS documentation of saved questions: a list of
+{id, aws_docs, note?} or {id, aws_docs, analysis}.
+"quotes" only tests whether the quotes of such a list are on their pages. "add" and "cite" run the same test before saving.
 "headings" lists the chapter sections that mention each keyword, to pick analysis.refs without reading whole files.
 """
 import argparse
 import difflib
+import html
 import json
 import os
 import re
 import sys
 import unicodedata
+import urllib.error
+import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[4]
@@ -37,6 +46,9 @@ VISUALS = {"diagrams", "compare"}  # part of every new analysis; questions saved
 MARKS = ("✓", "✗", "△", "–")
 # The page sets the colors, so a diagram only names a class. Statements start a line or follow a semicolon.
 FORBIDDEN = re.compile(r"%%\{|(?:^|;)\s*(?:classDef|style|linkStyle|click)\b", re.M)
+VERDICTS = ("confirmed", "partial", "contradicts", "not_found")  # what the AWS documentation says about the saved answer
+AWS_PAGE = re.compile(r"https://(docs\.)?aws\.amazon\.com/[^\s#]+(#\S+)?")
+MIN_QUOTE = 20  # a shorter quote, such as a service name, is on any page and proves nothing
 REPEAT_NOTE = re.compile(r"\A\*\*Câu trùng:\*\*[^\n]*\n*")
 HEADING = re.compile(r"^#{2,3} +(.+?)\s*#*\s*$", re.M)
 
@@ -111,11 +123,88 @@ def translation_problems(vi, keys):
     return out
 
 
+def best_answer(q):
+    """The answer that the page grades by: that of the AWS documentation when it contradicts the image."""
+    d = q.get("aws_docs")
+    return d["answer"] if isinstance(d, dict) and isinstance(d.get("answer"), list) else q["answer"]
+
+
+def aws_docs_problems(d, q=None):
+    """"aws_docs" is the check of the answer against the AWS documentation: {verdict, docs: [{url, quote, why}]}.
+    When it contradicts the image, it also has the answer it supports and the reason: {answer, reason}."""
+    rival = isinstance(d, dict) and d.get("verdict") == "contradicts"
+    fields = {"verdict", "docs"} | ({"answer", "reason"} if rival else set())
+    if not isinstance(d, dict) or set(d) != fields:
+        return ["aws_docs must have exactly the fields " + ", ".join(sorted(fields)) + " (answer and reason only with contradicts)"]
+    if rival and not is_text(d["reason"]):
+        return ["aws_docs.reason is empty"]
+    if rival and q:
+        keys, a = [o["key"] for o in q["options"]], d["answer"]
+        if not isinstance(a, list) or any(k not in keys for k in a) or len(set(a)) != len(a) or len(a) != q["select"]:
+            return ["aws_docs.answer must be an array of as many keys from options as select"]
+        if set(a) == set(q["answer"]):
+            return ["aws_docs.answer must differ from answer when the verdict is contradicts"]
+        if q["answer_source"] != "image":
+            return ["an answer solved by Claude must be corrected, not marked contradicts"]
+    out = [] if d["verdict"] in VERDICTS else ["aws_docs.verdict must be one of " + ", ".join(VERDICTS)]
+    if not isinstance(d["docs"], list) or not d["docs"] and d["verdict"] != "not_found":
+        return out + ["aws_docs.docs must have at least 1 page, unless the verdict is not_found"]
+    for r in d["docs"]:
+        if not (isinstance(r, dict) and set(r) == {"url", "quote", "why"} and all(map(is_text, r.values()))):
+            out.append("every aws_docs.docs item must have url, quote, why")
+        elif not AWS_PAGE.fullmatch(r["url"]):
+            out.append(f"aws_docs: {r['url']} is not a page of docs.aws.amazon.com or aws.amazon.com")
+        elif len(r["quote"].strip()) < MIN_QUOTE:
+            out.append(f"aws_docs: the quote \"{r['quote']}\" is too short, copy a whole sentence")
+    return out
+
+
+def fetch_page(url):
+    """Text of an AWS page, or None. The documentation serves every page as Markdown too; a missing page redirects."""
+    class Stay(urllib.request.HTTPRedirectHandler):
+        def redirect_request(self, *args):
+            return None
+    opener = urllib.request.build_opener(Stay)
+    for u in ([url[:-5] + ".md"] if url.startswith("https://docs.") and url.endswith(".html") else []) + [url]:
+        for _ in range(2):  # one retry for a dropped connection
+            try:
+                with opener.open(urllib.request.Request(u, headers={"User-Agent": "Mozilla/5.0"}), timeout=30) as res:
+                    text = res.read().decode("utf-8", "replace")
+                return text if u.endswith(".md") else re.sub(r"(?is)<(script|style)\b.*?</\1>|<[^>]+>", " ", text)
+            except urllib.error.HTTPError:
+                break
+            except OSError:
+                continue
+    return None
+
+
+def plain(text):
+    """Letters and digits only, without link targets, so that markup and punctuation do not matter."""
+    text = re.sub(r"\]\([^)\s]*\)", "]", html.unescape(text))
+    return " ".join(re.findall(r"\w+", norm(text).replace("_", " ")))
+
+
+def quote_problems(items, fetch=fetch_page):
+    """Every quote must really be on its page."""
+    cited = [(q.get("id", f"position {i}"), d) for i, q in enumerate(items, 1) for d in q.get("aws_docs", {}).get("docs", [])]
+    urls = sorted({d["url"].split("#")[0] for _, d in cited})
+    with ThreadPoolExecutor(8) as pool:
+        pages = {u: t and f" {plain(t)} " for u, t in zip(urls, pool.map(fetch, urls))}
+    out = []
+    for name, d in cited:
+        page = pages[d["url"].split("#")[0]]
+        if not page:
+            out.append(f"{name}: cannot open {d['url']}")
+        elif f" {plain(d['quote'])} " not in page:
+            out.append(f"{name}: this quote is not on {d['url']}: {d['quote']}")
+    return out
+
+
 def problems(q, need_visuals=False):
     if not isinstance(q, dict):
         return ["not an object"]
     out = [f"missing field {f}" for f in FIELDS if f not in q]
-    out += [f"unknown field {f}" for f in q if f not in FIELDS and f not in ("id", "analysis", "vi")]
+    out += [f"unknown field {f}" for f in q if f not in FIELDS and f not in ("id", "analysis", "vi", "aws_docs")]
     if out:
         return out
     if not is_text(q["question"]):
@@ -146,9 +235,11 @@ def problems(q, need_visuals=False):
     if not (isinstance(q["source_images"], list) and q["source_images"] and all(map(is_text, q["source_images"]))):
         out.append("source_images must have at least 1 image name")
     if "analysis" in q:
-        out += analysis_problems(q["analysis"], keys, answer if isinstance(answer, list) else [], need_visuals)
+        out += analysis_problems(q["analysis"], keys, best_answer(q) if isinstance(answer, list) else [], need_visuals)
     if "vi" in q:
         out += translation_problems(q["vi"], keys)
+    if "aws_docs" in q:
+        out += aws_docs_problems(q["aws_docs"], q)
     if type(q["needs_review"]) is not bool:
         out.append("needs_review must be true/false")
     elif not q["needs_review"] and UNREADABLE in json.dumps(q, ensure_ascii=False):
@@ -212,6 +303,15 @@ def copy_translation(old, new):
         old["vi"] = {"question": new["vi"]["question"], "options": {o["key"]: by_text[norm(o["text"])] for o in old["options"]}}
 
 
+def copy_aws_docs(old, new):
+    """Copy the check of the same question; it is about one answer, so the answers must match."""
+    if "aws_docs" in new and "aws_docs" not in old and answer_texts(old) == answer_texts(new):
+        old["aws_docs"] = dict(new["aws_docs"])
+        if "answer" in new["aws_docs"]:  # the options may be in another order
+            wanted = {norm(o["text"]) for o in new["options"] if o["key"] in new["aws_docs"]["answer"]}
+            old["aws_docs"]["answer"] = [o["key"] for o in old["options"] if norm(o["text"]) in wanted]
+
+
 def image_problems(items):
     out = []
     for i, q in enumerate(items, 1):
@@ -253,6 +353,7 @@ def merge(old, new):
         for f in ("select", "answer_source", "explanation", "needs_review"):
             old[f] = new[f]
         old.pop("analysis", None)  # it explained the old answer
+        old.pop("aws_docs", None)
         copy_analysis(old, new)
         return "updated"
     if new["answer_source"] == old["answer_source"] and answer_texts(new) != answer_texts(old):
@@ -309,6 +410,7 @@ def add(items, path):
         known.setdefault(identity(q), q)
     next_id = max((int(q["id"][1:]) for q in bank + [n for n in items if "id" in n]), default=0) + 1
     report = {k: [] for k in ("added", "duplicate", "updated", "conflict", "repeated", "similar")}
+    changed = []
     for new in items:
         twin = known.get(identity(new))
         old = by_id.get(new["id"]) if "id" in new else twin
@@ -316,6 +418,8 @@ def add(items, path):
             attach_images(old, new["source_images"], path.parent, copies)
             kind = merge(old, new)
             copy_translation(old, new)
+            copy_aws_docs(old, new)
+            changed += [old["id"]] * (kind == "updated")
             note = f" (saved {old['answer']}, new image: {answer_texts(new)})" if kind == "conflict" else ""
             report[kind].append(f"{old['id']} <- {', '.join(new['source_images'])}{note}")
             continue
@@ -326,6 +430,7 @@ def add(items, path):
             q["analysis"] = new["analysis"]
         for source in filter(None, (new, twin)):
             copy_translation(q, source)
+            copy_aws_docs(q, source)
         next_id += "id" not in new
         bank.append(q)
         by_id[q["id"]] = q
@@ -338,6 +443,8 @@ def add(items, path):
             report["similar"].append(f"{q['id']} is similar to {similar}")
     if bare := [i for i in report["added"] if "vi" not in by_id[i]]:
         raise Invalid("New questions need a Vietnamese translation (vi): " + ", ".join(bare))
+    if bare := [i for i in report["added"] + changed if by_id[i]["answer"] and "aws_docs" not in by_id[i]]:
+        raise Invalid("Answers must be checked against the AWS documentation (aws_docs): " + ", ".join(bare))
     bank.sort(key=lambda q: int(q["id"][1:]))
     note_repeats(bank)
     validate(bank, "After merging, position")
@@ -393,6 +500,30 @@ def translate(items, path):
     return {"translated": [new["id"] for new in items]}
 
 
+def cite(items, path):
+    data = load(path)
+    bank = {q["id"]: q for q in data["questions"]}
+    if not isinstance(items, list):
+        raise Invalid("The cite file must be an array of {id, aws_docs, note? or analysis?}")
+    for new in items:
+        if not isinstance(new, dict) or not {"id", "aws_docs"} <= set(new) <= {"id", "aws_docs", "note", "analysis"} or {"note", "analysis"} <= set(new):
+            raise Invalid("Every item must have id and aws_docs, and may have either note or analysis")
+        q = bank.get(new["id"])
+        if not q:
+            raise Invalid(f"No question {new['id']}")
+        q["aws_docs"] = new["aws_docs"]
+        if "analysis" in new:  # needed when the graded answer changes, because the diagrams mark it
+            q["analysis"] = new["analysis"]
+        if "note" in new:
+            if "analysis" not in q:
+                raise Invalid(f"{new['id']} has no analysis to hold the note")
+            q["analysis"]["note"] = new["note"]
+        validate([q], f"{new['id']}, position")
+    note_repeats(data["questions"])
+    save(data, path)
+    return {"cited": [new["id"] for new in items]}
+
+
 def headings(keyword, root=ROOT, limit=6):
     """Sections (## or ###) that mention the keyword: (page, heading, first matching line). Heading matches come first."""
     key = norm(keyword)
@@ -411,7 +542,7 @@ def headings(keyword, root=ROOT, limit=6):
     return [h[2:] for h in hits[:limit]], len(hits)
 
 
-LABELS = {"explained": "Analysis saved", "translated": "Translation saved", "added": "Added", "duplicate": "Duplicate, skipped", "updated": "Answer updated from a better source",
+LABELS = {"cited": "Check against the AWS documentation saved", "explained": "Analysis saved", "translated": "Translation saved", "added": "Added", "duplicate": "Duplicate, skipped", "updated": "Answer updated from a better source",
           "conflict": "DIFFERENT ANSWER, not changed", "similar": "Similar, needs a look",
           "repeated": "Same question under another number, both kept"}
 
@@ -426,8 +557,11 @@ def main():
     p_explain.add_argument("batch", type=Path)
     p_translate = sub.add_parser("translate")
     p_translate.add_argument("batch", type=Path)
+    p_cite = sub.add_parser("cite")
+    p_cite.add_argument("batch", type=Path)
+    sub.add_parser("quotes").add_argument("batch", type=Path)
     p_check = sub.add_parser("check")
-    for p in (p_add, p_explain, p_translate, p_check):
+    for p in (p_add, p_explain, p_translate, p_cite, p_check):
         p.add_argument("--file", type=Path, default=DEFAULT_FILE)
     p_headings = sub.add_parser("headings")
     p_headings.add_argument("keywords", nargs="+")
@@ -440,8 +574,16 @@ def main():
                 print(f"  {page} | {heading}" + (f" | {line[:140]}" if line else ""))
         return 0
     try:
-        if args.cmd in ("add", "explain", "translate"):
-            report = {"add": add, "explain": explain, "translate": translate}[args.cmd](json.loads(args.batch.read_text(encoding="utf-8-sig")), args.file)
+        if args.cmd != "check":
+            items = json.loads(args.batch.read_text(encoding="utf-8-sig"))
+            if args.cmd in ("add", "cite", "quotes") and isinstance(items, list):
+                checks = [q for q in items if isinstance(q, dict) and "aws_docs" in q]
+                if errors := [f"{q.get('id')}: {p}" for q in checks for p in aws_docs_problems(q["aws_docs"])] or quote_problems(checks):
+                    raise Invalid("\n".join(errors))
+            if args.cmd == "quotes":
+                print(f"All quotes of {len(checks)} questions are on their pages")
+                return 0
+            report = {"add": add, "explain": explain, "translate": translate, "cite": cite}[args.cmd](items, args.file)
             for k, rows in report.items():
                 if rows:
                     print(f"{LABELS[k]} ({len(rows)}): " + "; ".join(rows))
@@ -463,6 +605,12 @@ def main():
     untranslated = [q["id"] for q in bank if "vi" not in q]
     if untranslated:
         print("No Vietnamese translation yet: " + ", ".join(untranslated))
+    unchecked = [q["id"] for q in bank if q["answer"] and "aws_docs" not in q]
+    if unchecked:
+        print("Not checked against the AWS documentation yet: " + ", ".join(unchecked))
+    for verdict in VERDICTS[1:]:
+        if ids := [q["id"] for q in bank if q.get("aws_docs", {}).get("verdict") == verdict]:
+            print(f"AWS documentation, {verdict}: " + ", ".join(ids))
     missing = missing_images(bank, args.file)
     if missing:
         print("Missing image files: " + ", ".join(missing))

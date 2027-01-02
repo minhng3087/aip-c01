@@ -1,6 +1,9 @@
 // ---- Exam, pure part: choosing answers, checking them. No DOM, no storage. ----
 const ExamCore=(()=>{
-  const usable=qs=>qs.filter(q=>q.answer.length>0);
+  // Where the AWS documentation contradicts the image, its answer is the one that counts; the other is kept as imageAnswer
+  const graded=q=>q.aws_docs?.answer ? {...q,answer:q.aws_docs.answer,imageAnswer:q.answer} : q;
+  const usable=qs=>qs.filter(q=>q.answer.length>0).map(graded);
+  const isImageAnswer=(q,sel=[])=>!!q.imageAnswer && isCorrect({answer:q.imageAnswer},sel);
   const isCorrect=(q,sel=[])=>sel.length===q.answer.length && q.answer.every(k=>sel.includes(k));
   // Choosing one option of a single-answer question replaces the choice; otherwise it toggles, up to q.select options
   function toggle(q,sel=[],key){
@@ -22,5 +25,5 @@ const ExamCore=(()=>{
     const t=vi&&q.vi;
     return (t?t.question:q.question)+'\n\n'+q.options.map(o=>`${o.key}. ${t?t.options[o.key]:o.text}`).join('\n');
   }
-  return {usable,isCorrect,toggle,stateOf,progress,asText};
+  return {usable,isCorrect,isImageAnswer,toggle,stateOf,progress,asText};
 })();

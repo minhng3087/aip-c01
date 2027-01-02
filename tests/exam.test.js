@@ -7,6 +7,12 @@ const q=(id,answer,chapter='01_a')=>({id,answer,select:answer.length||1,chapter}
 test('usable: questions without an answer are left out',()=>{
   assert.deepEqual(C.usable([q('a',['A']),q('b',[])]).map(x=>x.id),['a']);
 });
+test('usable: the answer of the AWS documentation counts, the one of the image is kept',()=>{
+  const [a,b]=C.usable([{...q('a',['A']),aws_docs:{verdict:'contradicts',answer:['D']}},{...q('b',['B']),aws_docs:{verdict:'confirmed'}}]);
+  assert.deepEqual([a.answer,a.imageAnswer,b.answer,b.imageAnswer],[['D'],['A'],['B'],undefined]);
+  assert.ok(C.isCorrect(a,['D'])); assert.ok(!C.isCorrect(a,['A']));
+  assert.ok(C.isImageAnswer(a,['A'])); assert.ok(!C.isImageAnswer(a,['D'])); assert.ok(!C.isImageAnswer(b,['B']));
+});
 test('isCorrect: order does not matter, partial or extra choices are wrong',()=>{
   const m=q('m',['A','C']);
   assert.ok(C.isCorrect(m,['C','A'])); assert.ok(!C.isCorrect(m,['A'])); assert.ok(!C.isCorrect(m,['A','B']));

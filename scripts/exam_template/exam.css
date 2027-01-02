@@ -85,13 +85,22 @@ article code{background:var(--code);border-radius:4px;padding:1px 5px;font-size:
 .compare .yes,.compare thead .yes{background:var(--ok-bg)}
 .compare b.ok{color:var(--ok)} .compare b.bad{color:var(--bad)} .compare b.part{color:var(--warn)}
 
+/* Two answers: the image against the AWS documentation */
+.mark .from{display:inline-block;margin-left:8px;padding:0 8px;border:1px solid;border-radius:999px;font-size:12px;line-height:1.6}
+.rivals{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:12px;margin:12px 0 18px}
+.rivals>div{min-width:0;padding:14px 16px;border:1px solid var(--line);border-top:4px solid var(--warn);border-radius:10px;font-size:.94em}
+.rivals>.docs{border-top-color:var(--ok)}
+.rivals .q{margin:.5em 0} .rivals p.muted{margin:.5em 0 0;font-size:.88em}
+.rivals a{color:var(--blue);font-weight:600}
+
 /* Analysis */
 .tabs{display:flex;flex-wrap:wrap;gap:6px;margin:28px 0 12px}
 .tabs button[aria-selected=true]{background:var(--button);border-color:var(--button);color:#fff;font-weight:600}
 .card ol,.card ul{padding-left:1.4em;margin:.4em 0}
 .card li{margin:.5em 0}
 .card>p{margin:.8em 0 .3em}
-.refs a{color:var(--blue);font-weight:600}
+.refs a{color:var(--blue);font-weight:600;overflow-wrap:anywhere}
+.refs blockquote,.rivals blockquote{margin:4px 0;padding-left:10px;border-left:3px solid;color:var(--muted)}
 
 /* Summary: folded above the question, or a column that stays in view beside it */
 .cols{display:flex;flex-direction:column}

@@ -16,6 +16,18 @@ def image(name, data=None):
     return str(path)
 
 
+URL = "https://docs.aws.amazon.com/bedrock/latest/userguide/guardrails.html"
+
+
+def docs(verdict="confirmed", **kw):
+    return {"verdict": verdict, "docs": [{"url": URL, "quote": "Guardrails can filter harmful content", "why": "w", **kw}]}
+
+
+def against(answer="B"):
+    """The check of a question whose image says A while the documentation supports another option."""
+    return {**docs("contradicts"), "answer": [answer], "reason": "r"}
+
+
 def item(**kw):
     base = {
         "question": "Which service filters harmful content?",
@@ -23,6 +35,7 @@ def item(**kw):
         "select": 1, "answer": ["A"], "answer_source": "image", "explanation": "",
         "chapter": "", "source_images": [image("1.png")], "needs_review": False,
         "vi": {"question": "Dịch vụ nào?", "options": {"A": "vi A", "B": "vi B", "C": "vi C"}},
+        "aws_docs": docs(),
     }
     return {**copy.deepcopy(base), **kw}
 
@@ -287,6 +300,93 @@ class AddTest(unittest.TestCase):
         self.assertEqual((q["explanation"], q["analysis"]), ("new", analysis()))
         with self.assertRaises(aq.Invalid):
             aq.explain([{"id": "q0009", "analysis": analysis()}], self.file)
+
+    def test_a_new_question_needs_a_check_against_the_aws_docs(self):
+        plain = {k: v for k, v in item().items() if k != "aws_docs"}
+        bad = {
+            "missing": plain,
+            "unknown verdict": item(aws_docs=docs("sure")),
+            "no page": item(aws_docs={"verdict": "confirmed", "docs": []}),
+            "no quote": item(aws_docs=docs(quote="")),
+            "quote too short to prove anything": item(aws_docs=docs(quote="Guardrails")),
+            "not AWS": item(aws_docs=docs(url="https://shapingpixel.com/a")),
+            "looks like AWS": item(aws_docs=docs(url="https://docs.aws.amazon.com.evil.com/a.html")),
+            "not reviewed by AWS": item(aws_docs=docs(url="https://repost.aws/questions/x")),
+        }
+        for name, q in bad.items():
+            with self.subTest(name), self.assertRaises(aq.Invalid):
+                self.add(q)
+        self.add(item(aws_docs={"verdict": "not_found", "docs": []}))
+        self.assertEqual(self.saved()[0]["aws_docs"]["verdict"], "not_found")
+
+    def test_a_question_without_an_answer_needs_no_aws_docs(self):
+        q = item(answer=[], answer_source="none")
+        del q["aws_docs"]
+        self.add(q)
+        self.assertNotIn("aws_docs", self.saved()[0])
+
+    def test_a_copy_takes_the_aws_docs_only_with_the_same_answer(self):
+        self.add(item(id="q0001"))
+        same, other = item(id="q0002"), item(id="q0003", answer=["B"])
+        del same["aws_docs"], other["aws_docs"]
+        self.add(same)
+        self.assertEqual(self.saved()[1]["aws_docs"], docs())
+        with self.assertRaises(aq.Invalid):
+            self.add(other)
+
+    def test_a_new_answer_replaces_the_old_aws_docs(self):
+        self.add(item(answer=["B"], answer_source="claude", aws_docs=docs("partial")))
+        self.add(item())
+        self.assertEqual(self.saved()[0]["aws_docs"], docs())
+
+    def test_cite_sets_the_aws_docs_and_note_of_saved_questions(self):
+        self.add(item(analysis=analysis(note="old")), item(question="another one entirely", aws_docs=docs("partial")))
+        aq.cite([{"id": "q0001", "aws_docs": docs("partial"), "note": "new"}, {"id": "q0002", "aws_docs": docs()}], self.file)
+        a, b = self.saved()
+        self.assertEqual((a["aws_docs"], a["analysis"]["note"], b["aws_docs"]), (docs("partial"), "new", docs()))
+        for bad in ({"id": "q0009", "aws_docs": docs()}, {"id": "q0001"}, {"id": "q0002", "aws_docs": docs(), "note": "no analysis"}):
+            with self.subTest(bad), self.assertRaises(aq.Invalid):
+                aq.cite([bad], self.file)
+
+    def test_a_contradicted_answer_names_the_answer_of_the_docs(self):
+        bad = {
+            "no answer": item(aws_docs=docs("contradicts")),
+            "same as the image": item(aws_docs=against("A")),
+            "unknown key": item(aws_docs=against("Z")),
+            "wrong number of keys": item(aws_docs={**against(), "answer": ["B", "C"]}),
+            "no reason": item(aws_docs={**against(), "reason": ""}),
+            "answer without a contradiction": item(aws_docs={**against(), "verdict": "partial"}),
+            "Claude's own answer": item(answer_source="claude", aws_docs=against()),
+        }
+        for name, q in bad.items():
+            with self.subTest(name), self.assertRaises(aq.Invalid):
+                self.add(q)
+        self.add(item(aws_docs=against()))
+        self.assertEqual((self.saved()[0]["answer"], self.saved()[0]["aws_docs"]["answer"]), (["A"], ["B"]))
+
+    def test_diagrams_follow_the_answer_of_the_docs(self):
+        ok, no = CHART.replace(":::bad", ""), CHART.replace(":::ok", "")
+        for_a, for_b = (analysis(diagrams=dict(zip("ABC", d))) for d in ((ok, no, no), (no, ok, no)))
+        self.add(item(analysis=for_a))
+        with self.assertRaises(aq.Invalid):
+            aq.cite([{"id": "q0001", "aws_docs": against()}], self.file)
+        aq.cite([{"id": "q0001", "aws_docs": against(), "analysis": for_b}], self.file)
+        self.assertEqual(self.saved()[0]["analysis"], for_b)
+
+    def test_a_shuffled_copy_takes_the_answer_of_the_docs_by_its_text(self):
+        self.add(item(id="q0001", aws_docs=against()))
+        turned = item(id="q0002", options=[{"key": "A", "text": "Lambda"}, {"key": "B", "text": "Guardrails"}, {"key": "C", "text": "S3"}], answer=["B"])
+        del turned["aws_docs"]
+        self.add(turned)
+        self.assertEqual(self.saved()[1]["aws_docs"]["answer"], ["A"])
+
+    def test_quotes_are_compared_with_the_real_page(self):
+        page = "Use [Guardrails](x.html) to `filter`\n**harmful** content &amp; PII."
+        fetch = {URL: page}.get
+        self.assertEqual(aq.quote_problems([item(id="q0001", aws_docs=docs(quote="Use Guardrails to filter harmful content & PII."))], fetch), [])
+        self.assertIn("q0001", aq.quote_problems([item(id="q0001", aws_docs=docs(quote="Guardrails always remove every hallucination"))], fetch)[0])
+        self.assertIn("cannot open", aq.quote_problems([item(aws_docs=docs(url=URL + "#x"))], {}.get)[0])
+        self.assertEqual(aq.quote_problems([item(aws_docs=docs(url=URL + "#part", quote="to filter harmful content"))], fetch), [])
 
     def test_headings_finds_sections_by_heading_then_body(self):
         root = self.file.parent.parent

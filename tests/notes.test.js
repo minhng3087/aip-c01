@@ -2,11 +2,11 @@
 const test=require('node:test'), assert=require('node:assert/strict'), fs=require('node:fs'), path=require('node:path');
 const JS=path.join(__dirname,'..','scripts','template','js');
 // The site files share one <script> scope, so load them the same way
-const src=['10_notes_core.js','11_notes_store.js','12_notes_gist.js','13_notes_sync.js'].filter(f=>fs.existsSync(path.join(JS,f)))
+const src=['10_notes_core.js','11_notes_store.js','12_notes_gist.js','13_notes_sync.js','13_notes_view.js'].filter(f=>fs.existsSync(path.join(JS,f)))
   .map(f=>fs.readFileSync(path.join(JS,f),'utf8')).join('\n');
 const pick=n=>`${n}:typeof ${n}==='undefined'?undefined:${n}`;
-const {NotesCore:C,createNotesStore,GistError,createGistClient,createNotesSync}=
-  new Function(src+`;return {${['NotesCore','createNotesStore','GistError','createGistClient','createNotesSync'].map(pick)}}`)();
+const {NotesCore:C,createNotesStore,GistError,createGistClient,createNotesSync,createNotesViewer}=
+  new Function(src+`;return {${['NotesCore','createNotesStore','GistError','createGistClient','createNotesSync','createNotesViewer'].map(pick)}}`)();
 
 // ---- core ----
 test('headingPaths: h2, h3, duplicates, h3 before the first h2',()=>{
@@ -238,4 +238,41 @@ test('sync: schedule sends once after typing stops; without a token it does noth
   const g=github(), a=device(g); a.sync.schedule(); await new Promise(r=>setTimeout(r,20)); assert.equal(g.log.length,0);
   await a.sync.connect('t'); a.store.setText(D,[],'x'); a.sync.schedule(); a.sync.schedule(); assert.equal(a.sync.status.state,'pending');
   await new Promise(r=>setTimeout(r,60)); assert.equal(g.log.filter(r=>r.method==='PATCH').length,1); assert.equal(a.sync.status.state,'ok');
+});
+
+// ---- read-only link ----
+function viewer(g,opt={}){
+  const st=memory(), own=createNotesStore(st), store=createNotesStore(st,undefined,'aipc01.view.');
+  return {own,store,view:createNotesViewer({store,client:createGistClient(null,g.fetch),...opt})};
+}
+test('viewId: only a well-formed link',()=>{
+  assert.equal(C.viewId('#view=0a1B'),'0a1B');
+  for(const h of ['','#','#view=','#view=a/b','#view=a?x','#01_a/01_x.md']) assert.equal(C.viewId(h),null);
+});
+test('view: shows and follows the notes without a token, apart from the own notes',async()=>{
+  const g=github(), a=device(g); a.store.setText(D,['A'],'one'); a.store.setText(E,[],'gone'); await a.sync.connect('t');
+  const v=viewer(g), n=g.log.length; v.own.setText(D,['A'],'mine'); await v.view.open('g1');
+  assert.equal(v.store.get(D,['A']),'one'); assert.equal(v.own.get(D,['A']),'mine'); assert.deepEqual(v.own.docs(),[D]);
+  a.store.setText(D,['A'],'two'); a.store.setText(E,[],''); await a.sync.run(); const m=g.log.length; await v.view.run();
+  assert.equal(v.store.get(D,['A']),'two'); assert.deepEqual(v.store.docs(),[D]); assert.equal(v.view.status.state,'ok');
+  [g.log[n],...g.log.slice(m)].forEach(r=>{ assert.equal(r.method,'GET'); assert.ok(!('Authorization' in r.headers)); });
+  v.view.close(); assert.deepEqual(v.store.docs(),[]); assert.equal(v.store.getMeta('gistId'),null); assert.equal(v.own.get(D,['A']),'mine');
+});
+test('view: offline keeps the copy, a deleted or foreign gist clears it',async()=>{
+  const g=github(), a=device(g); a.store.setText(D,[],'x'); await a.sync.connect('t');
+  const v=viewer(g); await v.view.open('g1');
+  g.fail='offline'; await v.view.run(); assert.equal(v.store.get(D,[]),'x'); assert.equal(v.view.status.state,'pending');
+  g.fail=null; g.gists=[]; await v.view.run(); assert.equal(v.view.status.kind,'missing'); assert.deepEqual(v.store.docs(),[]);
+  g.add({'x.txt':{content:'x'}}); await v.view.open('g1'); assert.equal(v.view.status.kind,'missing');
+});
+test('view: refresh is limited, and the rate limit is waited for',async()=>{
+  const g=github(); let t=0; g.add(META); const v=viewer(g,{now:()=>t}); await v.view.open('g1');
+  await v.view.refresh(); assert.equal(g.log.length,1); t=60000; await v.view.refresh(); assert.equal(g.log.length,2);
+  g.fail={status:403,headers:{'x-ratelimit-remaining':'0','x-ratelimit-reset':'100'}}; await v.view.run(); g.fail=null;
+  await v.view.run(); assert.equal(g.log.length,3); t=101000; await v.view.run(); assert.equal(v.view.status.state,'ok');
+});
+test('view: another link opened while the first is loading wins',async()=>{
+  const g=github(), f=x=>({...META,[C.fileName(D)]:{content:C.encodeFile(D,[{path:[],text:x,updatedAt:'1'}])}});
+  g.add(f('first')); g.add(f('second')); const v=viewer(g); v.view.open('g1'); await v.view.open('g2');
+  assert.equal(v.store.get(D,[]),'second'); assert.equal(v.view.status.state,'ok');
 });

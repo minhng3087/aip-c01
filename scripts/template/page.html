@@ -41,6 +41,14 @@ __CSS__</style>
 <dialog id="nsdlg" aria-labelledby="nsttl">
   <h2 id="nsttl">ノートの同期（GitHub Gist）</h2>
   <p class="st" role="status"></p>
+  <div class="viewing" hidden>
+    <p>リンクで共有されたノートを表示しています。編集はできません。この端末のノートは残っていて、閲覧を終了すると元に戻ります。</p>
+    <button type="button" class="leave">閲覧を終了</button>
+  </div>
+  <div class="share" hidden>
+    <p>ほかの端末で見るだけなら、トークンは不要です。次のリンクを開くとノートが表示されます。リンクを知っている人は全員、すべてのノートを読めます。</p>
+    <button type="button" class="copy">閲覧用リンクをコピー</button>
+  </div>
   <p>GitHub のトークンを入力すると、この端末のノートを自分の Gist（リンクを知っている人だけが見られる secret gist）と同期します。</p>
   <ul>
     <li><a href="https://github.com/settings/tokens/new?scopes=gist&amp;description=aip-c01-notes" target="_blank" rel="noopener noreferrer">トークンを作成</a>（classic）：権限は <code>gist</code> だけにしてください。</li>

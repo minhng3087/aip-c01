@@ -26,6 +26,9 @@ article .note-btn:hover,.note-btn:focus-visible{opacity:1;background:var(--accen
 .note-bar .note-state{margin-left:auto}
 .hl,.note-head button.hl{background:#fde68a;color:#1f2328;border-radius:3px}
 .note-view{padding:8px 14px;cursor:text;overflow-wrap:anywhere}
+.note-view.ro{cursor:auto}
+.note-label{padding:2px 8px;color:var(--tag)}
+.note-label:empty{display:none}
 .note-view>:first-child{margin-top:0}
 .note-view>:last-child{margin-bottom:0}
 .note-view .mermaid{padding:8px}
@@ -61,6 +64,7 @@ a[data-note=done]::after{content:"✓";color:#1a7f4b}
 #nsdlg h2{margin:0 0 8px;font-size:16px}
 #nsdlg a{color:var(--accent)}
 #nsdlg .st{font-weight:600}
+#nsdlg :is(.viewing,.share):not([hidden]){margin:12px 0;padding-bottom:14px;border-bottom:1px solid var(--line)}
 #nsdlg form{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
 #nsdlg input{flex:1;min-width:180px;padding:7px 10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);font:inherit;font-size:16px}
 #nsdlg button{padding:6px 14px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--ink);font:inherit;cursor:pointer}

@@ -1,7 +1,7 @@
 // ---- Notes, sync: pull the gist, merge note by note, push the changed files ----
 // status = {state: off | syncing | ok | pending | error, kind, retryAt, bad: [file names left alone]}
 function createNotesSync({store,makeClient,isEditing=()=>false,onStatus=()=>{},onChange=()=>{},now=()=>Date.now(),delay=3000}){
-  const {keyOf,merge,fileName,encodeFile,decodeFile}=NotesCore;
+  const {keyOf,merge,fileName,encodeFile,readFiles}=NotesCore;
   let timer=0, running=null, again=false, blocked=null, retryAt=0, status={state:'off'};
   const setStatus=s=>{ status=s; onStatus(s); };
   function fail(e){
@@ -43,12 +43,7 @@ function createNotesSync({store,makeClient,isEditing=()=>false,onStatus=()=>{},o
     if(gist.truncated){ setStatus({state:'error',kind:'broken',bad:[]}); return; }
     // A lagging replica may answer with a version older than the one already merged: ignore it
     if(gist.updated_at<(store.getMeta('remoteAt')||'')){ setStatus({state:'pending',kind:'network'}); return; }
-    const bad=[], remote=new Map();
-    Object.entries(gist.files).forEach(([name,f])=>{
-      if(name===NotesCore.META_FILE) return;
-      try{ if(f.truncated) throw new Error('truncated'); const d=decodeFile(name,f.content); remote.set(d.doc,d.notes); }
-      catch(e){ bad.push(name); }
-    });
+    const {docs:remote,bad}=readFiles(gist.files);
     const files={}, sent=[], changed=[];
     new Set([...store.docs(),...remote.keys()]).forEach(doc=>{
       if(bad.includes(fileName(doc))) return;

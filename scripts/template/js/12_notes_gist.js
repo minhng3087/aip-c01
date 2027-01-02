@@ -1,4 +1,5 @@
-// ---- Notes, GitHub Gist client. The token is only ever sent in a header to api.github.com ----
+// ---- Notes, GitHub Gist client. The token is only ever sent in a header to api.github.com.
+// Without a token the client can only get() a gist whose id is known (60 requests an hour per IP address). ----
 class GistError extends Error{
   // kind: network | auth | scope | rate | missing | other
   constructor(kind,status=0,retryAt=0){ super('gist: '+kind+(status?' ('+status+')':'')); this.kind=kind; this.status=status; this.retryAt=retryAt; }
@@ -9,7 +10,7 @@ function createGistClient(token,fetchFn=(...a)=>fetch(...a),now=()=>Date.now()){
     let res;
     try{
       res=await fetchFn('https://api.github.com'+path,{method,cache:'no-store',  // GitHub allows caching for 60 s
-        headers:{Authorization:'Bearer '+token,Accept:'application/vnd.github+json',...(body?{'Content-Type':'application/json'}:{})},
+        headers:{...(token?{Authorization:'Bearer '+token}:{}),Accept:'application/vnd.github+json',...(body?{'Content-Type':'application/json'}:{})},
         body:body?JSON.stringify(body):undefined});
       if(res.ok) return await res.json();
     }catch(e){ throw new GistError('network'); }

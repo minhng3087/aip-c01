@@ -14,5 +14,6 @@ document.addEventListener('keydown',e=>{
   if(e.key==='ArrowRight' && cur<PAGES.length-1) location.hash=PAGES[cur+1].id;
   if(e.key==='ArrowLeft' && cur>0) location.hash=PAGES[cur-1].id || '';
 });
-window.addEventListener('hashchange',route);
-route(); buildNav(); drawNoteStatus(); notesSync.run();
+window.addEventListener('hashchange',()=>{ if(!takeViewLink()) route(); });
+const viaLink=takeViewLink();
+route(); buildNav(); drawNoteStatus(); notesSync.run(); if(viewing && !viaLink) notesView.run();

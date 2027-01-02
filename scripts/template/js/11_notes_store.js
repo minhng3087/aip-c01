@@ -1,6 +1,6 @@
 // ---- Notes, local copy. note = {path, text, base, updatedAt}; base = the text last seen on the gist ("" = none) ----
-function createNotesStore(storage,now=()=>new Date().toISOString()){
-  const PRE='aipc01.notes.', DOC=PRE+'doc.', {keyOf}=NotesCore;
+function createNotesStore(storage,now=()=>new Date().toISOString(),PRE='aipc01.notes.'){
+  const DOC=PRE+'doc.', {keyOf}=NotesCore;
   function read(doc){ try{ return JSON.parse(storage.getItem(DOC+doc))||[]; }catch(e){ return []; } }
   // Always re-reads first, so two tabs do not overwrite each other. Returns true if something changed.
   function update(doc,fn){

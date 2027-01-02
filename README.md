@@ -111,6 +111,12 @@ To sync between devices, press **ノート同期** in the sidebar on each device
   to the end of the page. After a file is renamed, its notes stay in the gist but are not shown.
 - If two devices edit the same note before syncing, both versions are kept in it.
 
+To read the notes on another device without a token, press **閲覧用リンクをコピー** in the same dialog on a synced device and open the link there.
+
+- The link holds only the gist id, so the notes cannot be changed with it. Anyone who has it can read all of them; to stop sharing, delete the gist and connect again.
+- The browser remembers the link. The notes of that device are hidden, not changed, until **閲覧を終了** is pressed.
+- GitHub allows 60 such reads an hour per IP address.
+
 Tests: `node --test tests/notes.test.js tests/exam.test.js`
 
 ## Practice questions

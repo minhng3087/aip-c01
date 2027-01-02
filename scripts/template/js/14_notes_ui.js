@@ -1,7 +1,9 @@
 // ---- Notes, UI: buttons and boxes under the headings, marks in the TOCs, the sync dialog ----
 const noteStorage=(()=>{ try{ localStorage.getItem('x'); return localStorage; }catch(e){  // storage blocked by the browser
   return {length:0,key:()=>null,getItem:()=>null,removeItem(){},setItem(){ throw e; }}; } })();
-const notes=createNotesStore(noteStorage);
+const ownNotes=createNotesStore(noteStorage), sharedNotes=createNotesStore(noteStorage,undefined,'aipc01.view.');
+let viewing=!!sharedNotes.getMeta('gistId');    // showing the notes of a read-only link instead of our own
+let notes=viewing ? sharedNotes : ownNotes;      // the store on the screen
 // ==text== is a highlight. Not <mark>: the site search adds and removes those.
 const NOTE_HL={extensions:[{name:'noteHl',level:'inline',
   start(src){ const i=src.indexOf('=='); return i<0?undefined:i; },
@@ -11,9 +13,10 @@ const NOTE_HL={extensions:[{name:'noteHl',level:'inline',
 const noteMd=new marked.Marked(CJK_STRONG,NOTE_HL,{gfm:true,breaks:true,renderer:NotesCore.noteRenderer});
 let noteEdit=null;   // {doc, key} of the box being typed in
 let noteBoxes=[];    // boxes on the current page
-const notesSync=createNotesSync({store:notes,makeClient:t=>createGistClient(t),
+const notesSync=createNotesSync({store:ownNotes,makeClient:t=>createGistClient(t),
   isEditing:(doc,path)=>!!noteEdit && noteEdit.doc===doc && noteEdit.key===NotesCore.keyOf(path),
   onStatus:()=>drawNoteStatus(), onChange:()=>refreshNotes()});
+const notesView=createNotesViewer({store:sharedNotes,client:createGistClient(null),onStatus:()=>drawNoteStatus(),onChange:()=>refreshNotes()});
 const notePaths=(()=>{  // doc id -> path of every h2/h3, in page order
   const m=new Map();
   DATA.top.toc.forEach(c=>c.docs.forEach(d=>m.set(d.id,NotesCore.headingPaths(d.heads))));
@@ -102,10 +105,11 @@ function noteBox(doc,path){
   function draw(){
     if(editing()) return;
     const raw=notes.get(doc,path), {tag,body}=splitTag(raw), label=raw?'ノートを編集':'ノートを追加';
-    btn.classList.toggle('has',!!raw); btn.title=label; btn.setAttribute('aria-label',label);
+    btn.hidden=viewing; btn.classList.toggle('has',!!raw); btn.title=label; btn.setAttribute('aria-label',label);
     el.hidden=!raw; el.dataset.tag=tag; el.classList.remove('edit'); el.replaceChildren();
     if(!raw) return;
     const head=make('div','note-head'), fold=make('button','note-fold'), sum=make('span','note-sum'), view=make('div','note-view','',{tabIndex:0,title:'クリックで編集'});
+    if(viewing){ view.title=''; view.classList.add('ro'); }
     const edit=make('button','','編集'), del=make('button','','削除');
     const setFold=on=>{ el.classList.toggle('folded',on); fold.textContent=(on?'▸':'▾')+' ノート'; fold.setAttribute('aria-expanded',!on); };
     sum.textContent=(body.split('\n').find(l=>/[^\s|`:#=*-]/.test(l) && !l.startsWith('```'))||'').replace(/\*\*|==|^[\s#>|-]+/g,'').slice(0,80);
@@ -119,14 +123,16 @@ function noteBox(doc,path){
       noteToast('ノートを削除しました',()=>{ const now=notes.get(doc,path); store(now ? now+'\n\n'+body : raw); refreshNotes(); });
     });
     const sel=tagSelect(tag,t=>{ try{ store(joinTag(t,splitTag(notes.get(doc,path)).body)); }catch(e){ noteToast('この端末に保存できません。'); draw(); } });
-    head.append(fold,sum,make('span','note-state'),sel,edit,del);
+    head.append(fold,sum,make('span','note-state'),...(viewing ? [make('span','note-label',NOTE_TAGS[tag])] : [sel,edit,del]));
     drawNote(view,body);
+    if(viewing){ el.append(head,view); drawNoteState(); return; }
     view.addEventListener('click',e=>{ if(!e.target.closest('a,.mermaid') && !String(getSelection())) open(); });
     view.addEventListener('keydown',e=>{ if(e.key==='Enter' && e.target===view){ e.preventDefault(); open(); } });
     el.append(head,view); drawNoteState();
   }
 
   function open(){
+    if(viewing) return;
     if(editing()){ el.querySelector('textarea').focus(); return; }
     let {tag,body}=splitTag(notes.get(doc,path)), timer=0;
     const ta=make('textarea','','',{value:body,placeholder:'ノートを書く（自動保存）。表は Excel などから貼り付けできます'}), view=make('div','note-view note-prev');
@@ -192,7 +198,7 @@ function noteToast(text,undo){
   document.body.append(t); noteToastTimer=setTimeout(()=>t.remove(),8000);
 }
 function drawNoteState(){  // small text in every box: is it saved, is it synced
-  const s=notesSync.status.state, text=!notes.getMeta('token') ? '保存済み' : {ok:'同期済み',syncing:'同期中…',error:'保存済み・同期エラー'}[s]||'保存済み・同期待ち';
+  const s=notesSync.status.state, text=viewing ? '閲覧専用' : !notes.getMeta('token') ? '保存済み' : {ok:'同期済み',syncing:'同期中…',error:'保存済み・同期エラー'}[s]||'保存済み・同期待ち';
   document.querySelectorAll('.note-state').forEach(e=>{ e.textContent = noteEdit && noteEdit.box.el.contains(e) && noteEdit.failed() ? '' : text; });
 }
 
@@ -206,6 +212,7 @@ function attachNotes(art,p){
   heads.forEach((h,k)=>{ if(paths[k]) put(h,paths[k]); });
   const lost=document.createElement('section'); lost.id='nlost'; art.append(lost);
   drawLostNotes();
+  drawNoteState();  // the boxes were filled before they were on the page
 }
 // Notes whose heading was renamed or removed: shown at the end of their page
 function drawLostNotes(){
@@ -252,9 +259,9 @@ nsdlg.querySelector('.off').addEventListener('click',()=>notesSync.disconnect())
 nsdlg.querySelector('form').addEventListener('submit',async e=>{
   e.preventDefault();
   const input=nsdlg.querySelector('input'), go=nsdlg.querySelector('[type=submit]'), err=nsdlg.querySelector('.note-err');
-  const token=input.value.trim()||notes.getMeta('token'); if(!token) return;
+  const token=input.value.trim()||ownNotes.getMeta('token'); if(!token) return;
   go.disabled=true; err.hidden=true;
-  try{ await notesSync.connect(token); input.value=''; }
+  try{ await notesSync.connect(token); input.value=''; if(viewing) leaveView(); }
   catch(x){ err.textContent=noteErrText(x.kind); err.hidden=false; }
   go.disabled=false;
 });
@@ -273,17 +280,45 @@ function noteStatusText(s){
 }
 function drawNoteStatus(){
   drawNoteState();
-  const s=notesSync.status;
-  nsync.querySelector('.st').textContent=s.state==='error'?'エラー ⚠':noteStatusText({state:s.state});
+  const s=viewing ? notesView.status : notesSync.status, token=ownNotes.getMeta('token');
+  nsync.querySelector('.st').textContent=s.state==='error'?'エラー ⚠':viewing?'共有ノートを閲覧中':noteStatusText({state:s.state});
   nsync.classList.toggle('err',s.state==='error');
-  nsdlg.querySelector('.st').textContent='状態：'+noteStatusText(s); nsdlg.classList.toggle('err',s.state==='error');
-  nsdlg.querySelector('.off').hidden=!notes.getMeta('token');
+  nsdlg.querySelector('.st').textContent='状態：'+(viewing ? '共有ノートを閲覧中・'+(s.kind==='missing' ? '共有ノートが見つかりません。リンクが正しいか、共有が終了していないか確認してください。' : noteStatusText(s)) : noteStatusText(s)); nsdlg.classList.toggle('err',s.state==='error');
+  nsdlg.querySelector('.off').hidden=viewing || !token;
+  nsdlg.querySelector('.share').hidden=viewing || !token || !ownNotes.getMeta('gistId');
+  nsdlg.querySelector('.viewing').hidden=!viewing;
 }
 
+// ---- Read-only link: site address + #view=<gist id>. It never holds the token ----
+function setViewing(on){
+  viewing=on; notes=on ? sharedNotes : ownNotes; noteEdit=null;  // typed text is already saved
+  refreshNotes(); drawNoteStatus();
+}
+function leaveView(){ notesView.close(); setViewing(false); }
+function takeViewLink(){  // true when the address was such a link
+  const id=NotesCore.viewId(location.hash); if(!id) return false;
+  history.replaceState(null,'',location.href.split('#')[0]);
+  if(ownNotes.getMeta('token') && ownNotes.getMeta('gistId')===id){  // our own notes: keep them editable
+    if(viewing) leaveView();
+    noteToast('この端末で同期中のノートです'); return true;
+  }
+  try{ notesView.open(id); }catch(e){ noteToast('この端末に保存できないため、共有ノートを表示できません。'); return true; }
+  setViewing(true); noteToast('共有ノートを表示しています（閲覧専用）');
+  return true;
+}
+nsdlg.querySelector('.leave').addEventListener('click',leaveView);
+nsdlg.querySelector('.copy').addEventListener('click',async e=>{
+  const b=e.currentTarget, link=location.href.split('#')[0]+'#view='+ownNotes.getMeta('gistId');
+  try{ await navigator.clipboard.writeText(link); b.textContent='✓ コピーしました'; setTimeout(()=>{ b.textContent='閲覧用リンクをコピー'; },1500); }
+  catch(x){ prompt('このリンクをコピーしてください',link); }
+});
+
 // ---- When to sync, and changes made in another tab ----
-document.addEventListener('visibilitychange',()=>notesSync.run());  // also when leaving: do not wait for the timer
-window.addEventListener('online',()=>notesSync.run());
+document.addEventListener('visibilitychange',()=>{ notesSync.run(); if(viewing && !document.hidden) notesView.refresh(); });  // also when leaving: do not wait for the timer
+window.addEventListener('online',()=>{ notesSync.run(); if(viewing) notesView.run(); });
 window.addEventListener('storage',e=>{
-  if(e.key===null || e.key.startsWith(notes.DOC)) refreshNotes();
-  else if(e.key===notes.PRE+'token') notesSync.run();
+  const shared=!!sharedNotes.getMeta('gistId');
+  if(shared!==viewing){ setViewing(shared); if(shared) notesView.run(); }  // a link was opened or closed in another tab
+  else if(e.key===null || e.key.startsWith(notes.DOC)) refreshNotes();
+  else if(e.key===ownNotes.PRE+'token') notesSync.run();
 });

@@ -44,6 +44,17 @@ const NotesCore=(()=>{
     if(!ok) throw new Error('unexpected format');
     return d;
   }
+  // files of a gist -> notes per page, and the names of the files that cannot be read
+  function readFiles(files){
+    const docs=new Map(), bad=[];
+    Object.entries(files).forEach(([name,f])=>{
+      if(name===META_FILE) return;
+      try{ if(f.truncated) throw new Error('truncated'); const d=decodeFile(name,f.content); docs.set(d.doc,d.notes); }
+      catch(e){ bad.push(name); }
+    });
+    return {docs,bad};
+  }
+  const viewId=hash=>(/^#view=([0-9a-z]{1,64})$/i.exec(hash)||[])[1]||null;  // gist id in a read-only link
   const escHtml=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const safeUrl=u=>/^(https?:\/\/|mailto:|#)/i.test(u||'');
   // rows of cell texts -> Markdown table; empty rows and empty columns on the right are dropped
@@ -74,5 +85,5 @@ const NotesCore=(()=>{
     image(href,title,text){ return escHtml(text||''); },
     heading(text){ return '<p class="note-h"><strong>'+text+'</strong></p>'; }  // not h2/h3: those are the page's sections
   };
-  return {META_FILE,SEP,keyOf,headingPaths,splitTag,joinTag,merge,fileName,encodeFile,decodeFile,tableText,tsvRows,safeDiagram,noteRenderer};
+  return {META_FILE,SEP,keyOf,headingPaths,splitTag,joinTag,merge,fileName,encodeFile,decodeFile,readFiles,viewId,tableText,tsvRows,safeDiagram,noteRenderer};
 })();

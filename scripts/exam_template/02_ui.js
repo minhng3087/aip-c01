@@ -85,10 +85,17 @@ function summary(go){
   const box=el('details',{className:'side',open:wide.matches||unfolded,ontoggle:()=>{ if(!wide.matches) unfolded=box.open; if(box.open) reveal(grid); }},
     el('summary',{textContent:`Đã trả lời ${answered}/${qs.length} · Đúng ${right}`}),
     el('div',{className:'in'},
+      el('div',{className:'side-head'},el('strong',{textContent:'Danh sách câu'}),btn('✕',()=>showList(true),{id:'list-off',ariaLabel:'Đóng danh sách câu'})),
       el('div',{className:'stats'},stat(answered,'Đã trả lời','/'+qs.length),stat(right,'Đúng',answered>0&&` ${Math.round(right/answered*100)}%`)),
       grid,
       el('div',{className:'legend'},...[['right','Đúng'],['wrong','Sai'],['done','Chưa xem đáp án'],['flag','Đánh dấu']].map(([c,t])=>el('span',{className:c,textContent:t})))));
   return box;
+}
+// Large screens only: close or open the panel. exam.css does the rest
+function showList(off){
+  look.listOff=off; save('look',look); drawLook();
+  if(!off) reveal(app.querySelector('.grid'));
+  document.getElementById(off?'list-on':'list-off').focus({preventScroll:true});
 }
 // Scroll the grid itself, not the page, until the current question is visible
 function reveal(grid,top=grid.scrollTop){
@@ -120,7 +127,7 @@ function run(){
   state.setAttribute('role','status');
   const top=app.querySelector('.grid')?.scrollTop, side=summary(go);
   screen(el('div',{className:'cols'},el('div',{className:'main-col'},
-    el('div',{className:'head'},el('strong',{textContent:`Câu ${s.i+1}/${n}`}),flag,vi,copy,el('span',{className:'sp'}),filterBox()),
+    el('div',{className:'head'},el('strong',{textContent:`Câu ${s.i+1}/${n}`}),flag,vi,copy,el('span',{className:'sp'}),filterBox(),btn('☰ Danh sách câu',()=>showList(false),{id:'list-on'})),
     el('div',{className:'card'},text(q.question),translated(q.vi?.question)),
     el('p',{className:'pick',textContent:`Chọn ${q.select} đáp án`}),
     options(q,shown,key=>choose(q,key)),
@@ -226,6 +233,7 @@ const isDark=()=>look.theme ? look.theme==='dark' : matchMedia('(prefers-color-s
 function drawLook(){
   root.style.setProperty('--size',look.size);
   if(look.theme) root.dataset.theme=look.theme;
+  root.dataset.list=look.listOff?'off':'on';
   document.getElementById('theme').textContent=isDark()?'☀ Nền sáng':'☾ Nền tối';
 }
 const resize=d=>{ look.size=Math.min(1.4,Math.max(.8,Math.round((look.size+d)*10)/10)); save('look',look); drawLook(); };

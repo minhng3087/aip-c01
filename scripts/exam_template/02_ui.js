@@ -193,13 +193,15 @@ function rivals(q){
 function analysis(q){
   const a=q.analysis, tabs=[];
   const add=(name,...kids)=>tabs.push([name,el('div',{className:'card'},...kids)]);
-  add('Tóm tắt',q.imageAnswer?rivals(q):el('strong',{textContent:'Đáp án: '+q.answer.join(', ')}),
+  const title=textContent=>a&&el('h2',{textContent});  // one tab: what the question asks, then the answer
+  add(a?'Phân tích đề & tóm tắt':'Tóm tắt',
+    title('Phân tích đề'),a&&text(a.scenario),a&&el('p',{},el('strong',{textContent:'Yêu cầu phải đáp ứng'})),
+    a&&el('ol',{},...a.requirements.map(t=>el('li',{},...text(t).childNodes))),
+    title('Tóm tắt'),q.imageAnswer?rivals(q):el('strong',{textContent:'Đáp án: '+q.answer.join(', ')}),
     a?.compare&&compare(q),!q.imageAnswer&&q.explanation&&text(q.explanation),
     q.answer_source==='claude'&&el('p',{className:'warn',textContent:'⚠ Đáp án do Claude suy luận, chưa được đối chiếu với đáp án chính thức.'}),
     DOCS_WARN[q.aws_docs?.verdict]&&el('p',{className:'warn',textContent:'⚠ '+DOCS_WARN[q.aws_docs.verdict]}),
     q.needs_review&&el('p',{className:'warn',textContent:'⚠ Câu này cần kiểm tra lại với ảnh gốc.'}));
-  if(a) add('Phân tích đề',text(a.scenario),el('p',{},el('strong',{textContent:'Yêu cầu phải đáp ứng'})),
-    el('ol',{},...a.requirements.map(t=>el('li',{},...text(t).childNodes))));
   if(a?.note) add('Lưu ý',text(a.note));
   const docs=q.aws_docs?.docs||[];
   if(docs.length) add(`Doc AWS (${docs.length})`,el('ul',{className:'refs'},...docs.map(d=>el('li',{},

@@ -17,5 +17,10 @@ const ExamCore=(()=>{
     const states=qs.map(q=>stateOf(q,s)), right=states.filter(x=>x==='right').length;
     return {answered:right+states.filter(x=>x==='wrong').length,right};
   }
-  return {usable,isCorrect,toggle,stateOf,progress};
+  // Plain text to paste elsewhere: the question and its options, never the answer; translated when the translation is on
+  function asText(q,vi){
+    const t=vi&&q.vi;
+    return (t?t.question:q.question)+'\n\n'+q.options.map(o=>`${o.key}. ${t?t.options[o.key]:o.text}`).join('\n');
+  }
+  return {usable,isCorrect,toggle,stateOf,progress,asText};
 })();

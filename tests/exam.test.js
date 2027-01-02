@@ -24,3 +24,9 @@ test('toggle: single replaces; multiple toggles up to the limit',()=>{
   assert.deepEqual(C.toggle(m,undefined,'A'),['A']); assert.deepEqual(C.toggle(m,['A','B'],'A'),['B']);
   assert.deepEqual(C.toggle(m,['A','B'],'C'),['A','B']);
 });
+test('asText: question and options without the answer; the translation replaces the original when on',()=>{
+  const m={question:'Q?',options:[{key:'A',text:'a'},{key:'B',text:'b'}],answer:['B'],vi:{question:'H?',options:{A:'x',B:'y'}}};
+  assert.equal(C.asText(m),'Q?\n\nA. a\nB. b');
+  assert.equal(C.asText(m,true),'H?\n\nA. x\nB. y');
+  assert.equal(C.asText({...m,vi:undefined},true),'Q?\n\nA. a\nB. b');
+});

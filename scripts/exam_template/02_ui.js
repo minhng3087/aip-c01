@@ -104,6 +104,10 @@ function run(){
   const flag=btn(s.flags[q.id]?'★ Đã đánh dấu':'☆ Đánh dấu',()=>{ s.flags[q.id]=!s.flags[q.id]; keep(); run(); });
   flag.setAttribute('aria-pressed',!!s.flags[q.id]);
   const vi=q.vi && btn(look.vi?'Ẩn tiếng Việt':'Xem tiếng Việt',()=>{ look.vi=!look.vi; save('look',look); run(); document.getElementById('vi').focus({preventScroll:true}); },{id:'vi'});
+  const copy=btn('Sao chép',()=>navigator.clipboard.writeText(C.asText(q,look.vi))
+    .then(()=>'✓ Đã chép',()=>'✕ Không chép được').then(t=>{ copy.textContent=t; setTimeout(()=>{ copy.textContent='Sao chép'; },1500); }),
+    {id:'copy',title:'Sao chép câu hỏi và các phương án'});
+  copy.setAttribute('aria-live','polite');
   const full=sel.length===q.select, ok=C.isCorrect(q,sel);
   const redo=shown && btn('Làm lại',()=>{ clear(q.id); keep(); run(); scrollTo(0,0); });
   const check=!shown && btn('Xem đáp án',()=>{
@@ -114,7 +118,7 @@ function run(){
   state.setAttribute('role','status');
   const top=app.querySelector('.grid')?.scrollTop, side=summary(go);
   screen(el('div',{className:'cols'},el('div',{className:'main-col'},
-    el('div',{className:'head'},el('strong',{textContent:`Câu ${s.i+1}/${n}`}),flag,vi,el('span',{className:'sp'}),filterBox()),
+    el('div',{className:'head'},el('strong',{textContent:`Câu ${s.i+1}/${n}`}),flag,vi,copy,el('span',{className:'sp'}),filterBox()),
     el('div',{className:'card'},text(q.question),translated(q.vi?.question)),
     el('p',{className:'pick',textContent:`Chọn ${q.select} đáp án`}),
     options(q,shown,key=>choose(q,key)),

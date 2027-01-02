@@ -119,6 +119,7 @@ Tests: `node --test tests/notes.test.js tests/exam.test.js`
 a diagram of each option with why it is right or wrong, a table comparing the options, and links to the matching sections of the notes.
 Questions come from `questions/questions.json`; those without an answer are left out. A link whose heading was renamed falls back to the page; the build prints a warning.
 The button **Xem tiếng Việt** shows a Vietnamese translation under the question and each option; it is off by default and the choice is remembered.
+The button **Sao chép** copies the question and its options as text (the translation instead of the English when it is on), never the answer.
 Progress and results are stored in the browser only.
 
 To add questions, give Claude Code the images and run `/extract-exam-questions`. The skill saves them through its own script,
